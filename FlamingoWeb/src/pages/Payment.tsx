@@ -51,6 +51,11 @@ interface TableOrder {
   source?: string;
   created_at?: import('firebase/firestore').Timestamp | null;
   paidAt?: unknown;
+  customAdultPrice?: number;
+  customChildPrice?: number;
+  discountPercent?: number;
+  remarque?: string;
+  grandTotal?: number;
 }
 
 const norm = (v: unknown) => Math.max(0, Number(v) || 0);
@@ -758,10 +763,10 @@ function InvoiceDialog({
   const [isPaying, setIsPaying]       = useState(false);
   const [isVoiding, setIsVoiding]     = useState(false);
   const [paid, setPaid]               = useState(!!reservation?.paidAt || order?.status === 'paid');
-  const [remarque, setRemarque]       = useState('');
-  const [discountPercent, setDiscountPercent] = useState(0);
-  const [customAdultPrice, setCustomAdultPrice] = useState(positionPrices?.price ?? 0);
-  const [customChildPrice, setCustomChildPrice] = useState(positionPrices?.childPrice ?? 0);
+  const [remarque, setRemarque]       = useState(order?.remarque ?? '');
+  const [discountPercent, setDiscountPercent] = useState(order?.discountPercent ?? 0);
+  const [customAdultPrice, setCustomAdultPrice] = useState(order?.customAdultPrice ?? positionPrices?.price ?? 0);
+  const [customChildPrice, setCustomChildPrice] = useState(order?.customChildPrice ?? positionPrices?.childPrice ?? 0);
   // Prix éditable PAR ARTICLE — un prix unitaire par ligne de commande
   const [customItemPrices, setCustomItemPrices] = useState<number[]>(
     () => orderItems.map((i) => norm(i.unit_price)),
@@ -866,18 +871,34 @@ function InvoiceDialog({
       }
 
       // Mark order paid — persist the adjusted item prices on the order itself
+      const orderPayload = {
+        status:             'paid',
+        paidAt:             now,
+        updated_at:         now,
+        grandTotal:         finalTotal,
+        discountPercent,
+        discountAmount,
+        remarque:           remarque.trim(),
+        customAdultPrice,
+        customChildPrice,
+        adjustedOrderTotal: orderTotal,
+        items:              adjustedItems,
+        adults,
+        children,
+        clientName,
+      };
       if (order?.id) {
-        batch.update(doc(db, 'table_orders', order.id), {
-          status:             'paid',
-          paidAt:             now,
-          grandTotal:         finalTotal,
-          discountPercent,
-          discountAmount,
-          remarque:           remarque.trim(),
-          customAdultPrice,
-          customChildPrice,
-          adjustedOrderTotal: orderTotal,
-          items:              adjustedItems,
+        batch.update(doc(db, 'table_orders', order.id), orderPayload);
+      } else {
+        // Reservation-only table (no kitchen order) — create the table_orders entry now
+        batch.set(doc(collection(db, 'table_orders')), {
+          ...orderPayload,
+          table_number: tableLabel,
+          server_id:   '',
+          server_name: '',
+          total_price: finalTotal,
+          created_at:  now,
+          source:      'reservation_payment',
         });
       }
 
