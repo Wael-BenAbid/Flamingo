@@ -81,9 +81,13 @@ class DashboardFragment : Fragment() {
         binding.tvDashboardReservations.text = stats.totalGuests.toString()
         binding.tvDashboardStaff.text = stats.totalStaff.toString()
         binding.tvDashboardStock.text = stats.lowStockItems.toString()
+        binding.tvDashboardTodayRes.text = stats.todayReservations.toString()
+        binding.tvDashboardCancelled.text = stats.cancelledToday.toString()
         binding.tvDashboardSnapshot.text = buildString {
             append("Occupation active: ${stats.occupiedRooms}")
             append(" | En attente: ${stats.pendingArrivals}")
+            append("\nRés. aujourd'hui: ${stats.todayReservations}")
+            append(" | Annulations: ${stats.cancelledToday}")
             append("\nAdultes: ${stats.totalAdults} | Enfants: ${stats.totalChildren}")
             append(" | Tables servies: ${stats.tablesServed}")
             append("\nStaff présent: ${stats.staffPresent}")

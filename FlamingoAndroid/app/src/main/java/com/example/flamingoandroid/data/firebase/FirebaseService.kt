@@ -870,6 +870,34 @@ class FirebaseService {
         null
     }
 
+    suspend fun addDailyCharge(objet: String, montant: Double, date: String): Result<String> = try {
+        val user = auth.currentUser
+        val now = Timestamp.now()
+        val data = hashMapOf<String, Any?>(
+            "objet"       to objet.trim(),
+            "montant"     to montant,
+            "date"        to date,
+            "addedBy"     to (user?.displayName?.takeIf { it.isNotBlank() } ?: user?.email ?: "Inconnu"),
+            "addedByUid"  to (user?.uid ?: ""),
+            "createdAt"   to now,
+            "updatedAt"   to now,
+        )
+        val docRef = db.collection("daily_charges").add(data).await()
+        logAudit("create", "daily_charges", docRef.id, mapOf("objet" to objet, "montant" to montant, "date" to date))
+        Result.success(docRef.id)
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun getDailyCharges(date: String): List<DailyCharge> = try {
+        db.collection("daily_charges")
+            .whereEqualTo("date", date)
+            .get().await().documents
+            .mapNotNull { doc -> doc.toObject(DailyCharge::class.java)?.copy(id = doc.id) }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
     suspend fun calculateDailyReport(date: String): DailyReport = try {
         val positions = getPositions()
         val workers = getWorkers()
@@ -887,15 +915,41 @@ class FirebaseService {
             .await()
             .documents
             .mapNotNull { it.toObject(PaymentRecord::class.java) }
+        val dailyCharges = getDailyCharges(date)
 
         val positionMap = positions.associateBy { it.type.trim().lowercase(Locale.getDefault()) }
+
+        // Fetch paid table_orders to get custom adult/child prices from the payment page
+        val isoFmt = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val paidOrderMap = try {
+            val parsedDate = isoFmt.parse(date) ?: java.util.Date()
+            val cal = java.util.Calendar.getInstance().also { it.time = parsedDate }
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0)
+            cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0)
+            val startTs = Timestamp(cal.time)
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 23); cal.set(java.util.Calendar.MINUTE, 59)
+            cal.set(java.util.Calendar.SECOND, 59); cal.set(java.util.Calendar.MILLISECOND, 999)
+            val endTs = Timestamp(cal.time)
+            db.collection("table_orders")
+                .whereGreaterThanOrEqualTo("created_at", startTs)
+                .whereLessThanOrEqualTo("created_at", endTs)
+                .get().await().documents
+                .filter { doc -> doc.getString("status") == "paid" }
+                .associate { doc -> (doc.getString("table_number") ?: "") to doc }
+        } catch (_: Exception) { emptyMap() }
 
         val confirmedReservations = reservations.filter {
             it.status.equals("confirmed", ignoreCase = true) || it.status.equals("checked-in", ignoreCase = true)
         }
 
         val reservationRevenue = confirmedReservations.sumOf { reservation ->
-            if (reservation.totalPrice > 0) {
+            val tableLabel = "${reservation.positionType.trim()} ${reservation.positionNumber ?: ""}".trim()
+            val paidOrder  = paidOrderMap[tableLabel]
+            val customAp   = paidOrder?.getDouble("customAdultPrice")
+            if (customAp != null) {
+                val customCp = paidOrder.getDouble("customChildPrice") ?: (customAp * 0.5)
+                (reservation.adults * customAp) + (reservation.children * customCp)
+            } else if (reservation.totalPrice > 0) {
                 reservation.totalPrice
             } else {
                 val position = positionMap[reservation.positionType.trim().lowercase(Locale.getDefault())]
@@ -909,9 +963,10 @@ class FirebaseService {
         val totalProductCost = sales.sumOf { it.totalCost }
         val totalWorkerAdvances = advances.sumOf { it.amount }
         val totalWorkerPayments = payments.sumOf { it.amount }
+        val totalDailyCharges = dailyCharges.sumOf { it.montant }
         val totalRevenue = reservationRevenue + totalProductSales
         val totalExpenses = totalProductCost + totalWorkerAdvances + totalWorkerPayments
-        val netProfit = totalRevenue - totalExpenses
+        val netProfit = totalRevenue - totalExpenses - totalDailyCharges
         val totalClients = confirmedReservations.sumOf { it.adults + it.children }
         val totalProductUnitsSold = sales.sumOf { it.quantity }
 
@@ -931,6 +986,7 @@ class FirebaseService {
             totalOccupiedRooms = confirmedReservations.size,
             staffPresent = workers.count { it.currentPresence.equals("present", ignoreCase = true) },
             totalProductUnitsSold = totalProductUnitsSold,
+            totalDailyCharges = totalDailyCharges,
             netProfit = netProfit
         )
     } catch (e: Exception) {

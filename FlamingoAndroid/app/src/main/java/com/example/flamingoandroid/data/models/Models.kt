@@ -126,8 +126,20 @@ data class DailyReport(
     val staffPresent: Int = 0,
     val totalProductUnitsSold: Int = 0,
     val netProfit: Double = 0.0,
+    val totalDailyCharges: Double = 0.0,
     val notes: String = "",
     val createdBy: String = "",
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null
+)
+
+data class DailyCharge(
+    val id: String = "",
+    val objet: String = "",
+    val montant: Double = 0.0,
+    val date: String = "",
+    val addedBy: String = "",
+    val addedByUid: String = "",
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 )
@@ -211,4 +223,6 @@ data class DashboardStats(
     val tablesServed: Int = 0,
     val staffPresent: Int = 0,
     val ordersRevenue: Double = 0.0,
+    val todayReservations: Int = 0,
+    val cancelledToday: Int = 0,
 )

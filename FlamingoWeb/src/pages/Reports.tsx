@@ -7,6 +7,8 @@ import {
   ClipboardList,
   ChevronDown,
   ChevronUp,
+  PlusCircle,
+  X,
 } from 'lucide-react';
 import { format, startOfToday } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -14,6 +16,7 @@ import { Timestamp, where } from 'firebase/firestore';
 import { jsPDF } from 'jspdf';
 import * as XLSX from 'xlsx';
 import { useFirestore } from '../hooks/useFirestore';
+import { useAuth } from '../context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -127,6 +130,16 @@ interface AuditEntry {
   platform?: string;
 }
 
+interface DailyCharge {
+  id: string;
+  objet: string;
+  montant: number;
+  date: string;
+  addedBy: string;
+  addedByUid: string;
+  createdAt?: any;
+}
+
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
 const fmtDt = (n: number) => `${n.toFixed(2)} DT`;
@@ -169,7 +182,8 @@ function badgeClass(action: string) {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function Reports() {
-  const { subscribe } = useFirestore();
+  const { subscribe, create } = useFirestore();
+  const { user, role }        = useAuth();
   const [date, setDate] = useState<Date>(startOfToday());
 
   const [reservations, setReservations] = useState<Reservation[]>([]);
@@ -182,12 +196,21 @@ export default function Reports() {
   const [tableOrders, setTableOrders]   = useState<TableOrder[]>([]);
   const [workers, setWorkers]           = useState<Worker[]>([]);
   const [auditLogs, setAuditLogs]       = useState<AuditEntry[]>([]);
+  const [dailyCharges, setDailyCharges] = useState<DailyCharge[]>([]);
 
   // Collapsible sections
   const [showReservations, setShowReservations] = useState(true);
   const [showOrders, setShowOrders]             = useState(true);
   const [showFinances, setShowFinances]         = useState(true);
   const [showAudit, setShowAudit]               = useState(true);
+  const [showCharges, setShowCharges]           = useState(true);
+
+  // Charge modal
+  const canAddCharge = role === 'admin' || role === 'responsable';
+  const [chargeModalOpen, setChargeModalOpen] = useState(false);
+  const [chargeObjet, setChargeObjet]         = useState('');
+  const [chargeMontant, setChargeMontant]     = useState('');
+  const [chargeSubmitting, setChargeSubmitting] = useState(false);
 
   useEffect(() => {
     const u1 = subscribe<Reservation>('reservations', (d) => setReservations(d));
@@ -201,6 +224,37 @@ export default function Reports() {
     return () => { u1(); u2(); u3(); u4(); u5(); u6(); u7(); u8(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Date-scoped subscription for daily charges
+  useEffect(() => {
+    const chargesDateFilter = format(date, 'yyyy-MM-dd');
+    const uCharges = subscribe<DailyCharge>(
+      'daily_charges',
+      (d) => setDailyCharges((d || []).filter((c) => c.date === chargesDateFilter)),
+    );
+    return () => { uCharges(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date]);
+
+  const handleAddCharge = async () => {
+    const montant = parseFloat(chargeMontant.replace(',', '.'));
+    if (!chargeObjet.trim() || isNaN(montant) || montant <= 0) return;
+    setChargeSubmitting(true);
+    try {
+      await create('daily_charges', {
+        objet:       chargeObjet.trim(),
+        montant,
+        date:        format(date, 'yyyy-MM-dd'),
+        addedBy:     user?.displayName || user?.email || 'Inconnu',
+        addedByUid:  user?.uid || '',
+      });
+      setChargeObjet('');
+      setChargeMontant('');
+      setChargeModalOpen(false);
+    } finally {
+      setChargeSubmitting(false);
+    }
+  };
 
   // Date-scoped subscriptions
   useEffect(() => {
@@ -232,6 +286,8 @@ export default function Reports() {
 
   const report = useMemo(() => {
     const safeNum = (v: unknown) => Math.max(0, Number(v) || 0);
+    const dayCharges       = dailyCharges.filter((c) => c.date === selectedDate);
+    const totalDailyCharges = dayCharges.reduce((s, c) => s + safeNum(c.montant), 0);
 
     const dayReservations          = reservations.filter((r) => r.date === selectedDate);
     const dayConfirmedReservations = dayReservations.filter((r) =>
@@ -319,7 +375,7 @@ export default function Reports() {
 
     const totalRevenue  = reservationRevenue + walkInEntryRevenue + productSalesRevenue - totalDiscountsGiven;
     const totalExpenses = workerAdvancesTotal + workerPaymentsTotal + productCost;
-    const netProfit     = totalRevenue - totalExpenses;
+    const netProfit     = totalRevenue - totalExpenses - totalDailyCharges;
 
     // Comptage des poissons — tous les articles dont le nom contient "poisson"
     const fishMap = new Map<string, number>();
@@ -337,6 +393,8 @@ export default function Reports() {
     return {
       dayReservations, dayConfirmedReservations,
       daySales, dayAdvances, dayPayments, dayPenalties, dayTableOrders,
+      dayCharges, totalDailyCharges,
+      paidOrderByTable,
       totalClients, reservationRevenue, walkInEntryRevenue,
       productSalesRevenue, productCost,
       totalDiscountsGiven,
@@ -347,7 +405,7 @@ export default function Reports() {
       totalFishSold,
       fishBreakdown,
     };
-  }, [reservations, positions, inventory, sales, payments, advances, penalties, tableOrders, selectedDate]);
+  }, [reservations, positions, inventory, sales, payments, advances, penalties, tableOrders, dailyCharges, selectedDate]);
 
   // ── PDF Bilan Journalier (style Commandes du Jour) ───────────────────────────
 
@@ -448,6 +506,8 @@ export default function Reports() {
     row('Coût produits vendus',           fmtDt(report.productCost), false, [200,50,50]);
     row('Avances travailleurs',     fmtDt(report.workerAdvancesTotal), false, [200,50,50]);
     row('Paiements travailleurs',   fmtDt(report.workerPaymentsTotal), false, [200,50,50]);
+    if (report.totalDailyCharges > 0)
+      row('Charges du jour',        `− ${fmtDt(report.totalDailyCharges)}`, false, [180,0,0]);
     y += 2;
     const profColor: [number,number,number] = report.netProfit >= 0 ? [16,185,129] : [230,57,70];
     chk(9);
@@ -486,14 +546,24 @@ export default function Reports() {
     } else {
       const posMap = new Map(positions.map((p) => [normalizeKey(p.type), p]));
       report.dayReservations.forEach((r) => {
-        const posData    = posMap.get(normalizeKey(r.positionType || ''));
-        const ap         = posData?.price ?? 0;
-        const cp         = posData?.childPrice ?? Math.round(ap * 0.5);
-        const computedAmt = r.adults * ap + r.children * cp;
-        const amt        = (typeof r.totalPrice === 'number' && r.totalPrice > 0)
-          ? fmtDt(r.totalPrice)
-          : computedAmt > 0 ? fmtDt(computedAmt) : '—';
-        const hasPriceBreakdown = ap > 0;
+        const tableLabel = `${r.positionType?.trim() ?? ''} ${r.positionNumber?.trim() ?? ''}`.trim();
+        const paidOrd    = report.paidOrderByTable.get(tableLabel);
+        let ap: number, cp: number, amt: string, hasPriceBreakdown: boolean;
+        if (paidOrd && paidOrd.customAdultPrice !== undefined) {
+          ap = Math.max(0, Number(paidOrd.customAdultPrice) || 0);
+          cp = paidOrd.customChildPrice !== undefined ? Math.max(0, Number(paidOrd.customChildPrice) || 0) : Math.round(ap * 0.5);
+          amt = fmtDt(r.adults * ap + r.children * cp);
+          hasPriceBreakdown = ap > 0;
+        } else {
+          const posData = posMap.get(normalizeKey(r.positionType || ''));
+          ap = posData?.price ?? 0;
+          cp = posData?.childPrice ?? Math.round(ap * 0.5);
+          const computedAmt = r.adults * ap + r.children * cp;
+          amt = (typeof r.totalPrice === 'number' && r.totalPrice > 0)
+            ? fmtDt(r.totalPrice)
+            : computedAmt > 0 ? fmtDt(computedAmt) : '—';
+          hasPriceBreakdown = ap > 0;
+        }
         const blockH     = hasPriceBreakdown ? 20 : 13;
 
         chk(blockH + 4);
@@ -584,6 +654,15 @@ export default function Reports() {
       y += 4;
     }
 
+    // ── CHARGES DU JOUR ────────────────────────────────────────────────────────
+    if (report.dayCharges.length > 0) {
+      sectionHeader(`CHARGES DU JOUR — TOTAL : ${fmtDt(report.totalDailyCharges)}`);
+      report.dayCharges.forEach((c) => {
+        row(`${c.objet}  (${c.addedBy})`, `− ${fmtDt(c.montant)}`, false, [180,0,0]);
+      });
+      y += 4;
+    }
+
     // ── JOURNAL AUDIT ─────────────────────────────────────────────────────────
     sectionHeader(`JOURNAL DES MODIFICATIONS (${auditLogs.length} entrées)`);
     if (auditLogs.length === 0) {
@@ -668,11 +747,23 @@ export default function Reports() {
     let globalRes   = 0;
     let globalOrders = 0;
     allTables.forEach((label) => {
-      const res = resByTable.get(label);
-      const pos = res ? posMap.get(normalizeKey(res.positionType || '')) : null;
-      const ap  = pos?.price ?? 0;
-      const cp  = pos?.childPrice ?? Math.round(ap * 0.5);
-      globalRes += (res?.adults ?? 0) * ap + (res?.children ?? 0) * cp;
+      const res     = resByTable.get(label);
+      const paidOrd = report.paidOrderByTable.get(label);
+      let entryAmt  = 0;
+      if (res) {
+        const customAp = paidOrd?.customAdultPrice;
+        if (customAp !== undefined) {
+          const ap = Math.max(0, Number(customAp) || 0);
+          const cp = paidOrd?.customChildPrice !== undefined ? Math.max(0, Number(paidOrd.customChildPrice) || 0) : Math.round(ap * 0.5);
+          entryAmt = (res.adults ?? 0) * ap + (res.children ?? 0) * cp;
+        } else {
+          const pos = posMap.get(normalizeKey(res.positionType || ''));
+          const ap  = pos?.price ?? 0;
+          const cp  = pos?.childPrice ?? Math.round(ap * 0.5);
+          entryAmt  = (res.adults ?? 0) * ap + (res.children ?? 0) * cp;
+        }
+      }
+      globalRes += entryAmt;
       const ord = report.dayTableOrders.find((o) => o.table_number === label);
       globalOrders += (ord?.items || []).reduce((s, i) => s + i.unit_price * i.quantity, 0);
     });
@@ -708,13 +799,20 @@ export default function Reports() {
           : order?.clientName?.trim() || '—';
         const server   = order?.server_name?.trim() || '';
 
-        // Prix réservation
-        const pos        = res ? posMap.get(normalizeKey(res.positionType || '')) : null;
-        const ap         = pos?.price ?? 0;
-        const cp         = pos?.childPrice ?? Math.round(ap * 0.5);
-        const nbAd       = res?.adults ?? 0;
-        const nbEnf      = res?.children ?? 0;
-        const resTotal   = nbAd * ap + nbEnf * cp;
+        // Prix réservation — custom si payé avec prix modifiés, sinon catalogue
+        const nbAd  = res?.adults ?? 0;
+        const nbEnf = res?.children ?? 0;
+        const paidOrdT = report.paidOrderByTable.get(tableLabel);
+        let ap: number, cp: number;
+        if (paidOrdT?.customAdultPrice !== undefined) {
+          ap = Math.max(0, Number(paidOrdT.customAdultPrice) || 0);
+          cp = paidOrdT.customChildPrice !== undefined ? Math.max(0, Number(paidOrdT.customChildPrice) || 0) : Math.round(ap * 0.5);
+        } else {
+          const pos = res ? posMap.get(normalizeKey(res.positionType || '')) : null;
+          ap = pos?.price ?? 0;
+          cp = pos?.childPrice ?? Math.round(ap * 0.5);
+        }
+        const resTotal = nbAd * ap + nbEnf * cp;
 
         // Prix commande
         const orderTotal = items.reduce((s, i) => s + i.unit_price * i.quantity, 0);
@@ -941,6 +1039,13 @@ export default function Reports() {
   const exportExcel = () => {
     const wb = XLSX.utils.book_new();
     const resolveResPrice = (r: Reservation): number => {
+      const tableLabel = `${r.positionType?.trim() ?? ''} ${r.positionNumber?.trim() ?? ''}`.trim();
+      const paidOrd = report.paidOrderByTable.get(tableLabel);
+      if (paidOrd && paidOrd.customAdultPrice !== undefined) {
+        const ap = Math.max(0, Number(paidOrd.customAdultPrice) || 0);
+        const cp = paidOrd.customChildPrice !== undefined ? Math.max(0, Number(paidOrd.customChildPrice) || 0) : Math.round(ap * 0.5);
+        return r.adults * ap + r.children * cp;
+      }
       if (typeof r.totalPrice === 'number' && r.totalPrice > 0) return r.totalPrice;
       const pos = positions.find((p) => normalizeKey(p.type) === normalizeKey(r.positionType || ''));
       const ap = pos?.price ?? 0;
@@ -966,6 +1071,10 @@ export default function Reports() {
       ['  Coût produits vendus (DT)', report.productCost],
       ['  Avances travailleurs (DT)', report.workerAdvancesTotal],
       ['  Paiements travailleurs (DT)', report.workerPaymentsTotal],
+      [],
+      ['── CHARGES DU JOUR ──'],
+      ['Total charges (DT)', report.totalDailyCharges],
+      ...report.dayCharges.map((c) => [`  ${c.objet} (${c.addedBy})`, c.montant]),
       [],
       ['── RÉSULTAT ──'],
       ['Bénéfice net (DT)', report.netProfit],
@@ -1052,6 +1161,13 @@ export default function Reports() {
     ]);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([auditHeaders, ...auditRows]), 'Journal Audit');
 
+    // Feuille 7 : Charges du jour
+    if (report.dayCharges.length > 0) {
+      const chargeHeaders = ['Objet', 'Montant (DT)', 'Ajouté par', 'Date'];
+      const chargeRows = report.dayCharges.map((c) => [c.objet, c.montant, c.addedBy, c.date]);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([chargeHeaders, ...chargeRows]), 'Charges du Jour');
+    }
+
     const buffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
@@ -1096,8 +1212,74 @@ export default function Reports() {
           <Button onClick={exportExcel} variant="outline" className="h-9 px-4 rounded-lg border-black/10 uppercase text-[11px] font-bold tracking-widest gap-2">
             <FileSpreadsheet className="w-3.5 h-3.5" /> Excel
           </Button>
+          {canAddCharge && (
+            <Button
+              onClick={() => setChargeModalOpen(true)}
+              className="h-9 px-4 bg-red-600 hover:bg-red-700 text-white rounded-lg uppercase text-[11px] font-bold tracking-widest gap-2"
+            >
+              <PlusCircle className="w-3.5 h-3.5" /> Charge du Jour
+            </Button>
+          )}
         </div>
       </div>
+
+      {/* ── Modal Charge du Jour ── */}
+      {chargeModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6">
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="font-bold text-base uppercase tracking-widest text-red-700">Charge du Jour</h3>
+              <button type="button" onClick={() => { setChargeModalOpen(false); setChargeObjet(''); setChargeMontant(''); }} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-[11px] uppercase tracking-widest text-slate-500 font-bold mb-1">Objet</label>
+                <input
+                  type="text"
+                  value={chargeObjet}
+                  onChange={(e) => setChargeObjet(e.target.value)}
+                  placeholder="ex : Supermarché, Carburant, Fournisseur…"
+                  className="w-full border border-black/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] uppercase tracking-widest text-slate-500 font-bold mb-1">Montant (DT)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={chargeMontant}
+                  onChange={(e) => setChargeMontant(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full border border-black/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+                />
+              </div>
+              <div className="text-[11px] text-slate-400 uppercase tracking-wide">
+                Ajouté par : <span className="font-bold text-slate-600">{user?.displayName || user?.email || '—'}</span>
+              </div>
+            </div>
+            <div className="flex gap-3 mt-6">
+              <button
+                type="button"
+                onClick={() => { setChargeModalOpen(false); setChargeObjet(''); setChargeMontant(''); }}
+                className="flex-1 border border-black/10 rounded-lg py-2 text-sm font-bold uppercase tracking-widest text-slate-600 hover:bg-slate-50"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={handleAddCharge}
+                disabled={chargeSubmitting || !chargeObjet.trim() || !chargeMontant}
+                className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg py-2 text-sm font-bold uppercase tracking-widest"
+              >
+                {chargeSubmitting ? 'Enregistrement…' : 'Enregistrer'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── KPIs ── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -1106,6 +1288,12 @@ export default function Reports() {
         <KpiCard label="Dépenses" value={`${report.totalExpenses.toFixed(0)} DT`} negative />
         <KpiCard label="Clients" value={report.totalClients.toString()} />
       </div>
+      {report.totalDailyCharges > 0 && (
+        <div className="bg-red-50 border border-red-200 rounded-xl px-5 py-3 flex items-center justify-between">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-red-700">Charges du jour (déduites du bilan)</span>
+          <span className="text-lg font-bold text-red-700">− {fmtDt(report.totalDailyCharges)}</span>
+        </div>
+      )}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <KpiCard label="Réservations confirmées" value={`${report.dayConfirmedReservations.length} / ${report.dayReservations.length}`} />
         <KpiCard label="Revenus réservations" value={`${report.reservationRevenue.toFixed(0)} DT`} />
@@ -1184,6 +1372,13 @@ export default function Reports() {
                       </td>
                       <td className="px-3 py-2 text-xs font-medium">
                         {(() => {
+                          const tableLabel = `${r.positionType?.trim() ?? ''} ${r.positionNumber?.trim() ?? ''}`.trim();
+                          const paidOrd = report.paidOrderByTable.get(tableLabel);
+                          if (paidOrd && paidOrd.customAdultPrice !== undefined) {
+                            const ap = Math.max(0, Number(paidOrd.customAdultPrice) || 0);
+                            const cp = paidOrd.customChildPrice !== undefined ? Math.max(0, Number(paidOrd.customChildPrice) || 0) : Math.round(ap * 0.5);
+                            return fmtDt(r.adults * ap + r.children * cp);
+                          }
                           if (typeof r.totalPrice === 'number' && r.totalPrice > 0) return fmtDt(r.totalPrice);
                           const pos = positions.find((p) => normalizeKey(p.type) === normalizeKey(r.positionType || ''));
                           const ap = pos?.price ?? 0;
@@ -1286,6 +1481,42 @@ export default function Reports() {
                     <td className="px-3 py-2 font-medium">{workerMap.get(p.workerId) || p.workerId}</td>
                     <td className="px-3 py-2 text-pink-700 font-bold">{fmtDt(p.amount)}</td>
                     <td className="px-3 py-2 text-slate-400 text-xs">{p.reason || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
+
+      {/* ── Charges du Jour ── */}
+      <Section
+        title={`Charges du Jour (${report.dayCharges.length})`}
+        open={showCharges}
+        onToggle={() => setShowCharges(!showCharges)}
+      >
+        <div className="border-b border-black/5 px-5 py-3 flex items-center justify-between bg-red-50/40">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-red-600">Total charges</span>
+          <span className="font-bold text-red-700">{fmtDt(report.totalDailyCharges)}</span>
+        </div>
+        {report.dayCharges.length === 0 ? (
+          <EmptyState text="Aucune charge enregistrée ce jour" />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-black/5 bg-slate-50 text-[10px] uppercase tracking-widest text-slate-500">
+                  {['Objet', 'Montant', 'Ajouté par'].map((h) => (
+                    <th key={h} className="text-left px-3 py-2 font-bold">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/5">
+                {report.dayCharges.map((c) => (
+                  <tr key={c.id} className="hover:bg-slate-50/50">
+                    <td className="px-3 py-2 font-medium text-slate-800">{c.objet}</td>
+                    <td className="px-3 py-2 font-bold text-red-700">{fmtDt(c.montant)}</td>
+                    <td className="px-3 py-2 text-xs text-slate-500">{c.addedBy}</td>
                   </tr>
                 ))}
               </tbody>

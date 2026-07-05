@@ -156,17 +156,19 @@ class ReportRepository(
             }
 
             DashboardStats(
-                totalGuests     = reservationRepo.getReservations().size,
-                occupiedRooms   = confirmedRes.size,
-                totalStaff      = workersSnap.size(),
-                dailyRevenue    = dailyRevenue,
-                lowStockItems   = lowStockCount,
-                pendingArrivals = todayRes.count { it.status.equals("pending", ignoreCase = true) },
-                totalAdults     = totalAdults,
-                totalChildren   = totalChildren,
-                tablesServed    = tablesServed,
-                staffPresent    = staffPresent,
-                ordersRevenue   = ordersRevenue,
+                totalGuests       = reservationRepo.getReservations().size,
+                occupiedRooms     = confirmedRes.size,
+                totalStaff        = workersSnap.size(),
+                dailyRevenue      = dailyRevenue,
+                lowStockItems     = lowStockCount,
+                pendingArrivals   = todayRes.count { it.status.equals("pending", ignoreCase = true) },
+                totalAdults       = totalAdults,
+                totalChildren     = totalChildren,
+                tablesServed      = tablesServed,
+                staffPresent      = staffPresent,
+                ordersRevenue     = ordersRevenue,
+                todayReservations = todayRes.size,
+                cancelledToday    = todayRes.count { it.status.equals("cancelled", ignoreCase = true) },
             )
         } catch (e: Exception) {
             DashboardStats()

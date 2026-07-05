@@ -9,11 +9,15 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.EditText
+import android.widget.LinearLayout
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.example.flamingoandroid.data.firebase.FirebaseService
 import com.example.flamingoandroid.databinding.FragmentReportsBinding
+import com.example.flamingoandroid.presentation.access.StaffAccess
 import com.example.flamingoandroid.presentation.util.formatMoney
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
@@ -33,6 +37,7 @@ class ReportsFragment : Fragment() {
     private val isoFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
     private val displayFormatter = SimpleDateFormat("EEEE d MMMM yyyy", Locale.FRANCE)
     private var selectedDateIso: String = ""
+    private var currentUserRole: String = ""
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -53,8 +58,16 @@ class ReportsFragment : Fragment() {
 
         binding.btnReportsDate.setOnClickListener { showDatePicker() }
         binding.btnReportExport.setOnClickListener { showExportDialog() }
+        binding.btnAddCharge.setOnClickListener { showAddChargeDialog() }
 
-        loadReport()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val user = firebaseService.getCurrentUser()
+            currentUserRole = firebaseService.getCurrentUserRole(user) ?: ""
+            val canAddCharge = currentUserRole == StaffAccess.ROLE_ADMIN ||
+                               currentUserRole == StaffAccess.ROLE_RESPONSABLE
+            binding.btnAddCharge.visibility = if (canAddCharge) View.VISIBLE else View.GONE
+            loadReport()
+        }
     }
 
     override fun onResume() {
@@ -73,9 +86,52 @@ class ReportsFragment : Fragment() {
         }
     }
 
+    private fun showAddChargeDialog() {
+        val ctx = requireContext()
+        val layout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (16 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, 0)
+        }
+        val etObjet = EditText(ctx).apply {
+            hint = "Objet (ex: Supermarché, Carburant…)"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            layout.addView(this)
+        }
+        val etMontant = EditText(ctx).apply {
+            hint = "Montant (DT)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            layout.addView(this)
+        }
+
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle("Charge du Jour")
+            .setView(layout)
+            .setPositiveButton("Enregistrer") { _, _ ->
+                val objet = etObjet.text.toString().trim()
+                val montantStr = etMontant.text.toString().trim().replace(',', '.')
+                val montant = montantStr.toDoubleOrNull()
+                if (objet.isBlank() || montant == null || montant <= 0) {
+                    Snackbar.make(binding.root, "Objet et montant requis", Snackbar.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val result = firebaseService.addDailyCharge(objet, montant, selectedDateIso)
+                    if (result.isSuccess) {
+                        Snackbar.make(binding.root, "Charge enregistrée", Snackbar.LENGTH_SHORT).show()
+                        loadReport()
+                    } else {
+                        Snackbar.make(binding.root, "Erreur : ${result.exceptionOrNull()?.message}", Snackbar.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .setNegativeButton("Annuler", null)
+            .show()
+    }
+
     private fun showExportDialog() {
         val options = arrayOf("📊  Bilan Journalier (PDF)", "📦  Bilan Stock (PDF)")
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle("Quel bilan imprimer ?")
             .setItems(options) { _, which ->
                 when (which) {
@@ -96,7 +152,6 @@ class ReportsFragment : Fragment() {
             }
         }
     }
-
 
     private fun exportDetailedReport() {
         viewLifecycleOwner.lifecycleScope.launch {
@@ -127,7 +182,6 @@ class ReportsFragment : Fragment() {
         }
         webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
     }
-
 
     private fun showDatePicker() {
         val calendar = Calendar.getInstance()
@@ -163,7 +217,6 @@ class ReportsFragment : Fragment() {
             .replaceFirstChar { it.uppercase() }
         val genStr  = SimpleDateFormat("dd/MM/yyyy à HH:mm", Locale.FRANCE).format(java.util.Date())
         fun dt(d: Double) = String.format(Locale.FRANCE, "%.2f&nbsp;DT", d)
-        val THIN = "─".repeat(42)
 
         val cal = Calendar.getInstance()
         isoFormatter.parse(dateIso)?.let { cal.time = it }
@@ -180,18 +233,21 @@ class ReportsFragment : Fragment() {
             .whereGreaterThanOrEqualTo("created_at", startTs)
             .whereLessThanOrEqualTo("created_at", endTs)
             .get().await().documents.filter { it.getString("status") != "cancelled" }
+        val paidOrderMap  = orders.filter { it.getString("status") == "paid" }
+            .associate { doc -> (doc.getString("table_number") ?: "") to doc }
         val sales         = db.collection("sales").whereEqualTo("date", dateIso).get().await().documents
         val advances      = db.collection("advances").whereEqualTo("date", dateIso).get().await().documents
         val payments      = db.collection("payments").whereEqualTo("date", dateIso).get().await().documents
+        val dailyCharges  = db.collection("daily_charges").whereEqualTo("date", dateIso).get().await().documents
         val workers       = db.collection("workers").get().await().documents
         val workerNames   = workers.associate { it.id to (it.getString("fullName") ?: it.id) }
 
-        fun row(l: String, r: String, bold: Boolean = false) = buildString {
-            val style = if (bold) "font-weight:bold;" else ""
-            append("""<div class="row" style="$style"><span>$l</span><span>$r</span></div>""")
+        fun row(l: String, r: String, bold: Boolean = false, rColor: String = "#000") = buildString {
+            val bStyle = if (bold) "font-weight:bold;" else ""
+            append("""<div class="row" style="$bStyle"><span>$l</span><span style="color:$rColor">$r</span></div>""")
         }
 
-        // Réservations HTML
+        // ── Réservations HTML ─────────────────────────────────────────────────
         val resHtml = if (reservations.isEmpty()) {
             """<div class="empty">Aucune réservation pour ce jour.</div>"""
         } else reservations.joinToString("") { doc ->
@@ -205,7 +261,17 @@ class ReportsFragment : Fragment() {
                 "cancelled" -> "<span class='badge-err'>ANNULÉ</span>"
                 else        -> "<span class='badge-muted'>${doc.getString("status") ?: ""}</span>"
             }
-            val amt  = doc.getDouble("totalPrice")?.let { dt(it) } ?: "—"
+            val resType = doc.getString("positionType")?.trim() ?: ""
+            val resNum  = doc.getString("positionNumber")?.trim() ?: ""
+            val tableLabel = listOf(resType, resNum).filter { it.isNotBlank() }.joinToString(" ")
+            val paidOrd  = paidOrderMap[tableLabel]
+            val customAp = paidOrd?.getDouble("customAdultPrice")
+            val amt = if (customAp != null) {
+                val customCp = paidOrd.getDouble("customChildPrice") ?: (customAp * 0.5)
+                dt(adults.toDouble() * customAp + children.toDouble() * customCp)
+            } else {
+                doc.getDouble("totalPrice")?.let { dt(it) } ?: "—"
+            }
             val phone = doc.getString("phone")?.let { "<br><small style='color:#888'>Tél: $it</small>" } ?: ""
             """<div class="res-row">
               <div class="res-name">$name$phone</div>
@@ -214,7 +280,7 @@ class ReportsFragment : Fragment() {
             </div>"""
         }
 
-        // Commandes HTML
+        // ── Commandes HTML ────────────────────────────────────────────────────
         val ordersHtml = if (orders.isEmpty()) {
             """<div class="empty">Aucune commande enregistrée.</div>"""
         } else orders.joinToString("") { doc ->
@@ -235,30 +301,29 @@ class ReportsFragment : Fragment() {
               <div class="table-header"><span>TABLE $table</span><span class="total-val">${dt(facture)}</span></div>
               ${if (server.isNotBlank()) """<div class="order-meta">${row("Serveur :", "<strong>$server</strong>")}</div>""" else ""}
               ${if (client.isNotBlank()) """<div class="order-meta">${row("Client :", client)}</div>""" else ""}
-              <div class="sep thin">$THIN</div>
               $itemsHtml
               $discountLine
               <div class="total-box">${row("TOTAL NET", dt(facture), true)}</div>
             </div>"""
         }
 
-        // Finances HTML
+        // ── Finances HTML ─────────────────────────────────────────────────────
         val finHtml = buildString {
             advances.forEach { doc ->
                 val name = workerNames[doc.getString("workerId")] ?: "?"
                 val amt  = doc.getDouble("amount") ?: 0.0
                 val reason = doc.getString("reason") ?: ""
-                append(row("Avance — $name${if (reason.isNotBlank()) " ($reason)" else ""}", dt(amt)))
+                append(row("Avance — $name${if (reason.isNotBlank()) " ($reason)" else ""}", dt(amt), rColor="#c87800"))
             }
             payments.forEach { doc ->
                 val name = workerNames[doc.getString("workerId")] ?: "?"
                 val amt  = doc.getDouble("amount") ?: 0.0
                 val method = doc.getString("method") ?: ""
-                append(row("Paiement — $name${if (method.isNotBlank()) " · $method" else ""}", dt(amt)))
+                append(row("Paiement — $name${if (method.isNotBlank()) " · $method" else ""}", dt(amt), rColor="#9333ea"))
             }
         }
 
-        // Ventes HTML
+        // ── Ventes HTML ───────────────────────────────────────────────────────
         val salesHtml = sales.joinToString("") { doc ->
             val name = doc.getString("productName") ?: "?"
             val qty  = doc.getLong("quantity") ?: 0L
@@ -266,7 +331,7 @@ class ReportsFragment : Fragment() {
             row("$name  ×$qty", dt(tot))
         }
 
-        // Poissons
+        // ── Poissons ─────────────────────────────────────────────────────────
         val fishMap = mutableMapOf<String, Int>()
         orders.forEach { doc ->
             @Suppress("UNCHECKED_CAST")
@@ -279,9 +344,21 @@ class ReportsFragment : Fragment() {
         }
         val totalFish = fishMap.values.sum()
         val fishHtml = if (fishMap.isEmpty()) "" else buildString {
-            append("""<div class="section-header fish-header">POISSONS SORTIS — $totalFish PORTIONS</div>""")
+            append("""<div class="section-header fish-header">🐟 POISSONS SORTIS — $totalFish PORTIONS</div>""")
             fishMap.entries.sortedByDescending { it.value }.forEach { (n, q) ->
-                append(row("$n", "$q portion${if (q > 1) "s" else ""}"))
+                append(row(n, "$q portion${if (q > 1) "s" else ""}"))
+            }
+        }
+
+        // ── Charges du jour HTML ──────────────────────────────────────────────
+        val totalCharges = dailyCharges.sumOf { it.getDouble("montant") ?: 0.0 }
+        val chargesHtml = if (dailyCharges.isEmpty()) "" else buildString {
+            append("""<div class="section-header charges-header">CHARGES DU JOUR — TOTAL : ${dt(totalCharges)}</div>""")
+            dailyCharges.forEach { doc ->
+                val objet   = doc.getString("objet") ?: "?"
+                val montant = doc.getDouble("montant") ?: 0.0
+                val by      = doc.getString("addedBy") ?: "?"
+                append(row("$objet  ($by)", "− ${dt(montant)}", rColor="#b91c1c"))
             }
         }
 
@@ -304,6 +381,7 @@ class ReportsFragment : Fragment() {
   .kpi-lbl { font-size: 8px; color: #777; text-transform: uppercase; letter-spacing: 1px; }
   .section-header { background: #1A365D; color: #fff; padding: 2mm 4mm; font-weight: bold; font-size: 10px; letter-spacing: 1px; margin: 4mm 0 0; }
   .fish-header { background: #1e6ab0; }
+  .charges-header { background: #b91c1c; }
   .row { display: flex; justify-content: space-between; padding: 1.5mm 4mm; border-bottom: 1px solid #f0f0f0; background: #fafafa; }
   .row strong { font-weight: bold; }
   .res-row { display: flex; align-items: center; justify-content: space-between; padding: 2mm 4mm; border-bottom: 1px solid #eee; }
@@ -321,7 +399,6 @@ class ReportsFragment : Fragment() {
   .item-row { display: flex; justify-content: space-between; padding: 1mm 4mm; }
   .discount-row { padding: 1mm 4mm; color: #c00; font-size: 9px; }
   .total-box { border-top: 2px solid #000; padding: 2mm 4mm; background: #f9f9f9; }
-  .sep { padding: 0 4mm; color: #bbb; font-size: 9px; }
   .empty { padding: 3mm 4mm; color: #999; font-style: italic; }
   .profit-box { display:flex; justify-content:space-between; padding: 3mm 4mm; font-size: 13px; font-weight: bold; margin: 2mm 0; }
 </style>
@@ -343,9 +420,10 @@ class ReportsFragment : Fragment() {
 <div class="section-header">RÉSUMÉ FINANCIER</div>
 ${row("Revenus totaux", dt(summary.totalRevenue))}
 ${row("Ventes produits", dt(summary.totalProductSales))}
-${row("Coût produits", dt(summary.totalProductCost))}
-${row("Avances travailleurs", dt(summary.totalWorkerAdvances))}
-${row("Paiements travailleurs", dt(summary.totalWorkerPayments))}
+${row("Coût produits vendus", dt(summary.totalProductCost), rColor="#c83232")}
+${row("Avances travailleurs", dt(summary.totalWorkerAdvances), rColor="#c83232")}
+${row("Paiements travailleurs", dt(summary.totalWorkerPayments), rColor="#c83232")}
+${if (summary.totalDailyCharges > 0) row("Charges du jour", "− ${dt(summary.totalDailyCharges)}", rColor="#b91c1c") else ""}
 <div class="profit-box" style="background:${if (summary.netProfit >= 0) "#d1fae5" else "#fee2e2"};color:${if (summary.netProfit >= 0) "#065f46" else "#991b1b"}">
   <span>BÉNÉFICE NET</span><span>${dt(summary.netProfit)}</span>
 </div>
@@ -360,6 +438,7 @@ $ordersHtml
 
 ${if (sales.isNotEmpty()) """<div class="section-header">VENTES PRODUITS (${sales.size} articles)</div>$salesHtml""" else ""}
 ${if (finHtml.isNotBlank()) """<div class="section-header">MOUVEMENTS FINANCIERS TRAVAILLEURS</div>$finHtml""" else ""}
+$chargesHtml
 
 </body>
 </html>"""
@@ -451,10 +530,23 @@ $detailHtml
 
     private fun render(report: com.example.flamingoandroid.data.models.DailyReport) {
         binding.tvReportRevenue.text = formatMoney(report.totalRevenue)
+        binding.tvReportExpenses.text = formatMoney(report.totalExpenses)
         binding.tvReportReservations.text = report.totalReservations.toString()
-        binding.tvReportStaff.text = report.staffPresent.toString()
-        binding.tvReportStock.text = report.totalProductUnitsSold.toString()
+        binding.tvReportClients.text = report.totalClients.toString()
         binding.tvReportNet.text = formatMoney(report.netProfit)
+        binding.tvReportNet.setTextColor(
+            if (report.netProfit >= 0)
+                requireContext().getColor(android.R.color.holo_green_dark)
+            else
+                requireContext().getColor(android.R.color.holo_red_dark)
+        )
+        // Charges banner
+        if (report.totalDailyCharges > 0) {
+            binding.cardChargesBanner.visibility = View.VISIBLE
+            binding.tvChargesBannerTotal.text = "− ${formatMoney(report.totalDailyCharges)}"
+        } else {
+            binding.cardChargesBanner.visibility = View.GONE
+        }
     }
 
     override fun onDestroyView() {
