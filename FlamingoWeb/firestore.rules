@@ -171,6 +171,17 @@ service cloud.firestore {
              data.updated_at is timestamp;
     }
 
+    // Validator for reservation-only payments (no prior kitchen order).
+    function isValidReservationPaymentOrder(data) {
+      return data.source == 'reservation_payment' &&
+             data.table_number is string && data.table_number.size() > 0 && data.table_number.size() <= 100 &&
+             data.status == 'paid' &&
+             data.items is list && data.items.size() <= 100 &&
+             data.total_price is number && data.total_price >= 0 &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
     // Validator for iOS kitchen-order schema (tableNumber, items, status, category).
     function isValidKitchenOrder(data) {
       return data.tableNumber is number && data.tableNumber >= 0 &&
@@ -326,7 +337,11 @@ service cloud.firestore {
     match /table_orders/{orderId} {
       allow get: if isSignedIn() && isValidId(orderId);
       allow list: if isSignedIn();
-      allow create: if isSignedIn() && (isValidTableOrder(incoming()) || isValidWalkInOrder(incoming()));
+      allow create: if isSignedIn() && (
+        isValidTableOrder(incoming()) ||
+        isValidWalkInOrder(incoming()) ||
+        isValidReservationPaymentOrder(incoming())
+      );
       allow update: if isSignedIn() && (
         // Admin : mise à jour libre sans validation stricte (walk-in, server_id vide, etc.)
         isAdmin() ||
@@ -338,13 +353,30 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly(['items', 'total_price', 'updated_at', 'server_id', 'server_name']) ||
         // Paiement : status + champs financiers (Android & Web payment flow)
         incoming().diff(existing()).affectedKeys().hasOnly(
-          ['status', 'paidAt', 'grandTotal', 'discountPercent', 'discountAmount', 'remarque']
+          ['status', 'paidAt', 'grandTotal', 'discountPercent', 'discountAmount', 'remarque',
+           'updated_at', 'customAdultPrice', 'customChildPrice', 'adjustedOrderTotal',
+           'items', 'adults', 'children', 'clientName']
         ) ||
+        // Annulation de paiement (void)
         incoming().diff(existing()).affectedKeys().hasOnly(
-          ['status', 'paidAt', 'grandTotal', 'discountPercent', 'discountAmount', 'remarque', 'updated_at']
+          ['status', 'paidAt', 'voidedAt', 'updated_at']
         )
       );
       allow delete: if isAdmin();
+    }
+
+    // Daily charges — Admin/Responsable can create & read; Admin can delete
+    match /daily_charges/{chargeId} {
+      allow get, list: if isAdmin() || isResponsable();
+      allow create: if isAdmin() || isResponsable();
+      allow update: if isAdmin() || isResponsable();
+      allow delete: if isAdmin();
+    }
+
+    // Daily reports (saved snapshots)
+    match /dailyReports/{reportId} {
+      allow read: if isAdmin() || isResponsable();
+      allow write: if isAdmin() || isResponsable();
     }
 
     // Kitchen orders — iOS schema (tableNumber, items, status, category, notes, createdAt).
