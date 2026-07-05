@@ -4,6 +4,7 @@ import com.example.flamingoandroid.data.models.AdvanceRecord
 import com.example.flamingoandroid.data.models.DailyReport
 import com.example.flamingoandroid.data.models.DashboardStats
 import com.example.flamingoandroid.data.models.PaymentRecord
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -36,43 +37,40 @@ class ReportRepository(
     suspend fun calculateDailyReport(date: String): DailyReport = coroutineScope {
         try {
             // Fan-out: all reads run concurrently
-            val positionsDeferred     = async { reservationRepo.getPositions() }
-            val workersDeferred       = async { workerRepo.getWorkers() }
-            val reservationsDeferred  = async { reservationRepo.getReservationsByDate(date) }
-            val salesDeferred         = async { inventoryRepo.getSalesByDate(date) }
-            val advancesDeferred      = async { getAdvancesByDate(date) }
-            val paymentsDeferred      = async { getPaymentsByDate(date) }
+            val workersDeferred      = async { workerRepo.getWorkers() }
+            val reservationsDeferred = async { reservationRepo.getReservationsByDate(date) }
+            val salesDeferred        = async { inventoryRepo.getSalesByDate(date) }
+            val advancesDeferred     = async { getAdvancesByDate(date) }
+            val paymentsDeferred     = async { getPaymentsByDate(date) }
+            val tableOrdersDeferred  = async { getPaidTableOrdersForDate(date) }
+            val dailyChargesDeferred = async {
+                try {
+                    db.collection("daily_charges").whereEqualTo("date", date).get().await().documents
+                        .sumOf { it.getDouble("montant") ?: 0.0 }
+                } catch (_: Exception) { 0.0 }
+            }
 
-            val positions    = positionsDeferred.await()
-            val workers      = workersDeferred.await()
-            val reservations = reservationsDeferred.await()
-            val sales        = salesDeferred.await()
-            val advances     = advancesDeferred.await()
-            val payments     = paymentsDeferred.await()
-
-            val positionMap = positions.associateBy { it.type.trim().lowercase(Locale.getDefault()) }
+            val workers       = workersDeferred.await()
+            val reservations  = reservationsDeferred.await()
+            val sales         = salesDeferred.await()
+            val advances      = advancesDeferred.await()
+            val payments      = paymentsDeferred.await()
+            val paidOrders    = tableOrdersDeferred.await()
+            val totalDailyCharges = dailyChargesDeferred.await()
 
             val confirmed = reservations.filter {
                 it.status.equals("confirmed", ignoreCase = true) ||
                 it.status.equals("checked-in", ignoreCase = true)
             }
+            val cancelledCount = reservations.count { it.status.equals("cancelled", ignoreCase = true) }
 
-            val reservationRevenue = confirmed.sumOf { r ->
-                if (r.totalPrice > 0) {
-                    r.totalPrice
-                } else {
-                    val p         = positionMap[r.positionType.trim().lowercase(Locale.getDefault())]
-                    val adultPx   = p?.price      ?: 0.0
-                    val childPx   = p?.childPrice ?: (adultPx * 0.5)
-                    (r.adults * adultPx) + (r.children * childPx)
-                }
-            }
-
-            val totalSalesRevenue  = sales.sumOf { it.totalPrice }
+            // Revenue = sum of grandTotal from paid table orders (includes entry + food − discounts)
+            val paidTablesRevenue  = paidOrders.sumOf { it.getDouble("grandTotal") ?: 0.0 }
+            val totalSalesRevenue  = sales.sumOf { it.totalPrice }  // kept for info only
             val totalSalesCost     = sales.sumOf { it.totalCost }
             val totalAdvances      = advances.sumOf { it.amount }
             val totalPayments      = payments.sumOf { it.amount }
-            val totalRevenue       = reservationRevenue + totalSalesRevenue
+            val totalRevenue       = paidTablesRevenue
             val totalExpenses      = totalSalesCost + totalAdvances + totalPayments
             val totalClients       = confirmed.sumOf { it.adults + it.children }
             val totalUnitsSold     = sales.sumOf { it.quantity }
@@ -82,6 +80,8 @@ class ReportRepository(
                 totalRevenue          = totalRevenue,
                 totalExpenses         = totalExpenses,
                 totalReservations     = reservations.size,
+                cancelledReservations = cancelledCount,
+                confirmedReservations = confirmed.size,
                 totalArrivals         = confirmed.size,
                 totalClients          = totalClients,
                 totalProductSales     = totalSalesRevenue,
@@ -93,7 +93,8 @@ class ReportRepository(
                 totalOccupiedRooms    = confirmed.size,
                 staffPresent          = workers.count { it.currentPresence.equals("present", ignoreCase = true) },
                 totalProductUnitsSold = totalUnitsSold,
-                netProfit             = totalRevenue - totalExpenses,
+                totalDailyCharges     = totalDailyCharges,
+                netProfit             = totalRevenue - totalExpenses - totalDailyCharges,
             )
         } catch (e: Exception) {
             DailyReport(date = date)
@@ -143,7 +144,6 @@ class ReportRepository(
                 it.status.equals("confirmed", ignoreCase = true) ||
                 it.status.equals("checked-in", ignoreCase = true)
             }
-            val dailyRevenue  = confirmedRes.sumOf { it.totalPrice }
             val totalAdults   = confirmedRes.sumOf { it.adults }
             val totalChildren = confirmedRes.sumOf { it.children }
             val staffPresent  = workersSnap.documents.count {
@@ -159,7 +159,7 @@ class ReportRepository(
                 totalGuests       = reservationRepo.getReservations().size,
                 occupiedRooms     = confirmedRes.size,
                 totalStaff        = workersSnap.size(),
-                dailyRevenue      = dailyRevenue,
+                dailyRevenue      = ordersRevenue,
                 lowStockItems     = lowStockCount,
                 pendingArrivals   = todayRes.count { it.status.equals("pending", ignoreCase = true) },
                 totalAdults       = totalAdults,
@@ -176,6 +176,22 @@ class ReportRepository(
     }
 
     // ── PRIVATE HELPERS ───────────────────────────────────────────────
+
+    private suspend fun getPaidTableOrdersForDate(date: String): List<com.google.firebase.firestore.DocumentSnapshot> = try {
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val cal = java.util.Calendar.getInstance().also { c -> fmt.parse(date)?.let { c.time = it } }
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0)
+        cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0)
+        val startTs = Timestamp(cal.time)
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 23); cal.set(java.util.Calendar.MINUTE, 59)
+        cal.set(java.util.Calendar.SECOND, 59); cal.set(java.util.Calendar.MILLISECOND, 999)
+        val endTs = Timestamp(cal.time)
+        db.collection("table_orders")
+            .whereGreaterThanOrEqualTo("created_at", startTs)
+            .whereLessThanOrEqualTo("created_at", endTs)
+            .get().await().documents
+            .filter { it.getString("status") == "paid" }
+    } catch (_: Exception) { emptyList() }
 
     private suspend fun getAdvancesByDate(date: String): List<AdvanceRecord> = try {
         db.collection("advances").whereEqualTo("date", date).get().await().documents

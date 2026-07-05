@@ -81,7 +81,7 @@ class ReportsFragment : Fragment() {
                 selectedDateIso.ifBlank { isoFormatter.format(java.util.Date()) }
             )
             binding.tvReportsSubtitle.text =
-                "Réservations: ${report.totalReservations} • Arrivées: ${report.totalArrivals} • Clients: ${report.totalClients}"
+                "Rés: ${report.totalReservations} • Confirmées: ${report.confirmedReservations} • Annulées: ${report.cancelledReservations} • Clients: ${report.totalClients}"
             render(report)
         }
     }
@@ -417,9 +417,15 @@ class ReportsFragment : Fragment() {
   <div class="kpi-cell"><div class="kpi-val" style="color:#1A365D">${summary.totalClients}</div><div class="kpi-lbl">Clients</div></div>
 </div>
 
+<div class="section-header">ACTIVITÉ DU JOUR</div>
+${row("Réservations du jour", summary.totalReservations.toString())}
+${row("Confirmées", summary.confirmedReservations.toString(), rColor="#065f46")}
+${row("Annulées", summary.cancelledReservations.toString(), rColor="#991b1b")}
+${row("Tables servies (payées)", summary.totalArrivals.toString())}
+${row("Clients", summary.totalClients.toString())}
+
 <div class="section-header">RÉSUMÉ FINANCIER</div>
-${row("Revenus totaux", dt(summary.totalRevenue))}
-${row("Ventes produits", dt(summary.totalProductSales))}
+${row("Revenus tables payées", dt(summary.totalRevenue))}
 ${row("Coût produits vendus", dt(summary.totalProductCost), rColor="#c83232")}
 ${row("Avances travailleurs", dt(summary.totalWorkerAdvances), rColor="#c83232")}
 ${row("Paiements travailleurs", dt(summary.totalWorkerPayments), rColor="#c83232")}

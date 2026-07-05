@@ -309,41 +309,22 @@ export default function Reports() {
       if (o.table_number) paidOrderByTable.set(o.table_number, o);
     });
 
-    // ── Reservation entry fee revenue ─────────────────────────────────────────
-    // For paid tables: use customAdultPrice/customChildPrice if available
-    // For unpaid: use totalPrice or catalog price (estimated)
-    const reservationRevenue = dayConfirmedReservations.reduce((sum, r) => {
-      const tableLabel = `${r.positionType?.trim() ?? ''} ${r.positionNumber?.trim() ?? ''}`.trim();
-      const paidOrder  = paidOrderByTable.get(tableLabel);
-      if (paidOrder && paidOrder.customAdultPrice !== undefined) {
-        const ap = safeNum(paidOrder.customAdultPrice);
-        const cp = paidOrder.customChildPrice !== undefined
-          ? safeNum(paidOrder.customChildPrice)
-          : Math.round(ap * 0.5);
-        return sum + r.adults * ap + r.children * cp;
-      }
-      if (typeof r.totalPrice === 'number' && r.totalPrice > 0) return sum + r.totalPrice;
-      const pos = positionMap.get(normalizeKey(r.positionType || ''));
-      const ap  = pos?.price ?? 0;
-      const cp  = pos?.childPrice ?? Math.round(ap * 0.5);
-      return sum + r.adults * ap + r.children * cp;
-    }, 0);
+    // ── Revenue = grandTotal des tables payées (entrées + conso - remises, tout inclus)
+    const paidTablesRevenue = dayTableOrders
+      .filter((o) => o.status === 'paid')
+      .reduce((s, o) => s + safeNum(o.grandTotal), 0);
 
     const daySales    = sales.filter((s) => s.date === selectedDate);
     const dayAdvances = advances.filter((a) => a.date === selectedDate);
     const dayPayments = payments.filter((p) => p.date === selectedDate);
     const dayPenalties= penalties.filter((p) => p.date === selectedDate);
 
-    // ── Sales revenue — split by source ──────────────────────────────────────
     const saleRevenue = (x: SaleRecord) => safeNum(x.totalPrice || safeNum(x.quantity) * safeNum(x.unitSellPrice));
-    // Walk-in entry fees (source = 'walkin_entry') → "Revenus entrées walk-in"
+    // Entrées walk-in sans table (ventes directes source='walkin_entry')
     const walkInEntryRevenue = daySales
       .filter((x) => x.source === 'walkin_entry')
       .reduce((s, x) => s + saleRevenue(x), 0);
-    // Product/food/drink items + adjustments (all other sources)
-    const productSalesRevenue = daySales
-      .filter((x) => x.source !== 'walkin_entry')
-      .reduce((s, x) => s + saleRevenue(x), 0);
+    // Coût des marchandises vendues (dépense, pas revenu)
     const productCost = daySales.reduce((s, x) => s + safeNum(x.totalCost || safeNum(x.quantity) * safeNum(x.unitBuyPrice)), 0);
 
     const workerAdvancesTotal = dayAdvances.reduce((s, x) => s + safeNum(x.amount), 0);
@@ -351,29 +332,12 @@ export default function Reports() {
     const workerPenalties     = dayPenalties.reduce((s, x) => s + safeNum(x.amount), 0);
     const totalClients        = dayConfirmedReservations.reduce((s, r) => s + r.adults + r.children, 0);
 
-    // ── Total discounts / adjustments given on paid table orders ─────────────
-    // Compare catalog gross (reservation entry at catalog price + original order items)
-    // vs. grandTotal (actual net amount paid including custom prices and discounts)
-    const totalDiscountsGiven = dayTableOrders
-      .filter((o) => o.status === 'paid' && safeNum(o.grandTotal) > 0)
-      .reduce((s, o) => {
-        if (!o.table_number) return s;
-        // Find confirmed reservation for this table to get catalog entry fee
-        const tableLabel = o.table_number;
-        const res = dayConfirmedReservations.find((r) =>
-          `${r.positionType?.trim() ?? ''} ${r.positionNumber?.trim() ?? ''}`.trim() === tableLabel
-        );
-        const pos = res ? positionMap.get(normalizeKey(res.positionType || '')) : null;
-        const catalogAp = pos?.price ?? 0;
-        const catalogCp = pos?.childPrice ?? Math.round(catalogAp * 0.5);
-        const catalogEntry = res ? (res.adults * catalogAp + res.children * catalogCp) : 0;
-        const catalogOrder = safeNum(o.total_price); // original items total
-        const grossTotal   = catalogEntry + catalogOrder;
-        const netTotal     = safeNum(o.grandTotal);
-        return s + Math.max(0, grossTotal - netTotal);
-      }, 0);
+    // ── Comptage réservations ─────────────────────────────────────────────────
+    const totalReservationsCount = dayReservations.length;
+    const cancelledCount         = dayReservations.filter((r) => r.status === 'cancelled').length;
+    const confirmedCount         = dayConfirmedReservations.length;
 
-    const totalRevenue  = reservationRevenue + walkInEntryRevenue + productSalesRevenue - totalDiscountsGiven;
+    const totalRevenue  = paidTablesRevenue + walkInEntryRevenue;
     const totalExpenses = workerAdvancesTotal + workerPaymentsTotal + productCost;
     const netProfit     = totalRevenue - totalExpenses - totalDailyCharges;
 
@@ -395,9 +359,9 @@ export default function Reports() {
       daySales, dayAdvances, dayPayments, dayPenalties, dayTableOrders,
       dayCharges, totalDailyCharges,
       paidOrderByTable,
-      totalClients, reservationRevenue, walkInEntryRevenue,
-      productSalesRevenue, productCost,
-      totalDiscountsGiven,
+      totalClients, paidTablesRevenue, walkInEntryRevenue,
+      productCost,
+      totalReservationsCount, cancelledCount, confirmedCount,
       workerAdvancesTotal, workerPaymentsTotal, workerPenalties,
       totalRevenue, totalExpenses, netProfit,
       totalProductUnitsSold: daySales.reduce((s, x) => s + x.quantity, 0),
@@ -497,12 +461,9 @@ export default function Reports() {
 
     // ── RÉSUMÉ FINANCIER ─────────────────────────────────────────────────────
     sectionHeader('RÉSUMÉ FINANCIER');
-    row('Revenus entrées (réservations)',  fmtDt(report.reservationRevenue));
+    row('Revenus tables payées',          fmtDt(report.paidTablesRevenue));
     if (report.walkInEntryRevenue > 0)
-      row('Revenus entrées (walk-in)',    fmtDt(report.walkInEntryRevenue));
-    row('Revenus produits & boissons',    fmtDt(report.productSalesRevenue));
-    if (report.totalDiscountsGiven > 0)
-      row('Remises & ajustements (déduits)', `− ${fmtDt(report.totalDiscountsGiven)}`, false, [200,100,0]);
+      row('Entrées walk-in',             fmtDt(report.walkInEntryRevenue));
     row('Coût produits vendus',           fmtDt(report.productCost), false, [200,50,50]);
     row('Avances travailleurs',     fmtDt(report.workerAdvancesTotal), false, [200,50,50]);
     row('Paiements travailleurs',   fmtDt(report.workerPaymentsTotal), false, [200,50,50]);
@@ -519,7 +480,9 @@ export default function Reports() {
 
     // ── ACTIVITÉ ─────────────────────────────────────────────────────────────
     sectionHeader('ACTIVITÉ DU JOUR');
-    row(`Réservations confirmées`, `${report.dayConfirmedReservations.length} / ${report.dayReservations.length}`);
+    row('Réservations du jour',  `${report.totalReservationsCount}`);
+    row('  Confirmées',          `${report.confirmedCount}`,  false, [16,185,129]);
+    row('  Annulées',            `${report.cancelledCount}`,  false, [200,50,50]);
     row('Clients total',            report.totalClients.toString());
     row('Commandes tables',         report.dayTableOrders.length.toString());
     row('Ventes produits (unités)', report.totalProductUnitsSold.toString());
@@ -1061,10 +1024,8 @@ export default function Reports() {
       [],
       ['── REVENUS ──'],
       ['Revenus totaux NET (DT)', report.totalRevenue],
-      ['  Entrées réservations (DT)', report.reservationRevenue],
+      ['  Tables payées (DT)', report.paidTablesRevenue],
       ['  Entrées walk-in (DT)', report.walkInEntryRevenue],
-      ['  Produits & boissons (DT)', report.productSalesRevenue],
-      ['  Remises & ajustements (DT)', -report.totalDiscountsGiven],
       [],
       ['── DÉPENSES ──'],
       ['Dépenses totales (DT)', report.totalExpenses],
@@ -1080,8 +1041,9 @@ export default function Reports() {
       ['Bénéfice net (DT)', report.netProfit],
       [],
       ['── ACTIVITÉ ──'],
-      ['Réservations confirmées', report.dayConfirmedReservations.length],
-      ['Réservations total', report.dayReservations.length],
+      ['Réservations du jour', report.totalReservationsCount],
+      ['  Confirmées', report.confirmedCount],
+      ['  Annulées', report.cancelledCount],
       ['Clients total', report.totalClients],
       ['Commandes tables', report.dayTableOrders.length],
       ['Ventes produits (unités)', report.totalProductUnitsSold],
@@ -1295,10 +1257,10 @@ export default function Reports() {
         </div>
       )}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <KpiCard label="Réservations confirmées" value={`${report.dayConfirmedReservations.length} / ${report.dayReservations.length}`} />
-        <KpiCard label="Revenus réservations" value={`${report.reservationRevenue.toFixed(0)} DT`} />
-        <KpiCard label="Commandes tables" value={report.dayTableOrders.length.toString()} />
-        <KpiCard label="Ventes produits" value={`${report.totalProductUnitsSold} unités`} />
+        <KpiCard label="Réservations du jour" value={report.totalReservationsCount.toString()} />
+        <KpiCard label="Confirmées" value={report.confirmedCount.toString()} />
+        <KpiCard label="Annulées" value={report.cancelledCount.toString()} negative={report.cancelledCount > 0} />
+        <KpiCard label="Tables servies" value={report.dayTableOrders.filter(o => o.status === 'paid').length.toString()} />
       </div>
 
       {/* ── Poissons sortis ── */}

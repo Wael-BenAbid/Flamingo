@@ -114,6 +114,8 @@ data class DailyReport(
     val totalRevenue: Double = 0.0,
     val totalExpenses: Double = 0.0,
     val totalReservations: Int = 0,
+    val cancelledReservations: Int = 0,
+    val confirmedReservations: Int = 0,
     val totalArrivals: Int = 0,
     val totalClients: Int = 0,
     val totalProductSales: Double = 0.0,

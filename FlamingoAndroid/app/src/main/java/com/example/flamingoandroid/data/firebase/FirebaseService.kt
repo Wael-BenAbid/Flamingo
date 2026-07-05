@@ -942,52 +942,43 @@ class FirebaseService {
             it.status.equals("confirmed", ignoreCase = true) || it.status.equals("checked-in", ignoreCase = true)
         }
 
-        val reservationRevenue = confirmedReservations.sumOf { reservation ->
-            val tableLabel = "${reservation.positionType.trim()} ${reservation.positionNumber ?: ""}".trim()
-            val paidOrder  = paidOrderMap[tableLabel]
-            val customAp   = paidOrder?.getDouble("customAdultPrice")
-            if (customAp != null) {
-                val customCp = paidOrder.getDouble("customChildPrice") ?: (customAp * 0.5)
-                (reservation.adults * customAp) + (reservation.children * customCp)
-            } else if (reservation.totalPrice > 0) {
-                reservation.totalPrice
-            } else {
-                val position = positionMap[reservation.positionType.trim().lowercase(Locale.getDefault())]
-                val adultPrice = position?.price ?: 0.0
-                val childPrice = position?.childPrice ?: (adultPrice * 0.5)
-                (reservation.adults * adultPrice) + (reservation.children * childPrice)
-            }
+        // Revenue = sum des grandTotal des tables payées (tout inclus : entrées + conso - remises)
+        val paidTablesRevenue = paidOrderMap.values.sumOf { doc ->
+            doc.getDouble("grandTotal") ?: 0.0
         }
 
-        val totalProductSales = sales.sumOf { it.totalPrice }
-        val totalProductCost = sales.sumOf { it.totalCost }
+        val totalProductCost    = sales.sumOf { it.totalCost }
+        val totalProductSales   = sales.sumOf { it.totalPrice }  // info seulement
         val totalWorkerAdvances = advances.sumOf { it.amount }
         val totalWorkerPayments = payments.sumOf { it.amount }
-        val totalDailyCharges = dailyCharges.sumOf { it.montant }
-        val totalRevenue = reservationRevenue + totalProductSales
-        val totalExpenses = totalProductCost + totalWorkerAdvances + totalWorkerPayments
-        val netProfit = totalRevenue - totalExpenses - totalDailyCharges
-        val totalClients = confirmedReservations.sumOf { it.adults + it.children }
+        val totalDailyCharges   = dailyCharges.sumOf { it.montant }
+        val totalRevenue        = paidTablesRevenue
+        val totalExpenses       = totalProductCost + totalWorkerAdvances + totalWorkerPayments
+        val netProfit           = totalRevenue - totalExpenses - totalDailyCharges
+        val totalClients        = confirmedReservations.sumOf { it.adults + it.children }
         val totalProductUnitsSold = sales.sumOf { it.quantity }
+        val cancelledCount      = reservations.count { it.status.equals("cancelled", ignoreCase = true) }
 
         DailyReport(
-            date = date,
-            totalRevenue = totalRevenue,
-            totalExpenses = totalExpenses,
-            totalReservations = reservations.size,
-            totalArrivals = confirmedReservations.size,
-            totalClients = totalClients,
-            totalProductSales = totalProductSales,
-            totalWorkerAdvances = totalWorkerAdvances,
-            totalWorkerPayments = totalWorkerPayments,
-            totalProductCost = totalProductCost,
-            activeWorkers = workers.count { it.isActive },
-            totalDepartures = 0,
-            totalOccupiedRooms = confirmedReservations.size,
-            staffPresent = workers.count { it.currentPresence.equals("present", ignoreCase = true) },
+            date                  = date,
+            totalRevenue          = totalRevenue,
+            totalExpenses         = totalExpenses,
+            totalReservations     = reservations.size,
+            cancelledReservations = cancelledCount,
+            confirmedReservations = confirmedReservations.size,
+            totalArrivals         = confirmedReservations.size,
+            totalClients          = totalClients,
+            totalProductSales     = totalProductSales,
+            totalWorkerAdvances   = totalWorkerAdvances,
+            totalWorkerPayments   = totalWorkerPayments,
+            totalProductCost      = totalProductCost,
+            activeWorkers         = workers.count { it.isActive },
+            totalDepartures       = 0,
+            totalOccupiedRooms    = confirmedReservations.size,
+            staffPresent          = workers.count { it.currentPresence.equals("present", ignoreCase = true) },
             totalProductUnitsSold = totalProductUnitsSold,
-            totalDailyCharges = totalDailyCharges,
-            netProfit = netProfit
+            totalDailyCharges     = totalDailyCharges,
+            netProfit             = netProfit
         )
     } catch (e: Exception) {
         DailyReport(date = date)
