@@ -174,16 +174,7 @@ export default function KitchenOrders() {
     return d.getHours() * 60 + d.getMinutes();
   });
 
-  // 🔔 Notification sonore — nouvelles commandes (cuisinier / barman)
   const prevOrderIdsRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    if (filteredOrders.length === 0) { prevOrderIdsRef.current = new Set(); return; }
-    const currentIds = new Set(filteredOrders.map((o) => o.id));
-    if (prevOrderIdsRef.current.size > 0 && filteredOrders.some((o) => !prevOrderIdsRef.current.has(o.id))) {
-      playKitchenSound();
-    }
-    prevOrderIdsRef.current = currentIds;
-  }, [filteredOrders]);
   const [activeTab, setActiveTab] = useState<KitchenTab>('pending');
   const [statusError, setStatusError] = useState<string | null>(null);
   const todayStart = useRef(getStartOfToday()).current;
@@ -274,6 +265,17 @@ export default function KitchenOrders() {
       }))
       .filter((order) => (order.items || []).length > 0);
   }, [activeOrders, role, itemRoleLookup]);
+
+  // 🔔 Notification sonore — nouvelles commandes (cuisinier / barman)
+  // Must be declared AFTER filteredOrders to avoid Vite TDZ in minified build
+  useEffect(() => {
+    if (filteredOrders.length === 0) { prevOrderIdsRef.current = new Set(); return; }
+    const currentIds = new Set(filteredOrders.map((o) => o.id));
+    if (prevOrderIdsRef.current.size > 0 && filteredOrders.some((o) => !prevOrderIdsRef.current.has(o.id))) {
+      playKitchenSound();
+    }
+    prevOrderIdsRef.current = currentIds;
+  }, [filteredOrders]);
 
   const pageTitle = role === 'cuisinier' ? 'Commandes Cuisine' : role === 'barman' ? 'Commandes Bar' : 'Commandes Cuisine & Bar';
 
