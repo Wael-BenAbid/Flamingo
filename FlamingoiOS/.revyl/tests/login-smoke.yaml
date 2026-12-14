@@ -1,0 +1,37 @@
+# Revyl Test Definition
+
+_meta:
+    remote_id: fd8ad750-c637-4f67-a4df-94bb9360b52c
+    remote_version: 1
+    local_version: 1
+    last_synced_at: "2026-12-14T23:51:57+01:00"
+    checksum: 8378d6a1132776c404573be3c80c007dd006a994b4495d8e026fbc00c8089930
+test:
+    metadata:
+        name: login-smoke
+        platform: ios
+        tags:
+            - smoke
+    build:
+        name: Flamingo iOS
+        build_selection: latest_all_branches
+    blocks:
+        - type: validation
+          step_description: The login screen is displayed with the title OCEAN and the subtitle 'El Bounta · Lounge & Restaurant'
+        - type: validation
+          step_description: An 'Adresse e-mail' field, a 'Mot de passe' field and a 'Se connecter' button are visible
+        - type: instructions
+          step_description: Tap the 'Adresse e-mail' field and type revyl.smoke@example.com
+        - type: instructions
+          step_description: Tap the 'Mot de passe' field and type WrongPassword123
+        - type: instructions
+          step_description: Tap the eye icon at the right of the 'Mot de passe' field
+        - type: validation
+          step_description: The password field now shows the text WrongPassword123 in clear
+        - type: instructions
+          step_description: Tap the 'Se connecter' button
+        - type: manual
+          step_type: wait
+          step_description: "5"
+        - type: validation
+          step_description: 'The app did not crash: it is still on the login screen, and a red error message is shown above the ''Se connecter'' button'
