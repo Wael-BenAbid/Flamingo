@@ -215,7 +215,7 @@ jobs:
 
   # E2E Tests (Android) - requires emulator
   e2e-android:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     needs: [android-tests]
     steps:
       - uses: actions/checkout@v4
@@ -225,26 +225,44 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: gradle
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Enable KVM (hardware acceleration for the emulator)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Provide google-services.json
+        working-directory: ./FlamingoAndroid
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          else
+            cp app/google-services.json.example app/google-services.json
+          fi
+
+      - name: Run Android E2E tests on emulator
+        uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          emulator: true
           arch: x86_64
-          ndk-version: r27b
-
-      - name: Run Android E2E tests
-        working-directory: ./FlamingoAndroid
-        run: |
-          ./gradlew connectedAndroidTest
+          target: google_apis
+          disable-animations: true
+          working-directory: ./FlamingoAndroid
+          script: ./gradlew connectedDebugAndroidTest
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: android-e2e-results
-          path: app/build/reports/androidTests/connected
+          path: FlamingoAndroid/app/build/reports/androidTests/connected
           retention-days: 7
 
   # Firebase Functions Deploy (on main branch)

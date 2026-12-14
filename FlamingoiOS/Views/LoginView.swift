@@ -27,8 +27,6 @@ struct LoginView: View {
     @State private var buttonPressed = false
 
     // Role-based routing after sign-in
-    @State private var navigateToDashboard = false
-    @State private var navigateToKitchen   = false
 
     var body: some View {
         ZStack {
@@ -175,26 +173,10 @@ struct LoginView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .navigationDestination(isPresented: $navigateToDashboard) {
-            MainTabView()
-        }
-        .navigationDestination(isPresented: $navigateToKitchen) {
-            // KitchenView() — add once you build the kitchen screen
-            Text("Kitchen Dashboard — TODO")
-                .foregroundColor(.pearlWhite)
-        }
+        // Après connexion, RootView affiche MainTabView, qui filtre les onglets par rôle.
         .onAppear {
             logoVisible = true
             formVisible = true
-        }
-        .onChange(of: auth.currentRole) { _, role in
-            guard role != .none, !auth.isLoading else { return }
-            // Direct kitchen staff straight to their dedicated screen.
-            if role == .cuisine {
-                navigateToKitchen = true
-            } else {
-                navigateToDashboard = true
-            }
         }
     }
 
@@ -258,17 +240,12 @@ struct RootView: View {
     @EnvironmentObject private var auth: AuthService
 
     var body: some View {
-        NavigationStack {
+        // Pas de NavigationStack ici : chaque onglet de MainTabView a le sien.
+        Group {
             if auth.currentUser == nil {
                 LoginView()
             } else {
-                switch auth.currentRole {
-                case .cuisine:
-                    Text("Kitchen Dashboard")  // Replace with KitchenView()
-                        .foregroundColor(.pearlWhite)
-                default:
-                    MainTabView()
-                }
+                MainTabView()
             }
         }
         .preferredColorScheme(.dark)

@@ -2,34 +2,44 @@ import SwiftUI
 import FirebaseFirestore
 
 // MARK: – Local models (read-only — write is Admin/Responsable only)
-struct MenuCategory: Identifiable, Codable {
-    @DocumentID var documentId: String?
-    var id: String { documentId ?? _lid.uuidString }
-    private var _lid = UUID()
+// Mêmes champs que FlamingoWeb/MenuAndTablesManagement.tsx : display_order, category_id,
+// price (DT), available / is_available. Lecture tolérante (aucun document ignoré).
 
+struct MenuCategory: Identifiable, Hashable {
+    let id: String
     var name: String
     var description: String?
-    var order: Int?
-    var available: Bool?
+    var displayOrder: Int
+    var available: Bool
 
-    enum CodingKeys: String, CodingKey {
-        case documentId, name, description, order, available
+    init(document: DocumentSnapshot) {
+        let d = document.data() ?? [:]
+        id           = document.documentID
+        name         = FirestoreValue.string(d["name"]) ?? "—"
+        description  = FirestoreValue.string(d["description"])
+        displayOrder = FirestoreValue.int(d["display_order"] ?? d["order"]) ?? 99
+        available    = FirestoreValue.bool(d["available"]) ?? true
     }
 }
 
-struct MenuItemDetail: Identifiable, Codable {
-    @DocumentID var documentId: String?
-    var id: String { documentId ?? _lid.uuidString }
-    private var _lid = UUID()
-
+struct MenuItemDetail: Identifiable {
+    let id: String
     var name: String
     var description: String?
+    /// Prix en DT tel que stocké dans Firestore.
     var price: Double
-    var categoryId: String?
-    var available: Bool?
+    var categoryId: String
+    var available: Bool
 
-    enum CodingKeys: String, CodingKey {
-        case documentId, name, description, price, categoryId, available
+    init(document: DocumentSnapshot) {
+        let d = document.data() ?? [:]
+        id          = document.documentID
+        name        = FirestoreValue.string(d["name"]) ?? "—"
+        description = FirestoreValue.string(d["description"])
+        price       = max(0, FirestoreValue.double(d["price"]) ?? 0)
+        categoryId  = FirestoreValue.string(d["category_id"] ?? d["categoryId"]) ?? ""
+        available   = (FirestoreValue.bool(d["available"]) ?? true)
+            && (FirestoreValue.bool(d["is_available"]) ?? true)
     }
 }
 
@@ -49,15 +59,21 @@ final class MenuTablesViewModel {
         isLoading = true
         errorMessage = nil
         do {
-            async let catSnap = db.collection(FlamingoConfig.Collections.menuCategories)
-                .order(by: "order").getDocuments()
-            async let itemSnap = db.collection(FlamingoConfig.Collections.menuItems)
-                .getDocuments()
+            // Pas de order(by:) côté serveur : Firestore exclurait les documents sans ce champ.
+            let cats = try await db.collection(FlamingoConfig.Collections.menuCategories).getDocuments()
+            let itms = try await db.collection(FlamingoConfig.Collections.menuItems).getDocuments()
 
-            let (cats, itms) = try await (catSnap, itemSnap)
-
-            categories = cats.documents.compactMap { try? $0.data(as: MenuCategory.self) }
-            items = itms.documents.compactMap { try? $0.data(as: MenuItemDetail.self) }
+            categories = cats.documents
+                .map(MenuCategory.init(document:))
+                .filter(\.available)
+                .sorted {
+                    $0.displayOrder != $1.displayOrder
+                        ? $0.displayOrder < $1.displayOrder
+                        : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+                }
+            items = itms.documents
+                .map(MenuItemDetail.init(document:))
+                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -65,7 +81,8 @@ final class MenuTablesViewModel {
     }
 
     func itemsForCategory(_ categoryId: String) -> [MenuItemDetail] {
-        items.filter { ($0.categoryId ?? "") == categoryId && ($0.available ?? true) }
+        // Les articles indisponibles restent listés avec le badge « Indisponible ».
+        items.filter { $0.categoryId == categoryId }
     }
 }
 

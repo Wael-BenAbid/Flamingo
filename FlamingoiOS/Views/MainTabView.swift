@@ -6,19 +6,17 @@ struct MainTabView: View {
     @State private var selectedTab: AppTab = .dashboard
 
     var body: some View {
-        @Bindable var bindableModel = model
-
         TabView(selection: $selectedTab) {
             // Dashboard — admin + responsable
             if auth.currentRole.allowedFeatures.contains("dashboard") {
-                DashboardView(store: model.store)
+                DashboardView()
                     .tabItem { Label("Dashboard", systemImage: "rectangle.grid.2x2") }
                     .tag(AppTab.dashboard)
             }
 
             // Réservations — admin + responsable
             if auth.currentRole.allowedFeatures.contains("reservations") {
-                ReservationsView(store: model.store)
+                ReservationsView()
                     .tabItem { Label("Réservations", systemImage: "calendar") }
                     .tag(AppTab.reservations)
             }
@@ -46,14 +44,14 @@ struct MainTabView: View {
 
             // Employés — admin + responsable + serveur
             if auth.currentRole.allowedFeatures.contains("workers") {
-                WorkersView(store: model.store)
+                WorkersView()
                     .tabItem { Label("Employés", systemImage: "person.3") }
                     .tag(AppTab.workers)
             }
 
             // Stock — admin + responsable + cuisinier + barman
             if auth.currentRole.allowedFeatures.contains("stock") {
-                InventoryView(store: model.store)
+                InventoryView()
                     .tabItem { Label("Stock", systemImage: "cube.box") }
                     .tag(AppTab.inventory)
             }
@@ -92,6 +90,7 @@ struct MainTabView: View {
                 .tag(AppTab.settings)
         }
         .tint(.lagoonTeal)
+        .onAppear { selectedTab = firstAccessibleTab() }
         .onChange(of: auth.currentRole) { _, _ in
             // Reset to first accessible tab when role changes (e.g., after login)
             selectedTab = firstAccessibleTab()
