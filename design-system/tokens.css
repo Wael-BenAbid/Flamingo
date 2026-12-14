@@ -1,0 +1,400 @@
+/* Flamingo UI Design Tokens - CSS Custom Properties */
+/* Light Mode (Default) */
+:root {
+  /* Brand Colors */
+  --color-flamingo-rose: #FF7A85;
+  --color-flamingo-rose-dark: #E05A6A;
+  --color-flamingo-rose-light: #FFE4E7;
+  --color-navy: #1A365D;
+  --color-navy-light: #2D5F9E;
+  --color-gold: #FCD34D;
+  --color-gold-light: #FFF3C0;
+  --color-sand: #FAFAF9;
+  --color-sand-dark: #F0EDE8;
+
+  /* Semantic Colors - Light Mode */
+  --color-primary: var(--color-flamingo-rose);
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: var(--color-flamingo-rose-light);
+  --color-on-primary-container: #3D0010;
+
+  --color-secondary: var(--color-navy);
+  --color-on-secondary: #FFFFFF;
+  --color-secondary-container: #D1E0F5;
+  --color-on-secondary-container: #001020;
+
+  --color-tertiary: var(--color-gold);
+  --color-on-tertiary: #1A1000;
+  --color-tertiary-container: var(--color-gold-light);
+  --color-on-tertiary-container: #2D2200;
+
+  --color-success: #059669;
+  --color-on-success: #FFFFFF;
+  --color-success-container: #D1FAE5;
+  --color-on-success-container: #064E3B;
+
+  --color-warning: #D97706;
+  --color-on-warning: #FFFFFF;
+  --color-warning-container: #FEF3C7;
+  --color-on-warning-container: #78350F;
+
+  --color-error: #DC2626;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #FEE2E2;
+  --color-on-error-container: #7F1D1D;
+
+  --color-background: var(--color-sand);
+  --color-on-background: var(--color-navy);
+
+  --color-surface: #FFFFFF;
+  --color-on-surface: var(--color-navy);
+
+  --color-surface-variant: var(--color-flamingo-rose-light);
+  --color-on-surface-variant: #4A5568;
+
+  --color-outline: #E8B4B8;
+  --color-outline-variant: #F5D5D8;
+
+  --color-inverse-surface: var(--color-navy);
+  --color-inverse-on-surface: #FFFFFF;
+  --color-inverse-primary: var(--color-flamingo-rose-light);
+
+  --color-shadow: rgba(26, 54, 93, 0.08);
+  --color-scrim: rgba(26, 54, 93, 0.40);
+
+  /* Typography */
+  --font-heading: Inter, system-ui, sans-serif;
+  --font-body: Inter, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", "SF Mono", monospace;
+
+  /* Typography Scale */
+  --text-display-large: 57px;
+  --text-display-large-line: 1.12;
+  --text-display-large-weight: 400;
+  --text-display-large-tracking: -0.25px;
+
+  --text-display-medium: 45px;
+  --text-display-medium-line: 1.16;
+  --text-display-medium-weight: 400;
+
+  --text-display-small: 36px;
+  --text-display-small-line: 1.22;
+  --text-display-small-weight: 400;
+
+  --text-headline-large: 32px;
+  --text-headline-large-line: 1.25;
+  --text-headline-large-weight: 600;
+
+  --text-headline-medium: 28px;
+  --text-headline-medium-line: 1.29;
+  --text-headline-medium-weight: 600;
+
+  --text-headline-small: 24px;
+  --text-headline-small-line: 1.33;
+  --text-headline-small-weight: 600;
+
+  --text-title-large: 22px;
+  --text-title-large-line: 1.27;
+  --text-title-large-weight: 500;
+
+  --text-title-medium: 16px;
+  --text-title-medium-line: 1.50;
+  --text-title-medium-weight: 500;
+
+  --text-title-small: 14px;
+  --text-title-small-line: 1.43;
+  --text-title-small-weight: 500;
+
+  --text-body-large: 16px;
+  --text-body-large-line: 1.50;
+  --text-body-large-weight: 400;
+
+  --text-body-medium: 14px;
+  --text-body-medium-line: 1.43;
+  --text-body-medium-weight: 400;
+
+  --text-body-small: 12px;
+  --text-body-small-line: 1.33;
+  --text-body-small-weight: 400;
+
+  --text-label-large: 14px;
+  --text-label-large-line: 1.43;
+  --text-label-large-weight: 500;
+
+  --text-label-medium: 12px;
+  --text-label-medium-line: 1.33;
+  --text-label-medium-weight: 500;
+
+  --text-label-small: 11px;
+  --text-label-small-line: 1.50;
+  --text-label-small-weight: 500;
+
+  /* Price/Timer Typography (Tabular Numbers) */
+  --text-price-large: 32px;
+  --text-price-large-line: 1.2;
+  --text-price-large-weight: 600;
+
+  --text-price-medium: 24px;
+  --text-price-medium-line: 1.25;
+  --text-price-medium-weight: 600;
+
+  --text-price-small: 16px;
+  --text-price-small-line: 1.4;
+  --text-price-small-weight: 500;
+
+  --text-timer-large: 48px;
+  --text-timer-large-line: 1.1;
+  --text-timer-large-weight: 600;
+
+  --text-timer-medium: 28px;
+  --text-timer-medium-line: 1.2;
+  --text-timer-medium-weight: 600;
+
+  /* Spacing */
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Border Radius */
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+
+  /* Elevation/Shadows */
+  --elevation-0: none;
+  --elevation-1: 0 1px 2px rgba(26, 54, 93, 0.08);
+  --elevation-2: 0 4px 8px rgba(26, 54, 93, 0.10);
+  --elevation-3: 0 8px 24px rgba(26, 54, 93, 0.12);
+  --elevation-4: 0 16px 48px rgba(26, 54, 93, 0.15);
+  --elevation-5: 0 24px 64px rgba(26, 54, 93, 0.18);
+
+  /* Motion */
+  --duration-instant: 0ms;
+  --duration-fast: 100ms;
+  --duration-normal: 150ms;
+  --duration-slow: 250ms;
+  --duration-slower: 350ms;
+
+  --easing-standard: cubic-bezier(0.16, 1, 0.3, 1);
+  --easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --easing-decelerated: cubic-bezier(0, 0, 0.2, 1);
+  --easing-accelerated: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Touch Targets */
+  --touch-target-min: 48px;
+  --touch-target-comfortable: 56px;
+
+  /* Breakpoints */
+  --bp-sm: 640px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
+  --bp-2xl: 1536px;
+
+  /* Z-Index */
+  --z-base: 0;
+  --z-dropdown: 1000;
+  --z-sticky: 1100;
+  --z-modal: 1300;
+  --z-popover: 1400;
+  --z-tooltip: 1500;
+  --z-toast: 1600;
+
+  /* Status Colors - Table */
+  --status-table-free-bg: var(--color-success-container);
+  --status-table-free-text: var(--color-success);
+  --status-table-occupied-bg: var(--color-primary-container);
+  --status-table-occupied-text: var(--color-primary);
+  --status-table-to-pay-bg: var(--color-warning-container);
+  --status-table-to-pay-text: var(--color-warning);
+  --status-table-reserved-bg: var(--color-secondary-container);
+  --status-table-reserved-text: var(--color-secondary);
+  --status-table-cleaning-bg: var(--color-surface-variant);
+  --status-table-cleaning-text: var(--color-on-surface-variant);
+
+  /* Status Colors - Kitchen */
+  --status-kitchen-pending-bg: var(--color-warning-container);
+  --status-kitchen-pending-text: var(--color-warning);
+  --status-kitchen-preparing-bg: var(--color-primary-container);
+  --status-kitchen-preparing-text: var(--color-primary);
+  --status-kitchen-ready-bg: var(--color-success-container);
+  --status-kitchen-ready-text: var(--color-success);
+  --status-kitchen-served-bg: var(--color-secondary-container);
+  --status-kitchen-served-text: var(--color-secondary);
+  --status-kitchen-cancelled-bg: var(--color-error-container);
+  --status-kitchen-cancelled-text: var(--color-error);
+
+  /* Status Colors - Inventory */
+  --status-inventory-ok-bg: var(--color-success-container);
+  --status-inventory-ok-text: var(--color-success);
+  --status-inventory-low-bg: var(--color-warning-container);
+  --status-inventory-low-text: var(--color-warning);
+  --status-inventory-critical-bg: var(--color-error-container);
+  --status-inventory-critical-text: var(--color-error);
+
+  /* Discount Chips */
+  --discount-chip-values: 0, 5, 10, 15, 20;
+  --discount-chip-selected-bg: var(--color-tertiary);
+  --discount-chip-selected-text: var(--color-on-tertiary);
+  --discount-chip-unselected-bg: var(--color-tertiary-container);
+  --discount-chip-unselected-text: var(--color-on-tertiary-container);
+}
+
+/* Dark Mode */
+.dark {
+  --color-primary: var(--color-flamingo-rose);
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #5C0020;
+  --color-on-primary-container: var(--color-flamingo-rose-light);
+
+  --color-secondary: #3A6099;
+  --color-on-secondary: #FFFFFF;
+  --color-secondary-container: var(--color-navy);
+  --color-on-secondary-container: #D1E0F5;
+
+  --color-tertiary: var(--color-gold);
+  --color-on-tertiary: #1A1000;
+  --color-tertiary-container: #3D2E00;
+  --color-on-tertiary-container: var(--color-gold-light);
+
+  --color-success: #34D399;
+  --color-on-success: #064E3B;
+  --color-success-container: #064E3B;
+  --color-on-success-container: #34D399;
+
+  --color-warning: #FBBF24;
+  --color-on-warning: #78350F;
+  --color-warning-container: #78350F;
+  --color-on-warning-container: #FBBF24;
+
+  --color-error: #EF4444;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #7F1D1D;
+  --color-on-error-container: #EF4444;
+
+  --color-background: #0E1C2E;
+  --color-on-background: #F7F7F6;
+
+  --color-surface: #1A2E42;
+  --color-on-surface: #F7F7F6;
+
+  --color-surface-variant: #243852;
+  --color-on-surface-variant: #8FA3B5;
+
+  --color-outline: #2E4A6A;
+  --color-outline-variant: #1E3A54;
+
+  --color-inverse-surface: #F7F7F6;
+  --color-inverse-on-surface: #0E1C2E;
+  --color-inverse-primary: #E05A6A;
+
+  --color-shadow: rgba(0, 0, 0, 0.40);
+  --color-scrim: rgba(0, 0, 0, 0.60);
+
+  /* Status Colors - Table (Dark) */
+  --status-table-free-bg: var(--color-success-container);
+  --status-table-free-text: var(--color-success);
+  --status-table-occupied-bg: var(--color-primary-container);
+  --status-table-occupied-text: var(--color-primary);
+  --status-table-to-pay-bg: var(--color-warning-container);
+  --status-table-to-pay-text: var(--color-warning);
+  --status-table-reserved-bg: var(--color-secondary-container);
+  --status-table-reserved-text: var(--color-secondary);
+  --status-table-cleaning-bg: var(--color-surface-variant);
+  --status-table-cleaning-text: var(--color-on-surface-variant);
+
+  /* Status Colors - Kitchen (Dark) */
+  --status-kitchen-pending-bg: var(--color-warning-container);
+  --status-kitchen-pending-text: var(--color-warning);
+  --status-kitchen-preparing-bg: var(--color-primary-container);
+  --status-kitchen-preparing-text: var(--color-primary);
+  --status-kitchen-ready-bg: var(--color-success-container);
+  --status-kitchen-ready-text: var(--color-success);
+  --status-kitchen-served-bg: var(--color-secondary-container);
+  --status-kitchen-served-text: var(--color-secondary);
+  --status-kitchen-cancelled-bg: var(--color-error-container);
+  --status-kitchen-cancelled-text: var(--color-error);
+
+  /* Status Colors - Inventory (Dark) */
+  --status-inventory-ok-bg: var(--color-success-container);
+  --status-inventory-ok-text: var(--color-success);
+  --status-inventory-low-bg: var(--color-warning-container);
+  --status-inventory-low-text: var(--color-warning);
+  --status-inventory-critical-bg: var(--color-error-container);
+  --status-inventory-critical-text: var(--color-error);
+
+  /* Discount Chips (Dark) */
+  --discount-chip-selected-bg: var(--color-tertiary);
+  --discount-chip-selected-text: var(--color-on-tertiary);
+  --discount-chip-unselected-bg: var(--color-tertiary-container);
+  --discount-chip-unselected-text: var(--color-on-tertiary-container);
+}
+
+/* Utility Classes for Tabular Numbers */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* Touch Target Utilities */
+.touch-target-min {
+  min-height: var(--touch-target-min);
+  min-width: var(--touch-target-min);
+}
+
+.touch-target-comfortable {
+  min-height: var(--touch-target-comfortable);
+  min-width: var(--touch-target-comfortable);
+}
+
+/* Focus Ring */
+.focus-ring {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.focus-ring:focus-visible {
+  outline-color: var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Screen Reader Only */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
