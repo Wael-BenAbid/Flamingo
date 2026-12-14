@@ -63,13 +63,13 @@ class TableRepository(
                     return@addSnapshotListener
                 }
 
-                val activeStatuses = setOf("pending", "preparing", "ready")
+                val visibleStatuses = setOf("pending", "preparing", "ready", "paid")
                 val orders = snapshot?.documents.orEmpty()
                     .mapNotNull { doc ->
                         val order = doc.toObject(TableOrder::class.java)
                         order?.copy(id = doc.id)
                     }
-                    .filter { it.status in activeStatuses }
+                    .filter { it.status in visibleStatuses }
 
                 trySend(orders)
             }

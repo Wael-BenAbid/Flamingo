@@ -324,27 +324,37 @@ service cloud.firestore {
     }
 
     // Table orders — Web POS schema (server_id, server_name, table_number, status, items, total_price).
-    // Any signed-in employee can create/read/update status or modify items; delete is Admin only.
     // Walk-in orders (source == 'walkin') use a relaxed validator: no server_id, items may be empty.
     match /table_orders/{orderId} {
-      allow get: if isSignedIn() && isValidId(orderId);
-      allow list: if isSignedIn();
+      allow get: if isSignedIn() && isValidId(orderId) && (
+        isAdmin() || isResponsable() || resource.data.server_id == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() || isResponsable()
+      );
       allow create: if isSignedIn() && (isValidTableOrder(incoming()) || isValidWalkInOrder(incoming()));
       allow update: if isSignedIn() && (
-        // Admin : mise à jour libre sans validation stricte (walk-in, server_id vide, etc.)
-        isAdmin() ||
-        isResponsable() ||
-        // Changement de statut seul (cuisine/bar)
-        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at']) ||
-        // Modification des articles
-        incoming().diff(existing()).affectedKeys().hasOnly(['items', 'total_price', 'updated_at']) ||
-        // Paiement : status + champs financiers (Android & Web payment flow)
-        incoming().diff(existing()).affectedKeys().hasOnly(
+        // Admin/Responsable : mise à jour libre (walk-in, server_id vide, etc.)
+        isAdmin() || isResponsable() ||
+        // Serveur propriétaire : changement de statut seul (cuisine/bar) - MAIS PAS paid -> ready
+        (resource.data.server_id == request.auth.uid &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at']) &&
+         !(existing().data.status == 'paid' && incoming().data.status == 'ready')) ||
+        // Serveur propriétaire : modification des articles (avant paiement seulement)
+        (resource.data.server_id == request.auth.uid &&
+         existing().data.status != 'paid' &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['items', 'total_price', 'updated_at'])) ||
+        // Paiement (serveur/propriétaire + admin/responsable) : status + champs financiers
+        (incoming().diff(existing()).affectedKeys().hasOnly(
           ['status', 'paidAt', 'grandTotal', 'discountPercent', 'discountAmount', 'remarque']
-        ) ||
-        incoming().diff(existing()).affectedKeys().hasOnly(
+        ) && (
+          isAdmin() || isResponsable() || resource.data.server_id == request.auth.uid
+        )) ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(
           ['status', 'paidAt', 'grandTotal', 'discountPercent', 'discountAmount', 'remarque', 'updated_at']
-        )
+        ) && (
+          isAdmin() || isResponsable() || resource.data.server_id == request.auth.uid
+        ))
       );
       allow delete: if isAdmin();
     }
@@ -352,12 +362,21 @@ service cloud.firestore {
     // Kitchen orders — iOS schema (tableNumber, items, status, category, notes, createdAt).
     // Mirrors table_orders permissions but validates with the iOS-compatible isValidKitchenOrder.
     match /kitchenOrders/{orderId} {
-      allow get: if isSignedIn() && isValidId(orderId);
-      allow list: if isSignedIn();
+      allow get: if isSignedIn() && isValidId(orderId) && (
+        isAdmin() || isResponsable() ||
+        (resource.data.server_id == request.auth.uid) ||
+        hasStaffClaimRole()
+      );
+      allow list: if isSignedIn() && (isAdmin() || isResponsable() || hasStaffClaimRole());
       allow create: if isSignedIn() && isValidKitchenOrder(incoming());
       allow update: if isSignedIn() && (
         (isAdmin() && isValidKitchenOrder(incoming())) ||
-        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        // Cuisine/Bar : changement de statut seul, mais PAS paid -> ready pour non-admin
+        (hasStaffClaimRole() &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+         !(existing().data.status == 'paid' && incoming().data.status == 'ready')) ||
+        // Admin/Responsable : tout changement de statut
+        (isAdmin() || isResponsable())
       );
       allow delete: if isAdmin();
     }

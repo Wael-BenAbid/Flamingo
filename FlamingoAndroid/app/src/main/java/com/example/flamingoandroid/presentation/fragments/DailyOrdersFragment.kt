@@ -19,7 +19,7 @@ class DailyOrdersFragment : Fragment() {
         setContent {
             FlamingoTheme {
                 DailyOrdersScreen(
-                    onBack = { requireActivity().onBackPressed() }
+                    onBack = { requireActivity().onBackPressedDispatcher.onBackPressed() }
                 )
             }
         }

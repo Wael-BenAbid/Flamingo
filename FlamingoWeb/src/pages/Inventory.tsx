@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { PriceText, StatusBadge } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
 interface Product {
@@ -213,31 +214,31 @@ export default function Inventory() {
           <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
             <DialogTrigger
               render={
-                <Button className="bg-green-500 hover:bg-green-600 text-white h-10 px-6 rounded-none uppercase text-[11px] font-bold tracking-widest">
+                <Button variant="success" size="lg" className="uppercase text-[11px] font-bold tracking-widest">
                   Ajouter un produit
                 </Button>
               }
             />
-            <DialogContent className="max-w-md rounded-none border-black/5 p-8">
+            <DialogContent className="max-w-md rounded-lg border-border p-6">
               <DialogHeader>
                 <DialogTitle className="font-serif text-2xl uppercase tracking-tighter">Nouveau Produit</DialogTitle>
               </DialogHeader>
               <div className="grid grid-cols-2 gap-6 py-4">
                 <div className="space-y-1 col-span-2">
-                  <Label className="text-[10px] uppercase font-bold opacity-40">Nom du produit</Label>
+                  <Label className="text-[10px] uppercase font-bold text-muted-foreground">Nom du produit</Label>
                   <Input
                     value={newProduct.name}
                     onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
-                    className="rounded-none border-black/10 focus-visible:ring-flamingo h-11"
+                    className="rounded-md border-border focus-visible:ring-primary h-11"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[10px] uppercase font-bold opacity-40">Catégorie</Label>
+                  <Label className="text-[10px] uppercase font-bold text-muted-foreground">Catégorie</Label>
                   <Select
                     value={newProduct.category}
                     onValueChange={(val: any) => setNewProduct({ ...newProduct, category: val })}
                   >
-                    <SelectTrigger className="rounded-none border-black/10 h-11">
+                    <SelectTrigger className="rounded-md border-border h-11">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -248,39 +249,39 @@ export default function Inventory() {
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[10px] uppercase font-bold opacity-40">Alerte (Min)</Label>
+                  <Label className="text-[10px] uppercase font-bold text-muted-foreground">Alerte (Min)</Label>
                   <Input
                     type="number"
                     value={newProduct.minStock}
                     onChange={(e) => setNewProduct({ ...newProduct, minStock: parseInt(e.target.value) })}
-                    className="rounded-none border-black/10 focus-visible:ring-flamingo h-11"
+                    className="rounded-md border-border focus-visible:ring-primary h-11"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[10px] uppercase font-bold opacity-40">Quantité Initiale</Label>
+                  <Label className="text-[10px] uppercase font-bold text-muted-foreground">Quantité Initiale</Label>
                   <Input
                     type="number"
                     value={newProduct.stockQuantity}
                     onChange={(e) => setNewProduct({ ...newProduct, stockQuantity: parseInt(e.target.value) })}
-                    className="rounded-none border-black/10 focus-visible:ring-flamingo h-11"
+                    className="rounded-md border-border focus-visible:ring-primary h-11"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[10px] uppercase font-bold opacity-40">Prix Achat (DT)</Label>
+                  <Label className="text-[10px] uppercase font-bold text-muted-foreground">Prix Achat (DT)</Label>
                   <Input
                     type="number"
                     value={newProduct.buyPrice}
                     onChange={(e) => setNewProduct({ ...newProduct, buyPrice: parseFloat(e.target.value) })}
-                    className="rounded-none border-black/10 focus-visible:ring-flamingo h-11"
+                    className="rounded-md border-border focus-visible:ring-primary h-11"
                   />
                 </div>
                 <div className="space-y-1 col-span-2">
-                  <Label className="text-[10px] uppercase font-bold opacity-40">Prix Vente (DT)</Label>
+                  <Label className="text-[10px] uppercase font-bold text-muted-foreground">Prix Vente (DT)</Label>
                   <Input
                     type="number"
                     value={newProduct.sellPrice}
                     onChange={(e) => setNewProduct({ ...newProduct, sellPrice: parseFloat(e.target.value) })}
-                    className="rounded-none border-black/10 focus-visible:ring-flamingo h-11"
+                    className="rounded-md border-border focus-visible:ring-primary h-11"
                   />
                 </div>
               </div>
@@ -288,13 +289,14 @@ export default function Inventory() {
                 <Button
                   variant="outline"
                   onClick={() => setIsAddOpen(false)}
-                  className="rounded-none uppercase text-[10px] font-bold tracking-widest border-black/10 h-11 px-8"
+                  className="rounded-md uppercase text-[10px] font-bold tracking-widest border-border h-11 px-8"
                 >
                   Annuler
                 </Button>
                 <Button
+                  variant="success"
                   onClick={handleAdd}
-                  className="bg-green-500 hover:bg-green-600 text-white rounded-none uppercase text-[10px] font-bold tracking-widest h-11 px-8"
+                  className="rounded-md uppercase text-[10px] font-bold tracking-widest h-11 px-8"
                 >
                   Ajouter
                 </Button>
@@ -304,26 +306,24 @@ export default function Inventory() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        <div className="bg-white p-8 border border-black/5 rounded-none">
-          <p className="text-[10px] uppercase tracking-widest opacity-50 mb-1 font-bold">Total Articles</p>
-          <p className="text-3xl font-serif text-navy">{roleFilteredProducts.length}</p>
-        </div>
-        <div className="bg-white p-8 border border-black/5 rounded-none">
-          <p className="text-[10px] uppercase tracking-widest opacity-50 mb-1 font-bold">Stock Critique</p>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Card className="p-6">
+          <div className="text-[10px] uppercase tracking-widest opacity-50 mb-1 font-bold">Total Articles</div>
+          <div className="text-3xl font-serif text-foreground">{roleFilteredProducts.length}</div>
+        </Card>
+        <Card className="p-6">
+          <div className="text-[10px] uppercase tracking-widest opacity-50 mb-1 font-bold">Stock Critique</div>
           <div className="flex items-center justify-between">
-            <p className={cn('text-3xl font-serif', lowStockCount > 0 ? 'text-red-500' : 'text-green-600')}>
+            <div className="text-3xl font-serif" style={{ color: lowStockCount > 0 ? 'var(--color-error)' : 'var(--color-success)' }}>
               {lowStockCount.toString().padStart(2, '0')}
-            </p>
-            {lowStockCount > 0 && <AlertTriangle className="text-red-500 w-5 h-5 opacity-40" />}
+            </div>
+            {lowStockCount > 0 && <AlertTriangle className="text-error w-5 h-5 opacity-40" />}
           </div>
-        </div>
-        <div className="bg-sand-dark p-8 border border-black/5 rounded-none">
-          <p className="text-[10px] uppercase tracking-widest opacity-50 mb-1 font-bold">Valeur du Stock</p>
-          <p className="text-3xl font-serif text-navy uppercase">
-            {stockValue.toFixed(0)} <span className="text-sm">DT</span>
-          </p>
-        </div>
+        </Card>
+        <Card className="p-6">
+          <div className="text-[10px] uppercase tracking-widest opacity-50 mb-1 font-bold">Valeur du Stock</div>
+          <PriceText amount={stockValue} size="large" />
+        </Card>
       </div>
 
       <div className="bg-white border border-black/5 rounded-none overflow-hidden">
@@ -352,51 +352,55 @@ export default function Inventory() {
               </tr>
             </thead>
             <tbody className="text-sm">
-              {filtered.map((p) => (
-                <tr key={p.id} className="border-t border-black/5 hover:bg-slate-50/50 transition-colors">
-                  <td className="py-5 px-8 font-serif text-lg leading-none uppercase tracking-tighter">{p.name}</td>
-                  <td className="py-5 px-4">
-                    <span className="text-[10px] font-bold uppercase tracking-widest opacity-60">
-                      {p.category}
-                    </span>
-                  </td>
-                  <td className="py-5 px-4 text-center">
-                    <div className="flex flex-col items-center">
-                      <div className={cn(
-                        'font-serif text-2xl leading-none',
-                        p.stockQuantity <= p.minStock ? 'text-red-500' : 'text-navy'
-                      )}>
-                        {p.stockQuantity}
+              {filtered.map((p) => {
+                const stockStatus = p.stockQuantity <= 0 ? 'critical' : p.stockQuantity <= p.minStock ? 'low' : 'ok';
+                return (
+                  <tr key={p.id} className="border-t border-border hover:bg-muted/30 transition-colors">
+                    <td className="py-5 px-6 font-serif text-lg leading-none uppercase tracking-tighter text-foreground">{p.name}</td>
+                    <td className="py-5 px-4">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                        {p.category}
+                      </span>
+                    </td>
+                    <td className="py-5 px-4 text-center">
+                      <div className="flex flex-col items-center gap-1">
+                        <div className="font-serif text-2xl leading-none tabular-nums font-mono"
+                             style={{ color: stockStatus === 'critical' ? 'var(--color-error)' : stockStatus === 'low' ? 'var(--color-warning)' : 'var(--color-foreground)' }}>
+                          {p.stockQuantity}
+                        </div>
+                        <StatusBadge status={stockStatus} size="sm" showIcon={false} dotOnly={true} />
                       </div>
-                      {p.stockQuantity <= p.minStock && (
-                        <span className="text-[8px] font-bold uppercase text-red-500 tracking-tighter mt-1">Stock Faible</span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="py-5 px-4 text-right font-bold opacity-60 text-[11px]">{p.buyPrice} DT</td>
-                  <td className="py-5 px-4 text-right font-serif text-lg text-flamingo">{p.sellPrice} DT</td>
-                  <td className="py-5 px-4">
-                    <div className="flex items-center justify-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-black/40 hover:text-flamingo"
-                        onClick={() => updateStock(p.id, 1)}
-                      >
-                        <ArrowUpRight className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-black/40 hover:text-red-500"
-                        onClick={() => updateStock(p.id, -1)}
-                      >
-                        <ArrowDownRight className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </td>
-                  <td className="py-5 px-8 text-right">
-                    <div className="flex items-center justify-end gap-3">
+                    </td>
+                    <td className="py-5 px-4 text-right font-bold text-muted-foreground text-[11px]">
+                      <PriceText amount={p.buyPrice} size="small" color="muted" />
+                    </td>
+                    <td className="py-5 px-4 text-right font-serif text-lg text-primary">
+                      <PriceText amount={p.sellPrice} size="medium" color="primary" />
+                    </td>
+                    <td className="py-5 px-4">
+                      <div className="flex items-center justify-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="h-8 w-8 text-muted-foreground hover:text-primary"
+                          onClick={() => updateStock(p.id, 1)}
+                          aria-label="Augmenter le stock"
+                        >
+                          <ArrowUpRight className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="h-8 w-8 text-muted-foreground hover:text-error"
+                          onClick={() => updateStock(p.id, -1)}
+                          aria-label="Diminuer le stock"
+                        >
+                          <ArrowDownRight className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </td>
+                    <td className="py-5 px-6 text-right">
+                      <div className="flex items-center justify-end gap-3">
                       <Button
                         variant="ghost"
                         size="sm"
@@ -429,47 +433,48 @@ export default function Inventory() {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
         {filtered.length === 0 && (
-          <div className="py-32 text-center bg-white">
-            <Package className="w-16 h-16 opacity-10 mx-auto mb-4" />
-            <p className="font-bold uppercase tracking-widest text-[10px] opacity-40">Inventaire vierge</p>
+          <div className="py-32 text-center bg-background">
+            <Package className="w-16 h-16 opacity-10 mx-auto mb-4 text-muted-foreground" />
+            <p className="font-bold uppercase tracking-widest text-[10px] text-muted-foreground">Inventaire vierge</p>
           </div>
         )}
       </div>
 
       <Dialog open={isSaleOpen} onOpenChange={setIsSaleOpen}>
-        <DialogContent className="max-w-sm rounded-none border-black/5 p-8">
+        <DialogContent className="max-w-sm rounded-lg border-border p-6">
           <DialogHeader>
             <DialogTitle className="font-serif text-2xl uppercase tracking-tighter">Vendre un produit</DialogTitle>
           </DialogHeader>
           <div className="space-y-5 py-4">
             <div className="space-y-1">
-              <Label className="text-[10px] uppercase font-bold opacity-40">Produit</Label>
-              <Input value={saleTarget?.name ?? ''} readOnly className="rounded-none border-black/10 h-11 bg-slate-50" />
+              <Label className="text-[10px] uppercase font-bold text-muted-foreground">Produit</Label>
+              <Input value={saleTarget?.name ?? ''} readOnly className="rounded-md border-border h-11 bg-muted/30" />
             </div>
             <div className="space-y-1">
-              <Label className="text-[10px] uppercase font-bold opacity-40">Quantité</Label>
+              <Label className="text-[10px] uppercase font-bold text-muted-foreground">Quantité</Label>
               <Input
                 type="number"
                 min={1}
                 max={saleTarget?.stockQuantity ?? 1}
                 value={saleQuantity}
                 onChange={(e) => setSaleQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                className="rounded-none border-black/10 h-11"
+                className="rounded-md border-border h-11"
               />
             </div>
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <div className="p-3 border border-black/5 bg-slate-50">
-                <p className="text-[10px] uppercase font-bold opacity-40">Prix achat</p>
-                <p className="font-bold">{saleTarget?.buyPrice ?? 0} DT</p>
+              <div className="p-3 border border-border bg-muted/30">
+                <p className="text-[10px] uppercase font-bold text-muted-foreground">Prix achat</p>
+                <PriceText amount={saleTarget?.buyPrice ?? 0} size="medium" color="muted" />
               </div>
-              <div className="p-3 border border-black/5 bg-slate-50">
-                <p className="text-[10px] uppercase font-bold opacity-40">Prix vente</p>
-                <p className="font-bold">{saleTarget?.sellPrice ?? 0} DT</p>
+              <div className="p-3 border border-border bg-muted/30">
+                <p className="text-[10px] uppercase font-bold text-muted-foreground">Prix vente</p>
+                <PriceText amount={saleTarget?.sellPrice ?? 0} size="medium" color="primary" />
               </div>
             </div>
           </div>
@@ -477,13 +482,14 @@ export default function Inventory() {
             <Button
               variant="outline"
               onClick={() => setIsSaleOpen(false)}
-              className="rounded-none uppercase text-[10px] font-bold tracking-widest border-black/10 h-11 px-8"
+              className="rounded-md uppercase text-[10px] font-bold tracking-widest border-border h-11 px-8"
             >
               Annuler
             </Button>
             <Button
+              variant="primary"
               onClick={handleSell}
-              className="bg-flamingo hover:bg-flamingo/90 text-white rounded-none uppercase text-[10px] font-bold tracking-widest h-11 px-8 gap-2"
+              className="rounded-md uppercase text-[10px] font-bold tracking-widest h-11 px-8 gap-2"
             >
               <ShoppingCart className="w-4 h-4" />
               Valider la vente

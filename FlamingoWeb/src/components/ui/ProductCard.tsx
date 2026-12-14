@@ -17,7 +17,7 @@
  *     badge="En stock"
  *   />
  *
- * Dependencies: framer-motion (npm install framer-motion)
+ * Dependencies: motion (import depuis "motion/react")
  */
 
 import { useRef } from "react";
@@ -27,7 +27,7 @@ import {
   useTransform,
   useSpring,
   MotionValue,
-} from "framer-motion";
+} from "motion/react";
 
 // ── Design tokens (match index.css Flamingo dark palette) ────────────
 const T = {
@@ -170,17 +170,13 @@ export function ProductCard({
           rotateX,
           rotateY,
           transformStyle: "preserve-3d",
+          // Glassmorphism + neumorphism
+          background: T.surface,
+          border: "1px solid rgba(46,69,96,0.60)",
+          boxShadow:
+            "6px 6px 18px rgba(6,13,24,0.60), -4px -4px 12px rgba(36,52,82,0.25), inset 0 1px 0 rgba(245,155,53,0.06)",
         }}
         className="relative overflow-hidden rounded-[20px] p-5"
-        // Glassmorphism + neumorphism
-        css={`
-          background: ${T.surface};
-          border: 1px solid rgba(46,69,96,0.60);
-          box-shadow:
-            6px  6px  18px rgba(6,13,24,0.60),
-            -4px -4px 12px rgba(36,52,82,0.25),
-            inset 0 1px 0 rgba(245,155,53,0.06);
-        `}
       >
         {/* Moving light highlight */}
         <CardHighlight x={highlightX} y={highlightY} />

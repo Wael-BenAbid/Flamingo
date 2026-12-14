@@ -1,0 +1,322 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+env:
+  NODE_VERSION: '20.x'
+  JAVA_VERSION: '17'
+  GRADLE_VERSION: '9.4.1'
+
+jobs:
+  # Web Tests
+  web-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./FlamingoWeb
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: FlamingoWeb/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript type check
+        run: npm run type-check
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm test -- --run
+
+      - name: Build production
+        run: npm run build
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: FlamingoWeb/dist
+          retention-days: 7
+
+  # Android Tests
+  android-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./FlamingoAndroid
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: gradle
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run Android unit tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Run Android lint
+        run: ./gradlew lintDebug
+
+      - name: Assemble debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+
+  # iOS Tests (runs on macOS)
+  ios-tests:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ./FlamingoiOS
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Resolve Swift packages (Firebase)
+        run: xcodebuild -resolvePackageDependencies -project FlamingoiOS.xcodeproj -scheme FlamingoiOS
+
+      - name: Run iOS unit tests
+        run: |
+          # Premier simulateur iPhone disponible sur l'image (évite un nom/OS codé en dur).
+          DEVICE_ID=$(xcrun simctl list devices available -j \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r,l in d.items() if "iOS" in r for x in l if x["name"].startswith("iPhone")))')
+          echo "Simulator: $DEVICE_ID"
+          xcodebuild test \
+            -project FlamingoiOS.xcodeproj \
+            -scheme FlamingoiOS \
+            -destination "id=$DEVICE_ID" \
+            -enableCodeCoverage YES \
+            -resultBundlePath ./TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-test-results
+          path: FlamingoiOS/TestResults.xcresult
+          retention-days: 7
+
+  # Functions Tests
+  functions-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./functions
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run function tests
+        run: npm test
+
+      - name: Run lint
+        run: npm run lint
+
+  # E2E Tests (Web)
+  e2e-web:
+    runs-on: ubuntu-latest
+    needs: [web-tests]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: FlamingoWeb/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ./FlamingoWeb
+        run: npm ci
+
+      - name: Install Playwright
+        working-directory: ./FlamingoWeb
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        working-directory: ./FlamingoWeb
+        run: npx playwright test
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: FlamingoWeb/playwright-report
+          retention-days: 7
+
+  # E2E Tests (Android) - requires emulator
+  e2e-android:
+    runs-on: macos-latest
+    needs: [android-tests]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: 34
+          emulator: true
+          arch: x86_64
+          ndk-version: r27b
+
+      - name: Run Android E2E tests
+        working-directory: ./FlamingoAndroid
+        run: |
+          ./gradlew connectedAndroidTest
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-e2e-results
+          path: app/build/reports/androidTests/connected
+          retention-days: 7
+
+  # Firebase Functions Deploy (on main branch)
+  deploy-functions:
+    runs-on: ubuntu-latest
+    needs: [web-tests, android-tests, functions-tests]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
+
+      - name: Deploy Functions
+        run: |
+          cd functions
+          firebase deploy --only functions --project flamingo-ea5e5
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+
+  # Web Hosting Deploy (on main branch)
+  deploy-web:
+    runs-on: ubuntu-latest
+    needs: [web-tests]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: FlamingoWeb/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ./FlamingoWeb
+        run: npm ci
+
+      - name: Build production
+        working-directory: ./FlamingoWeb
+        run: npm run build
+
+      - name: Deploy to Firebase Hosting
+        run: |
+          firebase deploy --only hosting --project flamingo-ea5e5
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+
+  # Android Deploy (on main branch)
+  deploy-android:
+    runs-on: ubuntu-latest
+    needs: [android-tests]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Build Release APK
+        working-directory: ./FlamingoAndroid
+        run: ./gradlew assembleRelease
+
+      - name: Upload Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
+
+  # Validation Job (runs after all tests pass)
+  validation:
+    runs-on: ubuntu-latest
+    needs: [web-tests, android-tests, functions-tests, ios-tests]
+    if: always()
+    steps:
+      - name: Check all tests passed
+        run: |
+          echo "All tests completed"
+          echo "Web: ${{ needs.web-tests.result }}"
+          echo "Android: ${{ needs.android-tests.result }}"
+          echo "Functions: ${{ needs.functions-tests.result }}"
+          echo "iOS: ${{ needs.ios-tests.result }}"
+          if [ "${{ needs.web-tests.result }}" != "success" ] || [ "${{ needs.android-tests.result }}" != "success" ] || [ "${{ needs.functions-tests.result }}" != "success" ] || [ "${{ needs.ios-tests.result }}" != "success" ]; then
+            echo "Some tests failed!"
+            exit 1
+          fi
+          echo "All tests passed!"

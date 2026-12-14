@@ -889,6 +889,15 @@ class FirebaseService {
         Result.failure(e)
     }
 
+    suspend fun updateDailyCharge(id: String, objet: String, montant: Double): Result<Unit> = try {
+        db.collection("daily_charges").document(id).update(
+            mapOf("objet" to objet.trim(), "montant" to montant, "updatedAt" to Timestamp.now())
+        ).await()
+        Result.success(Unit)
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
     suspend fun getDailyCharges(date: String): List<DailyCharge> = try {
         db.collection("daily_charges")
             .whereEqualTo("date", date)
@@ -978,6 +987,7 @@ class FirebaseService {
             staffPresent          = workers.count { it.currentPresence.equals("present", ignoreCase = true) },
             totalProductUnitsSold = totalProductUnitsSold,
             totalDailyCharges     = totalDailyCharges,
+            dayCharges            = dailyCharges,
             netProfit             = netProfit
         )
     } catch (e: Exception) {

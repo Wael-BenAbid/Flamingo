@@ -2,6 +2,7 @@ package com.example.flamingoandroid.presentation.activities
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import com.example.flamingoandroid.presentation.screens.menu.TableOrderingActivityContent
 import com.example.flamingoandroid.presentation.theme.FlamingoTheme
@@ -10,6 +11,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 class TableOrderingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this) { confirmExit() }
 
         val serverId = intent.getStringExtra(EXTRA_SERVER_ID).orEmpty()
         val serverName = intent.getStringExtra(EXTRA_SERVER_NAME).orEmpty().ifBlank { "Serveur" }
@@ -25,8 +27,7 @@ class TableOrderingActivity : ComponentActivity() {
         }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
+    private fun confirmExit() {
         MaterialAlertDialogBuilder(this)
             .setTitle("Quitter ?")
             .setMessage("Voulez-vous vraiment quitter Flamingo ?")

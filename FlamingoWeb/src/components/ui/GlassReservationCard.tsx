@@ -9,7 +9,7 @@
  *  • Spring expand/collapse for details panel
  *  • Neumorphic inner shadow on expanded state
  *
- * Dependencies: framer-motion (npm install framer-motion)
+ * Dependencies: motion (import depuis "motion/react")
  */
 
 import { useRef, useState } from 'react';
@@ -19,7 +19,7 @@ import {
   useTransform,
   useSpring,
   AnimatePresence,
-} from 'framer-motion';
+} from 'motion/react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import {
@@ -471,6 +471,6 @@ export const cardEntrance = {
   hidden: { opacity: 0, y: 20, scale: 0.96 },
   show: {
     opacity: 1, y: 0, scale: 1,
-    transition: { type: 'spring', stiffness: 220, damping: 24 },
+    transition: { type: 'spring' as const, stiffness: 220, damping: 24 },
   },
 };

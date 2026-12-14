@@ -39,7 +39,7 @@
         <item name="colorOutlineVariant">@color/outlineVariant</item>
         <item name="colorControlHighlight">@color/flamingo_light</item>
 
-        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
 
         <!-- Shapes arrondies Flamingo -->
         <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Flamingo.SmallComponent</item>

@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronUp,
   PlusCircle,
+  Pencil,
   X,
 } from 'lucide-react';
 import { format, startOfToday } from 'date-fns';
@@ -182,7 +183,7 @@ function badgeClass(action: string) {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function Reports() {
-  const { subscribe, create } = useFirestore();
+  const { subscribe, create, update } = useFirestore();
   const { user, role }        = useAuth();
   const [date, setDate] = useState<Date>(startOfToday());
 
@@ -205,12 +206,18 @@ export default function Reports() {
   const [showAudit, setShowAudit]               = useState(true);
   const [showCharges, setShowCharges]           = useState(true);
 
-  // Charge modal
+  // Add charge modal
   const canAddCharge = role === 'admin' || role === 'responsable';
   const [chargeModalOpen, setChargeModalOpen] = useState(false);
   const [chargeObjet, setChargeObjet]         = useState('');
   const [chargeMontant, setChargeMontant]     = useState('');
   const [chargeSubmitting, setChargeSubmitting] = useState(false);
+
+  // Edit charge modal
+  const [editingCharge, setEditingCharge] = useState<DailyCharge | null>(null);
+  const [editObjet, setEditObjet]         = useState('');
+  const [editMontant, setEditMontant]     = useState('');
+  const [editSubmitting, setEditSubmitting] = useState(false);
 
   useEffect(() => {
     const u1 = subscribe<Reservation>('reservations', (d) => setReservations(d));
@@ -236,6 +243,15 @@ export default function Reports() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
 
+  const fmtChargeDate = (ts: any): string => {
+    const d = tsToDate(ts);
+    if (!d) return '';
+    return d.toLocaleString('fr-FR', {
+      day: 'numeric', month: 'long', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+  };
+
   const handleAddCharge = async () => {
     const montant = parseFloat(chargeMontant.replace(',', '.'));
     if (!chargeObjet.trim() || isNaN(montant) || montant <= 0) return;
@@ -253,6 +269,19 @@ export default function Reports() {
       setChargeModalOpen(false);
     } finally {
       setChargeSubmitting(false);
+    }
+  };
+
+  const handleEditCharge = async () => {
+    if (!editingCharge) return;
+    const montant = parseFloat(editMontant.replace(',', '.'));
+    if (!editObjet.trim() || isNaN(montant) || montant <= 0) return;
+    setEditSubmitting(true);
+    try {
+      await update('daily_charges', editingCharge.id, { objet: editObjet.trim(), montant });
+      setEditingCharge(null);
+    } finally {
+      setEditSubmitting(false);
     }
   };
 
@@ -621,7 +650,11 @@ export default function Reports() {
     if (report.dayCharges.length > 0) {
       sectionHeader(`CHARGES DU JOUR — TOTAL : ${fmtDt(report.totalDailyCharges)}`);
       report.dayCharges.forEach((c) => {
-        row(`${c.objet}  (${c.addedBy})`, `− ${fmtDt(c.montant)}`, false, [180,0,0]);
+        const dateLabel = c.createdAt
+          ? tsToDate(c.createdAt)?.toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) ?? ''
+          : '';
+        const label = dateLabel ? `${c.objet}  ·  ${dateLabel}` : c.objet;
+        row(label, `− ${fmtDt(c.montant)}`, false, [180,0,0]);
       });
       y += 4;
     }
@@ -705,7 +738,7 @@ export default function Reports() {
     const allTables = new Set<string>();
     report.dayTableOrders.forEach((o) => { if (o.table_number) allTables.add(o.table_number); });
     report.dayReservations.filter((r) => r.status === 'confirmed' && r.positionType && r.positionNumber)
-      .forEach((r) => allTables.add(`${r.positionType.trim()} ${r.positionNumber.trim()}`));
+      .forEach((r) => allTables.add(`${(r.positionType ?? '').trim()} ${(r.positionNumber ?? '').trim()}`));
 
     let globalRes   = 0;
     let globalOrders = 0;
@@ -1243,6 +1276,65 @@ export default function Reports() {
         </div>
       )}
 
+      {/* ── Modal Modifier Charge ── */}
+      {editingCharge && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h3 className="font-bold text-base uppercase tracking-widest text-red-700">Modifier la charge</h3>
+                {editingCharge.createdAt && (
+                  <p className="text-[11px] text-slate-400 mt-0.5">{fmtChargeDate(editingCharge.createdAt)}</p>
+                )}
+              </div>
+              <button type="button" onClick={() => setEditingCharge(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-[11px] uppercase tracking-widest text-slate-500 font-bold mb-1">Objet</label>
+                <input
+                  type="text"
+                  value={editObjet}
+                  onChange={(e) => setEditObjet(e.target.value)}
+                  className="w-full border border-black/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] uppercase tracking-widest text-slate-500 font-bold mb-1">Montant (DT)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={editMontant}
+                  onChange={(e) => setEditMontant(e.target.value)}
+                  className="w-full border border-black/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+                />
+              </div>
+            </div>
+            <div className="flex gap-3 mt-6">
+              <button
+                type="button"
+                onClick={() => setEditingCharge(null)}
+                className="flex-1 border border-black/10 rounded-lg py-2 text-sm font-bold uppercase tracking-widest text-slate-600 hover:bg-slate-50"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={handleEditCharge}
+                disabled={editSubmitting || !editObjet.trim() || !editMontant}
+                className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg py-2 text-sm font-bold uppercase tracking-widest"
+              >
+                {editSubmitting ? 'Enregistrement…' : 'Modifier'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── KPIs ── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <KpiCard label="Bénéfice Net" value={`${report.netProfit.toFixed(0)} DT`} positive={report.netProfit >= 0} big />
@@ -1464,25 +1556,28 @@ export default function Reports() {
         {report.dayCharges.length === 0 ? (
           <EmptyState text="Aucune charge enregistrée ce jour" />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-black/5 bg-slate-50 text-[10px] uppercase tracking-widest text-slate-500">
-                  {['Objet', 'Montant', 'Ajouté par'].map((h) => (
-                    <th key={h} className="text-left px-3 py-2 font-bold">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/5">
-                {report.dayCharges.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50/50">
-                    <td className="px-3 py-2 font-medium text-slate-800">{c.objet}</td>
-                    <td className="px-3 py-2 font-bold text-red-700">{fmtDt(c.montant)}</td>
-                    <td className="px-3 py-2 text-xs text-slate-500">{c.addedBy}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="divide-y divide-black/5">
+            {report.dayCharges.map((c) => (
+              <div key={c.id} className="flex items-center px-5 py-3 hover:bg-red-50/30 group gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="font-bold text-slate-800">{c.objet}</div>
+                  {c.createdAt && (
+                    <div className="text-[11px] text-slate-400 mt-0.5">{fmtChargeDate(c.createdAt)}</div>
+                  )}
+                </div>
+                <div className="font-bold text-red-700 shrink-0">{fmtDt(c.montant)}</div>
+                {canAddCharge && (
+                  <button
+                    type="button"
+                    onClick={() => { setEditingCharge(c); setEditObjet(c.objet); setEditMontant(c.montant.toString()); }}
+                    className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-600 transition-opacity shrink-0"
+                    title="Modifier"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            ))}
           </div>
         )}
       </Section>

@@ -1,3 +1,4 @@
+# ── Dépendances ────────────────────────────────────────────────
 node_modules/
 coverage/
 .DS_Store
@@ -46,6 +47,9 @@ FlamingoWeb/devserver.*.log
 functions/node_modules/
 functions/.env
 
+# ── Cloud Functions (build output) ───────────────────────────
+functions/lib/
+
 # ── IDE & OS ─────────────────────────────────────────────────
 .vscode/
 .idea/
@@ -56,3 +60,24 @@ functions/.env
 Thumbs.db
 .tmp/
 temp/
+
+# ── Cache Firebase ───────────────────────────────────────────
+.firebase/
+FlamingoWeb/.firebase/
+
+# ── Build outputs ────────────────────────────────────────────
+FlamingoWeb/dist/
+functions/lib/
+
+# ── Rapports & scripts temporaires ──────────────────────────
+CORRECTION_REPORT/
+*.md.bak
+*.tmp
+
+# ── Cache divers ─────────────────────────────────────────────
+.revyl/
+!FlamingoiOS/.revyl/
+!FlamingoiOS/.revyl/config.yaml
+.gradle-user/
+# ── Logs de build locaux ─────────────────────────────────────
+build_output.txt

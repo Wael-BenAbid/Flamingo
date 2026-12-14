@@ -1,18 +1,5 @@
 import SwiftUI
 
-// MARK: – El Bounta Design Tokens (iOS)
-extension Color {
-    static let oceanNight     = Color(hex: "#0B1628")
-    static let deepSurface    = Color(hex: "#13203A")
-    static let raisedSurface  = Color(hex: "#1C2E4A")
-    static let warmAmber      = Color(hex: "#F59B35")
-    static let coralSunset    = Color(hex: "#E8603A")
-    static let lagoonTeal     = Color(hex: "#2EC4B6")
-    static let pearlWhite     = Color(hex: "#F0EEE8")
-    static let mutedMist      = Color(hex: "#9DB4C0")
-    static let crimsonAlert   = Color(hex: "#E63946")
-}
-
 extension Color {
     init(hex: String) {
         let h = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)

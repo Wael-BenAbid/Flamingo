@@ -2,42 +2,66 @@ package com.example.flamingoandroid.presentation.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 
-// ── Palette Flamingo ────────────────────────────────────────────────────────
-private object FlamingoColors {
-    // Light palette
-    val FlamingoRose        = Color(0xFFFF7A85)   // Primary — Rose Flamingo
-    val FlamingoRoseDark    = Color(0xFFE05A6A)   // Primary pressed
-    val FlamingoRoseLight   = Color(0xFFFFE4E7)   // Primary container
-    val Navy                = Color(0xFF1A365D)   // Secondary — Bleu Marine
-    val NavyLight           = Color(0xFFD1E0F5)   // Secondary container
-    val GoldSun             = Color(0xFFFCD34D)   // Tertiary — Or Soleil
-    val GoldLight           = Color(0xFFFFF3C0)   // Tertiary container
-    val SandWarm            = Color(0xFFFAFAF9)   // Background
-    val SurfaceWhite        = Color(0xFFFFFFFF)   // Surface
-    val SurfaceTinted       = Color(0xFFFFF0F1)   // Surface variant
-    val OnNavy              = Color(0xFFFFFFFF)   // Text on navy
-    val NavyText            = Color(0xFF1A365D)   // Text color (light mode)
-    val SlateText           = Color(0xFF4A5568)   // Secondary text
-    val RoseBorder          = Color(0xFFE8B4B8)   // Outline
-    val ErrorRed            = Color(0xFFE63946)
+// ═══════════════════════════════════════════════════════════════════════════════
+// FLAMINGO UI DESIGN TOKENS — Centralized Design System
+// ═══════════════════════════════════════════════════════════════════════════════
 
-    // Dark palette
-    val DarkBackground      = Color(0xFF0E1C2E)   // Nuit marine profonde
-    val DarkSurface         = Color(0xFF1A2E42)   // Surface sombre
-    val DarkSurfaceVariant  = Color(0xFF243852)   // Surface variante
-    val DarkOutline         = Color(0xFF2E4A6A)   // Bordure sombre
-    val PearlWhite          = Color(0xFFF7F7F6)   // Texte clair
-    val MistGray            = Color(0xFF8FA3B5)   // Texte secondaire clair
-    val NavyMedium          = Color(0xFF3A6099)   // Secondary en dark mode
+// ── Color Tokens ──────────────────────────────────────────────────────────────
+object FlamingoColors {
+    // Brand Colors
+    val FlamingoRose        = Color(0xFFFF7A85)
+    val FlamingoRoseDark    = Color(0xFFE05A6A)
+    val FlamingoRoseLight   = Color(0xFFFFE4E7)
+    val Navy                = Color(0xFF1A365D)
+    val NavyLight           = Color(0xFF2D5F9E)
+    val GoldSun             = Color(0xFFFCD34D)
+    val GoldLight           = Color(0xFFFFF3C0)
+    val SandWarm            = Color(0xFFFAFAF9)
+    val SandDark            = Color(0xFFF0EDE8)
+
+    // Semantic - Light
+    val Success             = Color(0xFF059669)
+    val SuccessLight        = Color(0xFFD1FAE5)
+    val SuccessDark         = Color(0xFF064E3B)
+    val Warning             = Color(0xFFD97706)
+    val WarningLight        = Color(0xFFFEF3C7)
+    val WarningDark         = Color(0xFF78350F)
+    val ErrorRed            = Color(0xFFDC2626)
+    val ErrorLight          = Color(0xFFFEE2E2)
+    val ErrorDark           = Color(0xFF7F1D1D)
+
+    val SurfaceWhite        = Color(0xFFFFFFFF)
+    val SurfaceTinted       = Color(0xFFFFF0F1)
+    val NavyText            = Color(0xFF1A365D)
+    val SlateText           = Color(0xFF4A5568)
+    val RoseBorder          = Color(0xFFE8B4B8)
+
+    // Semantic - Dark
+    val DarkBackground      = Color(0xFF0E1C2E)
+    val DarkSurface         = Color(0xFF1A2E42)
+    val DarkSurfaceVariant  = Color(0xFF243852)
+    val DarkOutline         = Color(0xFF2E4A6A)
+    val PearlWhite          = Color(0xFFF7F7F6)
+    val MistGray            = Color(0xFF8FA3B5)
+    val NavyMedium          = Color(0xFF3A6099)
 }
 
-// ── Light Color Scheme — Flamingo ───────────────────────────────────────────
+// ── Light Color Scheme ────────────────────────────────────────────────────────
 private val FlamingoLightColors: ColorScheme = lightColorScheme(
     primary                 = FlamingoColors.FlamingoRose,
     onPrimary               = Color.White,
@@ -54,6 +78,11 @@ private val FlamingoLightColors: ColorScheme = lightColorScheme(
     tertiaryContainer       = FlamingoColors.GoldLight,
     onTertiaryContainer     = Color(0xFF2D2200),
 
+    error                   = FlamingoColors.ErrorRed,
+    onError                 = Color.White,
+    errorContainer          = FlamingoColors.ErrorLight,
+    onErrorContainer        = FlamingoColors.ErrorDark,
+
     background              = FlamingoColors.SandWarm,
     onBackground            = FlamingoColors.NavyText,
 
@@ -65,17 +94,12 @@ private val FlamingoLightColors: ColorScheme = lightColorScheme(
     outline                 = FlamingoColors.RoseBorder,
     outlineVariant          = Color(0xFFF5D5D8),
 
-    error                   = FlamingoColors.ErrorRed,
-    onError                 = Color.White,
-    errorContainer          = Color(0xFFFFD9DC),
-    onErrorContainer        = Color(0xFF3D0008),
-
     inverseSurface          = FlamingoColors.Navy,
     inverseOnSurface        = Color.White,
     inversePrimary          = FlamingoColors.FlamingoRoseLight,
 )
 
-// ── Dark Color Scheme — Flamingo Night ──────────────────────────────────────
+// ── Dark Color Scheme ─────────────────────────────────────────────────────────
 private val FlamingoDarkColors: ColorScheme = darkColorScheme(
     primary                 = FlamingoColors.FlamingoRose,
     onPrimary               = Color.White,
@@ -92,6 +116,11 @@ private val FlamingoDarkColors: ColorScheme = darkColorScheme(
     tertiaryContainer       = Color(0xFF3D2E00),
     onTertiaryContainer     = FlamingoColors.GoldLight,
 
+    error                   = FlamingoColors.ErrorRed,
+    onError                 = Color.White,
+    errorContainer          = FlamingoColors.ErrorDark,
+    onErrorContainer        = FlamingoColors.ErrorRed,
+
     background              = FlamingoColors.DarkBackground,
     onBackground            = FlamingoColors.PearlWhite,
 
@@ -103,17 +132,261 @@ private val FlamingoDarkColors: ColorScheme = darkColorScheme(
     outline                 = FlamingoColors.DarkOutline,
     outlineVariant          = Color(0xFF1E3A54),
 
-    error                   = FlamingoColors.ErrorRed,
-    onError                 = Color.White,
-    errorContainer          = Color(0xFF4A0010),
-    onErrorContainer        = FlamingoColors.ErrorRed,
-
     inverseSurface          = FlamingoColors.PearlWhite,
     inverseOnSurface        = FlamingoColors.DarkBackground,
     inversePrimary          = FlamingoColors.FlamingoRoseDark,
 )
 
-// ── Theme Composable ────────────────────────────────────────────────────────
+// ── Typography Tokens ─────────────────────────────────────────────────────────
+private val FlamingoFontFamily = FontFamily.Default
+private val FlamingoFontFamilyMono = FontFamily.Monospace
+
+private val FlamingoTypography = Typography(
+    displayLarge = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 57.sp,
+        lineHeight = 63.84.sp,
+        letterSpacing = -0.25.sp
+    ),
+    displayMedium = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 45.sp,
+        lineHeight = 52.2.sp
+    ),
+    displaySmall = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 36.sp,
+        lineHeight = 43.92.sp
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 32.sp,
+        lineHeight = 40.sp
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 28.sp,
+        lineHeight = 36.12.sp
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 24.sp,
+        lineHeight = 31.92.sp
+    ),
+    titleLarge = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 22.sp,
+        lineHeight = 27.94.sp
+    ),
+    titleMedium = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp,
+        lineHeight = 24.sp
+    ),
+    titleSmall = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.02.sp
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 24.sp
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.02.sp
+    ),
+    bodySmall = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    ),
+    labelLarge = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.02.sp
+    ),
+    labelMedium = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    ),
+    labelSmall = TextStyle(
+        fontFamily = FlamingoFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 16.5.sp
+    ),
+)
+
+// ── Custom Text Styles for POS (Tabular Numbers) ──────────────────────────────
+object FlamingoTextStyles {
+    val PriceLarge = TextStyle(
+        fontFamily = FlamingoFontFamilyMono,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 32.sp,
+        lineHeight = 38.4.sp,
+        // Note: tabular-nums requires platform-specific implementation
+    )
+    val PriceMedium = TextStyle(
+        fontFamily = FlamingoFontFamilyMono,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 24.sp,
+        lineHeight = 30.sp
+    )
+    val PriceSmall = TextStyle(
+        fontFamily = FlamingoFontFamilyMono,
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp,
+        lineHeight = 22.4.sp
+    )
+    val TimerLarge = TextStyle(
+        fontFamily = FlamingoFontFamilyMono,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 48.sp,
+        lineHeight = 52.8.sp
+    )
+    val TimerMedium = TextStyle(
+        fontFamily = FlamingoFontFamilyMono,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 28.sp,
+        lineHeight = 33.6.sp
+    )
+}
+
+// ── Shape Tokens ──────────────────────────────────────────────────────────────
+private val FlamingoShapes = Shapes(
+    extraSmall = RoundedCornerShape(0.dp),
+    small = RoundedCornerShape(4.dp),
+    medium = RoundedCornerShape(8.dp),
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(16.dp),
+)
+
+// ── Spacing Tokens ────────────────────────────────────────────────────────────
+object FlamingoSpacing {
+    val Space0  = 0.dp
+    val Space1  = 4.dp
+    val Space2  = 8.dp
+    val Space3  = 12.dp
+    val Space4  = 16.dp
+    val Space5  = 20.dp
+    val Space6  = 24.dp
+    val Space8  = 32.dp
+    val Space10 = 40.dp
+    val Space12 = 48.dp
+    val Space16 = 64.dp
+}
+
+// ── Elevation/Shadow Tokens ───────────────────────────────────────────────────
+object FlamingoElevation {
+    val Level0 = 0.dp
+    val Level1 = 1.dp
+    val Level2 = 3.dp
+    val Level3 = 6.dp
+    val Level4 = 8.dp
+    val Level5 = 12.dp
+}
+
+// ── Motion Tokens ─────────────────────────────────────────────────────────────
+object FlamingoMotion {
+    val DurationInstant  = 0
+    val DurationFast     = 100
+    val DurationNormal   = 150
+    val DurationSlow     = 250
+    val DurationSlower   = 350
+
+    val EasingStandard      = "cubic-bezier(0.16, 1, 0.3, 1)"
+    val EasingEmphasized    = "cubic-bezier(0.2, 0, 0, 1)"
+    val EasingDecelerated   = "cubic-bezier(0, 0, 0.2, 1)"
+    val EasingAccelerated   = "cubic-bezier(0.4, 0, 1, 1)"
+}
+
+// ── Touch Target Tokens ───────────────────────────────────────────────────────
+object FlamingoTouchTargets {
+    val Min = 48.dp
+    val Comfortable = 56.dp
+}
+
+// ── Status Color Tokens ───────────────────────────────────────────────────────
+object FlamingoStatusColors {
+    // Table Status
+    data class StatusPair(
+        val lightBg: Color, val lightText: Color,
+        val darkBg: Color, val darkText: Color
+    )
+    val TableFree       = StatusPair(FlamingoColors.SuccessLight, FlamingoColors.Success, FlamingoColors.SuccessDark, FlamingoColors.Success)
+    val TableOccupied   = StatusPair(FlamingoColors.FlamingoRoseLight, FlamingoColors.FlamingoRose, Color(0xFF5C0020), FlamingoColors.FlamingoRoseLight)
+    val TableToPay      = StatusPair(FlamingoColors.WarningLight, FlamingoColors.Warning, FlamingoColors.WarningDark, FlamingoColors.Warning)
+    val TableReserved   = StatusPair(FlamingoColors.NavyLight, FlamingoColors.Navy, FlamingoColors.Navy, FlamingoColors.NavyLight)
+    val TableCleaning   = StatusPair(FlamingoColors.SurfaceTinted, FlamingoColors.SlateText, FlamingoColors.DarkSurfaceVariant, FlamingoColors.MistGray)
+
+    // Kitchen Status
+    val KitchenPending    = StatusPair(FlamingoColors.WarningLight, FlamingoColors.Warning, FlamingoColors.WarningDark, FlamingoColors.Warning)
+    val KitchenPreparing  = StatusPair(FlamingoColors.FlamingoRoseLight, FlamingoColors.FlamingoRose, Color(0xFF5C0020), FlamingoColors.FlamingoRoseLight)
+    val KitchenReady      = StatusPair(FlamingoColors.SuccessLight, FlamingoColors.Success, FlamingoColors.SuccessDark, FlamingoColors.Success)
+    val KitchenServed     = StatusPair(FlamingoColors.NavyLight, FlamingoColors.Navy, FlamingoColors.Navy, FlamingoColors.NavyLight)
+    val KitchenCancelled  = StatusPair(FlamingoColors.ErrorLight, FlamingoColors.ErrorRed, FlamingoColors.ErrorDark, FlamingoColors.ErrorRed)
+
+    // Inventory Status
+    val InventoryOk       = StatusPair(FlamingoColors.SuccessLight, FlamingoColors.Success, FlamingoColors.SuccessDark, FlamingoColors.Success)
+    val InventoryLow      = StatusPair(FlamingoColors.WarningLight, FlamingoColors.Warning, FlamingoColors.WarningDark, FlamingoColors.Warning)
+    val InventoryCritical = StatusPair(FlamingoColors.ErrorLight, FlamingoColors.ErrorRed, FlamingoColors.ErrorDark, FlamingoColors.ErrorRed)
+}
+
+// ── Discount Chip Tokens ──────────────────────────────────────────────────────
+object FlamingoDiscountChips {
+    val Values = listOf(0, 5, 10, 15, 20)
+    val SelectedLightBg = FlamingoColors.GoldSun
+    val SelectedLightText = Color(0xFF1A1000)
+    val UnselectedLightBg = FlamingoColors.GoldLight
+    val UnselectedLightText = Color(0xFF2D2200)
+    val SelectedDarkBg = FlamingoColors.GoldSun
+    val SelectedDarkText = Color(0xFF1A1000)
+    val UnselectedDarkBg = Color(0xFF3D2E00)
+    val UnselectedDarkText = FlamingoColors.GoldLight
+}
+
+// ── Z-Index Tokens ────────────────────────────────────────────────────────────
+object FlamingoZIndex {
+    val Base = 0
+    val Dropdown = 1000
+    val Sticky = 1100
+    val Modal = 1300
+    val Popover = 1400
+    val Tooltip = 1500
+    val Toast = 1600
+}
+
+// ── Breakpoint Tokens ─────────────────────────────────────────────────────────
+object FlamingoBreakpoints {
+    val Sm = 640
+    val Md = 768
+    val Lg = 1024
+    val Xl = 1280
+    val Xxl = 1536
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// THEME COMPOSABLE
+// ═══════════════════════════════════════════════════════════════════════════════
+
 @Composable
 fun FlamingoTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -123,6 +396,8 @@ fun FlamingoTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
+        typography = FlamingoTypography,
+        shapes = FlamingoShapes,
         content = content,
     )
 }

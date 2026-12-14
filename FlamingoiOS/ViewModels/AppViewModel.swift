@@ -19,6 +19,7 @@ enum AppTab: String, CaseIterable, Identifiable {
     case menuTables   = "Menu"
     case reports      = "Rapports"
     case finance      = "Financier"
+    case payment      = "Paiement"
     case settings     = "Paramètres"
 
     var id: String { rawValue }
@@ -36,6 +37,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .menuTables:   return "menuTables"
         case .reports:      return "reports"
         case .finance:      return "finance"
+        case .payment:      return "payment"
         case .settings:     return nil   // always visible
         }
     }

@@ -129,6 +129,7 @@ data class DailyReport(
     val totalProductUnitsSold: Int = 0,
     val netProfit: Double = 0.0,
     val totalDailyCharges: Double = 0.0,
+    val dayCharges: List<DailyCharge> = emptyList(),
     val notes: String = "",
     val createdBy: String = "",
     val createdAt: Timestamp? = null,

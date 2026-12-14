@@ -27,7 +27,7 @@ final class FlamingoStore {
     /// These pass-through properties allow legacy code that references FlamingoStore
     /// to continue compiling while the real data lives in FirestoreService.
     private let service: FirestoreService
-    private var authHandle: AuthStateDidChangeListenerHandle?
+    nonisolated(unsafe) private var authHandle: AuthStateDidChangeListenerHandle?
 
     var reservations: [Reservation]   { service.reservations   }
     var workers:      [Worker]        { service.workers        }
@@ -46,8 +46,8 @@ final class FlamingoStore {
         service.kitchenItemTotals(for: role)
     }
 
-    init(service: FirestoreService = FirestoreService()) {
-        self.service = service
+    init(service: FirestoreService? = nil) {
+        self.service = service ?? FirestoreService()
         // Auto-start/stop Firestore listeners when Firebase auth state changes.
         // This ensures no permission errors accumulate after sign-out.
         authHandle = Auth.auth().addStateDidChangeListener { [weak service] _, user in

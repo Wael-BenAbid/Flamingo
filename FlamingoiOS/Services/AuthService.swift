@@ -23,36 +23,37 @@ enum OceanRole: String, CaseIterable {
     }
 
     // Feature access matrix — mirrors STAFF_FEATURE_ACCESS in shared/constants.ts.
-    var allowedFeatures: Set<String> {
-        switch self {
-        case .admin:
-            return ["dashboard", "reservations", "arrivals", "workers", "stock",
-                    "reports", "settings", "menuTables", "kitchenOrders", "placeOrder", "finance"]
-        case .responsable:
-            return ["dashboard", "reservations", "arrivals", "workers", "stock",
-                    "settings", "menuTables", "kitchenOrders", "placeOrder"]
-        case .cuisinier:
-            return ["arrivals", "stock", "kitchenOrders"]
-        case .barman:
-            return ["arrivals", "stock", "kitchenOrders"]
-        case .serveur:
-            return ["arrivals", "placeOrder", "workers", "menuTables"]
-        case .none:
-            return []
+        var allowedFeatures: Set<String> {
+            switch self {
+            case .admin:
+                return ["dashboard", "reservations", "arrivals", "workers", "stock",
+                        "reports", "settings", "menuTables", "kitchenOrders", "placeOrder", "finance", "payment"]
+            case .responsable:
+                return ["dashboard", "reservations", "arrivals", "workers", "stock",
+                        "settings", "menuTables", "kitchenOrders", "placeOrder", "payment"]
+            case .cuisinier:
+                return ["arrivals", "stock", "kitchenOrders"]
+            case .barman:
+                return ["arrivals", "stock", "kitchenOrders"]
+            case .serveur:
+                return ["arrivals", "placeOrder", "workers", "menuTables", "payment"]
+            case .none:
+                return []
+            }
         }
     }
-}
 
 // Maps any raw Firestore / Custom Claims string to a canonical OceanRole.
 // Handles legacy role names (cuisine → cuisinier, chef_serveur → serveur, etc.)
 // so the iOS app stays compatible during Firestore data migration.
-private func normalizeRole(_ raw: String?) -> OceanRole {
+// Internal (pas private) pour être testée directement par RoleResolutionTests.
+func normalizeRole(_ raw: String?) -> OceanRole {
     guard let raw else { return .none }
-    let s = raw.trimmingCharacters(in: .whitespaces)
+    let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         .lowercased()
         .replacingOccurrences(of: " ", with: "_")
         .replacingOccurrences(of: "-", with: "_")
-        .folding(options: .diacriticInsensitive, locale: .current)
+        .folding(options: .diacriticInsensitive, locale: nil)
 
     switch s {
     case "admin", "administrator", "administrateur":
@@ -66,7 +67,7 @@ private func normalizeRole(_ raw: String?) -> OceanRole {
         return .barman
     case "serveur", "server", "waiter",
          "chef_serveur",
-         "securite", "securite", "nettoyage",
+         "securite", "nettoyage",
          "employee", "employe", "staff":
         return .serveur
     default:

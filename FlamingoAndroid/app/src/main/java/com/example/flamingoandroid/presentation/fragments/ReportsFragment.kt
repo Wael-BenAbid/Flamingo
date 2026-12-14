@@ -2,6 +2,7 @@ package com.example.flamingoandroid.presentation.fragments
 
 import android.app.DatePickerDialog
 import android.content.Context
+import android.graphics.Typeface
 import android.os.Bundle
 import android.print.PrintAttributes
 import android.view.LayoutInflater
@@ -11,9 +12,12 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.example.flamingoandroid.data.firebase.FirebaseService
+import com.example.flamingoandroid.data.models.DailyCharge
 import com.example.flamingoandroid.databinding.FragmentReportsBinding
 import com.example.flamingoandroid.presentation.access.StaffAccess
 import com.example.flamingoandroid.presentation.util.formatMoney
@@ -351,14 +355,16 @@ class ReportsFragment : Fragment() {
         }
 
         // ── Charges du jour HTML ──────────────────────────────────────────────
+        val htmlChargeFmt = SimpleDateFormat("d MMMM yyyy 'à' HH:mm:ss", Locale.FRANCE)
         val totalCharges = dailyCharges.sumOf { it.getDouble("montant") ?: 0.0 }
         val chargesHtml = if (dailyCharges.isEmpty()) "" else buildString {
             append("""<div class="section-header charges-header">CHARGES DU JOUR — TOTAL : ${dt(totalCharges)}</div>""")
             dailyCharges.forEach { doc ->
                 val objet   = doc.getString("objet") ?: "?"
                 val montant = doc.getDouble("montant") ?: 0.0
-                val by      = doc.getString("addedBy") ?: "?"
-                append(row("$objet  ($by)", "− ${dt(montant)}", rColor="#b91c1c"))
+                val dateStr = doc.getTimestamp("createdAt")?.toDate()?.let { htmlChargeFmt.format(it) } ?: ""
+                val label = if (dateStr.isNotBlank()) "$objet  ·  $dateStr" else objet
+                append(row(label, "− ${dt(montant)}", rColor="#b91c1c"))
             }
         }
 
@@ -534,6 +540,8 @@ $detailHtml
 </body></html>"""
     }
 
+    private val chargeDateFmt = SimpleDateFormat("d MMMM yyyy 'à' HH:mm:ss", Locale.FRANCE)
+
     private fun render(report: com.example.flamingoandroid.data.models.DailyReport) {
         binding.tvReportRevenue.text = formatMoney(report.totalRevenue)
         binding.tvReportExpenses.text = formatMoney(report.totalExpenses)
@@ -546,13 +554,133 @@ $detailHtml
             else
                 requireContext().getColor(android.R.color.holo_red_dark)
         )
-        // Charges banner
-        if (report.totalDailyCharges > 0) {
+
+        // Charges section
+        if (report.totalDailyCharges > 0 || report.dayCharges.isNotEmpty()) {
             binding.cardChargesBanner.visibility = View.VISIBLE
             binding.tvChargesBannerTotal.text = "− ${formatMoney(report.totalDailyCharges)}"
+            populateChargesList(report.dayCharges)
         } else {
             binding.cardChargesBanner.visibility = View.GONE
+            binding.llChargesList.removeAllViews()
         }
+    }
+
+    private fun populateChargesList(charges: List<DailyCharge>) {
+        val ctx = requireContext()
+        val ll = binding.llChargesList
+        ll.removeAllViews()
+        val dp = resources.displayMetrics.density
+
+        charges.forEach { charge ->
+            val dateStr = charge.createdAt?.toDate()?.let { chargeDateFmt.format(it) } ?: ""
+
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                val hPad = (14 * dp).toInt(); val vPad = (10 * dp).toInt()
+                setPadding(hPad, vPad, hPad, vPad)
+            }
+
+            // Left: objet + date
+            val leftCol = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            leftCol.addView(TextView(ctx).apply {
+                text = charge.objet
+                setTextColor(android.graphics.Color.parseColor("#7f1d1d"))
+                textSize = 13f
+                setTypeface(typeface, Typeface.BOLD)
+            })
+            if (dateStr.isNotBlank()) {
+                leftCol.addView(TextView(ctx).apply {
+                    text = dateStr
+                    setTextColor(android.graphics.Color.parseColor("#b91c1c"))
+                    textSize = 11f
+                    alpha = 0.75f
+                })
+            }
+            row.addView(leftCol)
+
+            // Right: amount
+            row.addView(TextView(ctx).apply {
+                text = "− ${formatMoney(charge.montant)}"
+                setTextColor(android.graphics.Color.parseColor("#DC2626"))
+                textSize = 14f
+                setTypeface(typeface, Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).also { it.gravity = android.view.Gravity.CENTER_VERTICAL }
+            })
+
+            // Edit button (admin/responsable only)
+            if (currentUserRole == StaffAccess.ROLE_ADMIN || currentUserRole == StaffAccess.ROLE_RESPONSABLE) {
+                row.addView(TextView(ctx).apply {
+                    text = "✏"
+                    textSize = 16f
+                    val pad = (10 * dp).toInt()
+                    setPadding(pad, 0, 0, 0)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).also { it.gravity = android.view.Gravity.CENTER_VERTICAL }
+                    setOnClickListener { showEditChargeDialog(charge) }
+                })
+            }
+
+            ll.addView(row)
+
+            // Divider
+            ll.addView(View(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
+                setBackgroundColor(android.graphics.Color.parseColor("#FECACA"))
+            })
+        }
+    }
+
+    private fun showEditChargeDialog(charge: DailyCharge) {
+        val ctx = requireContext()
+        val layout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (16 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, 0)
+        }
+        val etObjet = EditText(ctx).apply {
+            hint = "Objet"
+            setText(charge.objet)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            layout.addView(this)
+        }
+        val etMontant = EditText(ctx).apply {
+            hint = "Montant (DT)"
+            setText(charge.montant.toString())
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            layout.addView(this)
+        }
+
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle("Modifier la charge")
+            .setView(layout)
+            .setPositiveButton("Enregistrer") { _, _ ->
+                val objet = etObjet.text.toString().trim()
+                val montant = etMontant.text.toString().trim().replace(',', '.').toDoubleOrNull()
+                if (objet.isBlank() || montant == null || montant <= 0) {
+                    Snackbar.make(binding.root, "Objet et montant requis", Snackbar.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val result = firebaseService.updateDailyCharge(charge.id, objet, montant)
+                    if (result.isSuccess) {
+                        Snackbar.make(binding.root, "Charge modifiée", Snackbar.LENGTH_SHORT).show()
+                        loadReport()
+                    } else {
+                        Snackbar.make(binding.root, "Erreur : ${result.exceptionOrNull()?.message}", Snackbar.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .setNegativeButton("Annuler", null)
+            .show()
     }
 
     override fun onDestroyView() {

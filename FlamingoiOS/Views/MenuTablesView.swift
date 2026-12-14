@@ -97,7 +97,7 @@ struct MenuTablesView: View {
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                         } icon: {
-                            Image(systemName: "tag.fill").foregroundStyle(.teal)
+                            Image(systemName: "tag.fill").foregroundStyle(.lagoonTeal)
                         }
                         .tag(cat)
                     }

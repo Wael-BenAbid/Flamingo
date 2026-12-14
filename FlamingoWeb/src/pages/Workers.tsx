@@ -50,7 +50,7 @@ import { db } from '../lib/firebase';
 import { logAudit } from '../lib/auditLogger';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 
-interface Worker extends WorkerType {}
+type Worker = WorkerType;
 
 interface Toast {
   id: string;

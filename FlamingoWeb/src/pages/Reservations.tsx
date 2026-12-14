@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useState, useMemo } from 'react';
 import { format, startOfToday } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { Calendar as CalendarIcon, Plus, Search, Users, X } from 'lucide-react';
 import { useReservations, type Reservation, type ReservationFormData } from '@/hooks/useReservations';
 import { useAuth } from '@/context/AuthContext';
@@ -333,7 +333,7 @@ export default function Reservations() {
                 <FormField label="Type de position *">
                   <Select
                     value={formData.positionType ?? ''}
-                    onValueChange={(v) => patch({ positionType: v, positionNumber: '' })}
+                    onValueChange={(v) => patch({ positionType: v ?? undefined, positionNumber: '' })}
                   >
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -380,7 +380,7 @@ export default function Reservations() {
                   {availableNumbers.length > 0 ? (
                     <Select
                       value={formData.positionNumber ?? ''}
-                      onValueChange={(v) => patch({ positionNumber: v })}
+                      onValueChange={(v) => patch({ positionNumber: v ?? undefined })}
                     >
                       <SelectTrigger><SelectValue placeholder="Choisir..." /></SelectTrigger>
                       <SelectContent>

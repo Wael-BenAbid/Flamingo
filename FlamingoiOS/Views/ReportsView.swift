@@ -190,7 +190,7 @@ struct ReportsView: View {
 
     @ViewBuilder
     private func revenueSection(_ r: DailyReport) -> some View {
-        ReportCard(title: "Revenus", icon: "chart.bar.fill", color: .teal) {
+        ReportCard(title: "Revenus", icon: "chart.bar.fill", color: .lagoonTeal) {
             KpiRow(label: "Chiffre d'affaires", value: formatted(r.totalRevenue), highlight: true)
             KpiRow(label: "Réservations", value: formatted(r.totalRevenue - r.totalProductSales))
             KpiRow(label: "Ventes produits", value: formatted(r.totalProductSales))
