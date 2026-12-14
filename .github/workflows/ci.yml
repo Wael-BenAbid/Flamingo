@@ -2,7 +2,9 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [main, develop]
+    # Les jobs deploy-* restent limités à main (voir leurs conditions `if`).
+    branches: [main, develop, 'fix/**']
+  workflow_dispatch:
   pull_request:
     branches: [main, develop]
 
