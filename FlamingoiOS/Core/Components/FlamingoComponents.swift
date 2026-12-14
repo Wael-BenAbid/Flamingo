@@ -157,7 +157,7 @@ struct FlamingoCard<Content: View>: View {
         self.content = content()
     }
 
-    private var cardColors: (bg: Color, border: Color, shadow: (radius: CGFloat, opacity: Double, y: CGFloat)) {
+    private var cardColors: (bg: Color, border: Color, shadow: (radius: CGFloat, opacity: Double, x: CGFloat, y: CGFloat)) {
         let colors = colorScheme == .dark ? ColorSchemeColors.dark : ColorSchemeColors.light
         switch variant {
         case .elevated:
@@ -183,7 +183,7 @@ struct FlamingoCard<Content: View>: View {
             .shadow(
                 color: Color.black.opacity(cardColors.shadow.opacity),
                 radius: cardColors.shadow.radius,
-                x: 0, y: cardColors.shadow.y
+                x: cardColors.shadow.x, y: cardColors.shadow.y
             )
             .onTapGesture { onTap?() }
     }

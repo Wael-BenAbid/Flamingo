@@ -177,7 +177,7 @@ extension Color {
 // STATUS COLOR PAIRS (Background + Text for Light & Dark)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-struct StatusColorPair {
+struct StatusColorPair: Equatable {
     let lightBg: Color
     let lightText: Color
     let darkBg: Color
