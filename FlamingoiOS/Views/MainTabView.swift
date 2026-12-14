@@ -16,7 +16,7 @@ struct MainTabView: View {
 
             // Réservations — admin + responsable
             if auth.currentRole.allowedFeatures.contains("reservations") {
-                ReservationsView()
+                ReservationsView(store: model.store)
                     .tabItem { Label("Réservations", systemImage: "calendar") }
                     .tag(AppTab.reservations)
             }

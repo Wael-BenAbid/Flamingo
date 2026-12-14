@@ -63,21 +63,24 @@ final class MenuTablesViewModel {
             let cats = try await db.collection(FlamingoConfig.Collections.menuCategories).getDocuments()
             let itms = try await db.collection(FlamingoConfig.Collections.menuItems).getDocuments()
 
-            categories = cats.documents
-                .map(MenuCategory.init(document:))
-                .filter(\.available)
-                .sorted {
-                    $0.displayOrder != $1.displayOrder
-                        ? $0.displayOrder < $1.displayOrder
-                        : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-                }
-            items = itms.documents
-                .map(MenuItemDetail.init(document:))
-                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            let loadedCategories: [MenuCategory] = cats.documents.map { MenuCategory(document: $0) }
+            categories = loadedCategories
+                .filter { $0.available }
+                .sorted(by: Self.categoryOrder)
+            let loadedItems: [MenuItemDetail] = itms.documents.map { MenuItemDetail(document: $0) }
+            items = loadedItems.sorted { (a: MenuItemDetail, b: MenuItemDetail) -> Bool in
+                a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
         isLoading = false
+    }
+
+    /// Tri des catégories : display_order, puis nom.
+    nonisolated private static func categoryOrder(_ a: MenuCategory, _ b: MenuCategory) -> Bool {
+        if a.displayOrder != b.displayOrder { return a.displayOrder < b.displayOrder }
+        return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
     }
 
     func itemsForCategory(_ categoryId: String) -> [MenuItemDetail] {
