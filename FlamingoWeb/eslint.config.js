@@ -32,5 +32,12 @@ export default tseslint.config(
       ],
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },
+  },
+  {
+    // Local Node tooling; document/window are used inside Playwright's page.evaluate.
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: { process: 'writable', console: 'readonly', URL: 'readonly', document: 'readonly', window: 'readonly' },
+    },
   }
 );

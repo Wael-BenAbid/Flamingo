@@ -147,7 +147,7 @@ async function login(context, email = 'admin@flamingo.test') {
 
   await check('Prendre commande: envoi bloqué sans table, puis envoi réel + toast', async () => {
     await page.goto(`${baseUrl}/place-order`);
-    const send = page.locator('main').getByRole('button', { name: /commande/i }).last();
+    const send = page.getByRole('region', { name: 'Commande en cours' }).getByRole('button');
     await expect(send).toBeDisabled();
     await page.locator('button[aria-pressed]').nth(1).click();
     await page.getByRole('button', { name: 'Augmenter la quantité' }).first().click();

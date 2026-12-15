@@ -5,10 +5,10 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ChevronDown,
   ChevronRight,
+  CalendarDays,
   LogOut,
+  Menu,
   MoreHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -131,15 +131,13 @@ function SidebarLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
           {isActive && (
             <motion.span
               layoutId="sidebar-active"
-              className="absolute inset-0 rounded-lg bg-sidebar-accent"
+              className="absolute inset-0 rounded-lg bg-coral-strong"
               transition={{ type: 'spring', stiffness: 500, damping: 40 }}
               aria-hidden="true"
-            >
-              <span className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-sidebar-primary" />
-            </motion.span>
+            />
           )}
           <item.icon
-            className={cn('relative h-[18px] w-[18px] shrink-0', isActive && 'text-sidebar-primary')}
+            className="relative h-[18px] w-[18px] shrink-0"
             aria-hidden="true"
           />
           {!collapsed && <span className="relative truncate">{item.label}</span>}
@@ -152,12 +150,13 @@ function SidebarLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
 function Sidebar({
   groups,
   collapsed,
-  onToggle,
+  onLogout,
 }: {
   groups: NavGroup[];
   collapsed: boolean;
-  onToggle: () => void;
+  onLogout: () => void;
 }) {
+  const { user, role, cachedPhotoURL } = useAuth();
   return (
     <aside
       className={cn(
@@ -165,19 +164,19 @@ function Sidebar({
         collapsed ? 'w-[76px]' : 'w-64',
       )}
     >
-      <div className={cn('flex h-16 items-center gap-3', collapsed ? 'justify-center px-2' : 'px-5')}>
+      <div className={cn('flex flex-col items-center border-b border-white/10 text-center', collapsed ? 'py-3' : 'px-4 pb-4 pt-5')}>
         <img
           src="/logo-flamingo.jpeg"
           alt=""
-          width={36}
-          height={36}
-          className="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-white/15"
+          width={64}
+          height={64}
+          className={cn('shrink-0 rounded-full object-cover ring-2 ring-white/15', collapsed ? 'h-10 w-10' : 'h-16 w-16')}
         />
         {!collapsed && (
-          <div className="min-w-0">
-            <p className="truncate text-[15px] font-bold leading-tight tracking-tight text-white">Flamingo</p>
-            <p className="truncate text-xs text-sidebar-foreground/60">Beach Club & Restaurant</p>
-          </div>
+          <>
+            <p className="mt-2 text-lg font-bold leading-tight tracking-tight text-white">Flamingo</p>
+            <p className="text-xs text-sidebar-foreground/70">Beach Club & Restaurant</p>
+          </>
         )}
       </div>
 
@@ -202,25 +201,31 @@ function Sidebar({
       </nav>
 
       <div className="border-t border-white/10 p-3">
+        {!collapsed && (
+          <div className="mb-1 flex items-center gap-3 px-2 py-1.5">
+            <span className="shrink-0 rounded-full ring-1 ring-white/35">
+              <UserAvatar photoURL={cachedPhotoURL} displayName={user?.displayName || null} email={user?.email || null} size="md" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-white">
+                {user?.displayName || user?.email?.split('@')[0] || 'Utilisateur'}
+              </p>
+              <p className="text-xs text-sidebar-foreground/70">{ROLE_LABEL[role] ?? 'Équipe'}</p>
+            </div>
+          </div>
+        )}
         <button
           type="button"
-          onClick={onToggle}
-          aria-label={collapsed ? 'Déplier le menu' : 'Replier le menu'}
-          aria-expanded={!collapsed}
-          title={collapsed ? 'Déplier le menu' : undefined}
+          onClick={onLogout}
+          aria-label="Déconnexion"
+          title={collapsed ? 'Déconnexion' : undefined}
           className={cn(
-            'flex h-10 w-full items-center gap-3 rounded-lg text-sm font-medium text-sidebar-foreground/70 outline-none transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-primary',
+            'flex h-11 w-full items-center gap-3 rounded-lg text-sm font-medium text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent/60 hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-primary',
             collapsed ? 'justify-center' : 'px-3',
           )}
         >
-          {collapsed ? (
-            <PanelLeftOpen className="h-[18px] w-[18px]" aria-hidden="true" />
-          ) : (
-            <>
-              <PanelLeftClose className="h-[18px] w-[18px]" aria-hidden="true" />
-              Replier le menu
-            </>
-          )}
+          <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
+          {!collapsed && 'Déconnexion'}
         </button>
       </div>
     </aside>
@@ -445,12 +450,21 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         Aller au contenu
       </a>
 
-      <Sidebar groups={groups} collapsed={collapsed} onToggle={toggleCollapsed} />
+      <Sidebar groups={groups} collapsed={collapsed} onLogout={() => setLogoutDialogOpen(true)} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header */}
         <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 md:h-16 md:px-8">
           <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-label={collapsed ? 'Déplier le menu' : 'Replier le menu'}
+              aria-expanded={!collapsed}
+              className="-ml-2 hidden h-11 w-11 shrink-0 place-items-center rounded-lg outline-none transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring md:grid"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
             <img
               src="/logo-flamingo.jpeg"
               alt=""
@@ -471,14 +485,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   {current?.label ?? 'Flamingo'}
                 </span>
               </nav>
-              <p className="hidden items-center gap-2 text-xs text-muted-foreground md:flex">
-                <span className="relative flex h-2 w-2" aria-hidden="true">
-                  <span className="absolute inline-flex h-full w-full rounded-full bg-success opacity-60 motion-safe:animate-ping" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
-                </span>
-                {todayLabel()}
-              </p>
             </div>
+            <p className="ml-2 hidden h-10 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium lg:flex">
+              <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              {todayLabel()}
+            </p>
           </div>
 
           <div className="hidden md:block">

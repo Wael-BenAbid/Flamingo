@@ -81,7 +81,8 @@ module.exports = {
            Navy #192F4D · Ivory #F7F4EF · Coral #E98C91 · Green #35B995 */
         navy: { DEFAULT: '#192F4D', light: '#2D4262', soft: '#E4E9F0' },
         ivory: { DEFAULT: '#F7F4EF', dark: '#F1EDE6' },
-        coral: { DEFAULT: '#E98C91', ink: '#B4505A', soft: '#FBE9EA' },
+        // strong: the only coral that carries white text (4.57:1)
+        coral: { DEFAULT: '#E98C91', strong: '#CC4753', ink: '#B4505A', soft: '#FBE9EA' },
         flamingo: {
           DEFAULT: '#E98C91',
           rose: '#E98C91',
