@@ -51,7 +51,7 @@ export function TableTile({
 /** Menu items have no photo in the database, so the category picks an icon. */
 function categoryIcon(category: string): LucideIcon {
   const name = category.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  if (/boisson|jus|cafe|the\b|eau|cocktail|bar/.test(name)) return CupSoda;
+  if (/boiss|jus|cafe|the\b|eau|cocktail|bar/.test(name)) return CupSoda;
   if (/dessert|glace|gateau|patisserie|sucre/.test(name)) return CakeSlice;
   if (/entree|salade|starter/.test(name)) return Salad;
   if (/extra|activite|balade|mer|loisir/.test(name)) return Sparkles;
