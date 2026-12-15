@@ -77,16 +77,16 @@ import androidx.compose.ui.window.DialogProperties
 import java.util.Locale
 
 // ── Flamingo design tokens ───────────────────────────────────────────────
-private val Ocean   = Color(0xFF0B1628)
-private val Surface = Color(0xFF13203A)
-private val Raised  = Color(0xFF1C2E4A)
-private val Outline = Color(0xFF2E4560)
-private val Amber   = Color(0xFFF59B35)
-private val Coral   = Color(0xFFE8603A)
-private val Teal    = Color(0xFF2EC4B6)
-private val Pearl   = Color(0xFFF0EEE8)
-private val Mist    = Color(0xFF9DB4C0)
-private val Crimson = Color(0xFFE63946)
+private val Ocean   = Color(0xFFF7F4EF)
+private val Surface = Color(0xFFFFFFFF)
+private val Raised  = Color(0xFFF1EDE6)
+private val Outline = Color(0xFFDDD5C8)
+private val Amber   = Color(0xFFCC4753)
+private val Coral   = Color(0xFFB4505A)
+private val Teal    = Color(0xFF1E7A60)
+private val Pearl   = Color(0xFF192F4D)
+private val Mist    = Color(0xFF5E6E82)
+private val Crimson = Color(0xFFB4413A)
 
 @Composable
 fun TableOrderingActivityContent(
@@ -515,7 +515,7 @@ fun TableOrderScreen(
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Amber,
-                    contentColor   = Color(0xFF1A0A00),
+                    contentColor   = Color(0xFFFFFFFF),
                     disabledContainerColor = Outline,
                     disabledContentColor   = Mist,
                 ),

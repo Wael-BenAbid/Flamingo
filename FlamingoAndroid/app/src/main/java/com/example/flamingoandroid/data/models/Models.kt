@@ -215,6 +215,7 @@ data class AttendanceMonthRecord(
 )
 
 data class DashboardStats(
+    /** Guests present today (adults + children of arrived reservations). */
     val totalGuests: Int = 0,
     val occupiedRooms: Int = 0,
     val totalStaff: Int = 0,
@@ -228,4 +229,6 @@ data class DashboardStats(
     val ordersRevenue: Double = 0.0,
     val todayReservations: Int = 0,
     val cancelledToday: Int = 0,
+    /** Entry fees of today's arrived reservations, in DT. */
+    val entriesRevenue: Double = 0.0,
 )

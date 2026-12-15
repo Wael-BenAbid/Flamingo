@@ -4,88 +4,83 @@
     <color name="white">#FFFFFFFF</color>
 
     <!--
-        FLAMINGO THEME — LIGHT PREMIUM
-        "Rose · Bord de Mer · Élégance"
-
-        Primary   → Flamingo Rose  (#FF7A85)
-        Secondary → Bleu Marine    (#1A365D)
-        Accent    → Or Soleil      (#FCD34D)
-        Background→ Sable Chaud    (#FAFAF9)
-        Text      → Bleu Marine    (#1A365D) / Gris doux
+        FLAMINGO THEME — aligned with the web design system
+        Primary navy #192F4D · accent coral #E98C91 (ink #B4505A on light)
+        Success green #35B995 (ink #1E7A60) · canvas ivory #F7F4EF
     -->
 
     <!-- Background layers (Light) -->
-    <color name="background">#FAFAF9</color>      <!-- Sable chaud -->
+    <color name="background">#F7F4EF</color>      <!-- Sable chaud -->
     <color name="surface">#FFFFFF</color>           <!-- Surface pure blanche -->
-    <color name="surfaceVariant">#FFF0F1</color>    <!-- Surface légèrement rosée -->
-    <color name="surfaceElevated">#FFE8EA</color>   <!-- Modal, dialog overlay -->
+    <color name="surfaceVariant">#F1EDE6</color>    <!-- Surface légèrement rosée -->
+    <color name="surfaceElevated">#FFFFFF</color>   <!-- Modal, dialog overlay -->
 
     <!-- Primary: Flamingo Rose — main CTAs, active states -->
-    <color name="primary">#FF7A85</color>
+    <color name="primary">#192F4D</color>
     <color name="onPrimary">#FFFFFF</color>
-    <color name="primaryContainer">#FFE4E7</color>
-    <color name="onPrimaryContainer">#3D0010</color>
+    <color name="primaryContainer">#E4E9F0</color>
+    <color name="onPrimaryContainer">#10213A</color>
 
     <!-- Secondary: Bleu Marine — secondary actions -->
-    <color name="secondary">#1A365D</color>
+    <color name="secondary">#B4505A</color>
     <color name="onSecondary">#FFFFFF</color>
-    <color name="secondaryContainer">#D1E0F5</color>
-    <color name="onSecondaryContainer">#001020</color>
+    <color name="secondaryContainer">#FBE9EA</color>
+    <color name="onSecondaryContainer">#5C1F26</color>
 
     <!-- Tertiary: Or Soleil — accents, badges -->
-    <color name="tertiary">#FCD34D</color>
-    <color name="onTertiary">#1A1000</color>
-    <color name="tertiaryContainer">#FFF3C0</color>
-    <color name="onTertiaryContainer">#2D2200</color>
+    <color name="tertiary">#1E7A60</color>
+    <color name="onTertiary">#FFFFFF</color>
+    <color name="tertiaryContainer">#DDF3EC</color>
+    <color name="onTertiaryContainer">#0F4536</color>
 
     <!-- Error: Rouge Alerte -->
-    <color name="error">#E63946</color>
+    <color name="error">#B4413A</color>
     <color name="onError">#FFFFFF</color>
-    <color name="errorContainer">#FFD9DC</color>
-    <color name="onErrorContainer">#3D0008</color>
+    <color name="errorContainer">#F8E1DF</color>
+    <color name="onErrorContainer">#5E1F1A</color>
 
     <!-- Text / content (Light mode) -->
-    <color name="onBackground">#1A365D</color>     <!-- Bleu marine — titres -->
-    <color name="onSurface">#1A365D</color>
-    <color name="onSurfaceVariant">#4A5568</color> <!-- Gris bleuté — labels secondaires -->
+    <color name="onBackground">#192F4D</color>     <!-- Bleu marine — titres -->
+    <color name="onSurface">#192F4D</color>
+    <color name="onSurfaceVariant">#5E6E82</color> <!-- Gris bleuté — labels secondaires -->
 
     <!-- Borders / dividers -->
-    <color name="outline">#E8B4B8</color>          <!-- Rose pâle -->
-    <color name="outlineVariant">#F5D5D8</color>
+    <color name="outline">#CFC6B8</color>          <!-- Rose pâle -->
+    <color name="outlineVariant">#E6E0D6</color>
 
     <!-- Status / nav bar -->
-    <color name="statusBar">#FAFAF9</color>
+    <color name="statusBar">#F7F4EF</color>
 
     <!-- Aliases pour compatibilité avec le code existant -->
-    <color name="flamingo">#FF7A85</color>
-    <color name="flamingo_dark">#E05A6A</color>
-    <color name="flamingo_light">#FFB3BB</color>
-    <color name="navy">#1A365D</color>
-    <color name="navy_light">#2D5F9E</color>
-    <color name="sand">#FAFAF9</color>
-    <color name="sand_dark">#F0EDE8</color>
-    <color name="gold">#FCD34D</color>
-    <color name="surface_raised">#FFF0F1</color>
-    <color name="text_primary">#1A365D</color>
-    <color name="text_secondary">#4A5568</color>
-    <color name="accent">#FCD34D</color>
-    <color name="success">#10B981</color>
-    <color name="warning">#FCD34D</color>
+    <color name="flamingo">#E98C91</color>
+    <color name="flamingo_dark">#B4505A</color>
+    <color name="flamingo_light">#FBE9EA</color>
+    <color name="navy">#192F4D</color>
+    <color name="navy_light">#2D4262</color>
+    <color name="sand">#F7F4EF</color>
+    <color name="sand_dark">#F1EDE6</color>
+    <color name="gold">#E0A33A</color>
+    <color name="surface_raised">#F1EDE6</color>
+    <color name="text_primary">#192F4D</color>
+    <color name="text_secondary">#5E6E82</color>
+    <color name="accent">#E98C91</color>
+    <color name="success">#1E7A60</color>
+    <color name="warning">#9A6A12</color>
 
     <!-- Legacy aliases (compatibilité drawables existants) -->
-    <color name="ocean">#1A365D</color>
-    <color name="ocean_dark">#0F1E30</color>
-    <color name="ocean_light">#2D5F9E</color>
+    <color name="ocean">#192F4D</color>
+    <color name="ocean_dark">#10213A</color>
+    <color name="ocean_light">#E4E9F0</color>
 
     <!-- Glass / glow effects -->
-    <color name="glass_bg">#CCFFFFFF</color>          <!-- 80% blanc -->
-    <color name="glass_border">#33FF7A85</color>       <!-- 20% flamingo border -->
-    <color name="flamingo_glow">#4DFF7A85</color>      <!-- 30% flamingo — halo bouton -->
-    <color name="gold_glow">#33FCD34D</color>          <!-- 20% or — halo accent -->
+    <color name="glass_bg">#FFFFFFFF</color>          <!-- 80% blanc -->
+    <color name="glass_border">#33192F4D</color>       <!-- 20% flamingo border -->
+    <color name="flamingo_glow">#33E98C91</color>      <!-- 30% flamingo — halo bouton -->
+    <color name="gold_glow">#33E0A33A</color>          <!-- 20% or — halo accent -->
 
     <!-- Dark mode colors (utilisés dans values-night) -->
-    <color name="background_dark">#0E1C2E</color>
-    <color name="surface_dark">#1A2E42</color>
-    <color name="surfaceVariant_dark">#243852</color>
-    <color name="divider">#1AFF7A85</color>  <!-- 10% flamingo -->
+    <color name="background_dark">#10213A</color>
+    <color name="surface_dark">#192F4D</color>
+    <color name="surfaceVariant_dark">#243A5A</color>
+    <color name="divider">#1F192F4D</color>  <!-- 10% flamingo -->
 </resources>

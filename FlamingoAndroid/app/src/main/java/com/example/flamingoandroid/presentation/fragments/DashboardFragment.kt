@@ -14,6 +14,9 @@ import com.example.flamingoandroid.presentation.activities.AdminSection
 import com.example.flamingoandroid.presentation.activities.HomeActivity
 import com.example.flamingoandroid.presentation.util.formatMoney
 import kotlinx.coroutines.flow.collectLatest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class DashboardFragment : Fragment() {
 
@@ -70,32 +73,45 @@ class DashboardFragment : Fragment() {
 
     private fun renderGreeting() {
         val user = firebaseService.getCurrentUser()
-        val name = user?.displayName?.takeIf { it.isNotBlank() }
-            ?: user?.email?.substringBefore("@")
+        val name = user?.displayName?.takeIf { it.isNotBlank() }?.substringBefore(" ")
+            ?: user?.email?.substringBefore("@")?.substringBefore(".")?.replaceFirstChar { it.uppercase() }
             ?: "Admin"
         binding.tvDashboardTitle.text = "Bonjour $name"
+        val date = SimpleDateFormat("EEEE d MMMM", Locale.FRANCE).format(Date())
+        binding.tvDashboardSubtitle.text = date.replaceFirstChar { it.uppercase() }
     }
 
     private fun renderStats(stats: DashboardStats) {
         binding.tvDashboardRevenue.text = formatMoney(stats.dailyRevenue)
-        binding.tvDashboardReservations.text = stats.totalGuests.toString()
-        binding.tvDashboardStaff.text = stats.totalStaff.toString()
-        binding.tvDashboardStock.text = stats.lowStockItems.toString()
+        binding.tvDashboardEntries.text = formatMoney(stats.entriesRevenue)
+        binding.tvDashboardOrders.text = formatMoney(stats.ordersRevenue)
+
         binding.tvDashboardTodayRes.text = stats.todayReservations.toString()
+        binding.tvDashboardTodayResHint.text =
+            "${stats.occupiedRooms} arrivée${plural(stats.occupiedRooms)}, ${stats.pendingArrivals} en attente"
+        binding.tvDashboardReservations.text = stats.totalGuests.toString()
+
+        binding.tvDashboardStaff.text = "${stats.staffPresent} / ${stats.totalStaff}"
+        val absent = (stats.totalStaff - stats.staffPresent).coerceAtLeast(0)
+        binding.tvDashboardStaffHint.text =
+            if (stats.totalStaff == 0) "Aucun employé" else "$absent non présent${plural(absent)}"
+
+        binding.tvDashboardStock.text = stats.lowStockItems.toString()
+        binding.tvDashboardStockHint.text =
+            if (stats.lowStockItems > 0) "Sous le seuil minimum" else "Rien à signaler"
+        binding.tvDashboardStock.setTextColor(
+            requireContext().getColor(if (stats.lowStockItems > 0) R.color.error else R.color.success)
+        )
+
+        binding.tvDashboardAdults.text = stats.totalAdults.toString()
+        binding.tvDashboardChildren.text = stats.totalChildren.toString()
+        binding.tvDashboardTables.text = stats.tablesServed.toString()
         binding.tvDashboardCancelled.text = stats.cancelledToday.toString()
-        binding.tvDashboardSnapshot.text = buildString {
-            append("Occupation active: ${stats.occupiedRooms}")
-            append(" | En attente: ${stats.pendingArrivals}")
-            append("\nRés. aujourd'hui: ${stats.todayReservations}")
-            append(" | Annulations: ${stats.cancelledToday}")
-            append("\nAdultes: ${stats.totalAdults} | Enfants: ${stats.totalChildren}")
-            append(" | Tables servies: ${stats.tablesServed}")
-            append("\nStaff présent: ${stats.staffPresent}")
-            if (stats.ordersRevenue > 0) {
-                append(" | Conso: ${formatMoney(stats.ordersRevenue)}")
-            }
-        }
+        binding.tvDashboardPending.text = stats.pendingArrivals.toString()
+        binding.tvDashboardArrived.text = stats.occupiedRooms.toString()
     }
+
+    private fun plural(n: Int) = if (n > 1) "s" else ""
 
     override fun onDestroyView() {
         super.onDestroyView()

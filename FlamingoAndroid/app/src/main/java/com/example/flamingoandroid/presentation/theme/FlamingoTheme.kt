@@ -24,59 +24,60 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 // ── Color Tokens ──────────────────────────────────────────────────────────────
 object FlamingoColors {
     // Brand Colors
-    val FlamingoRose        = Color(0xFFFF7A85)
-    val FlamingoRoseDark    = Color(0xFFE05A6A)
-    val FlamingoRoseLight   = Color(0xFFFFE4E7)
-    val Navy                = Color(0xFF1A365D)
-    val NavyLight           = Color(0xFF2D5F9E)
-    val GoldSun             = Color(0xFFFCD34D)
-    val GoldLight           = Color(0xFFFFF3C0)
-    val SandWarm            = Color(0xFFFAFAF9)
-    val SandDark            = Color(0xFFF0EDE8)
+    val FlamingoRose        = Color(0xFFE98C91)
+    val FlamingoRoseDark    = Color(0xFFB4505A)
+    val FlamingoRoseLight   = Color(0xFFFBE9EA)
+    val Navy                = Color(0xFF192F4D)
+    val NavyLight           = Color(0xFF2D4262)
+    val GoldSun             = Color(0xFFE0A33A)
+    val GoldLight           = Color(0xFFFBF1DC)
+    val SandWarm            = Color(0xFFF7F4EF)
+    val SandDark            = Color(0xFFF1EDE6)
 
     // Semantic - Light
-    val Success             = Color(0xFF059669)
-    val SuccessLight        = Color(0xFFD1FAE5)
-    val SuccessDark         = Color(0xFF064E3B)
-    val Warning             = Color(0xFFD97706)
-    val WarningLight        = Color(0xFFFEF3C7)
-    val WarningDark         = Color(0xFF78350F)
-    val ErrorRed            = Color(0xFFDC2626)
-    val ErrorLight          = Color(0xFFFEE2E2)
-    val ErrorDark           = Color(0xFF7F1D1D)
+    val Success             = Color(0xFF1E7A60)
+    val SuccessLight        = Color(0xFFDDF3EC)
+    val SuccessDark         = Color(0xFF0F4536)
+    val Warning             = Color(0xFF9A6A12)
+    val WarningLight        = Color(0xFFFBF1DC)
+    val WarningDark         = Color(0xFF5C3E08)
+    val ErrorRed            = Color(0xFFB4413A)
+    val ErrorLight          = Color(0xFFF8E1DF)
+    val ErrorDark           = Color(0xFF5E1F1A)
 
     val SurfaceWhite        = Color(0xFFFFFFFF)
-    val SurfaceTinted       = Color(0xFFFFF0F1)
-    val NavyText            = Color(0xFF1A365D)
-    val SlateText           = Color(0xFF4A5568)
-    val RoseBorder          = Color(0xFFE8B4B8)
+    val SurfaceTinted       = Color(0xFFF1EDE6)
+    val NavyText            = Color(0xFF192F4D)
+    val SlateText           = Color(0xFF5E6E82)
+    val RoseBorder          = Color(0xFFE6E0D6)
 
     // Semantic - Dark
-    val DarkBackground      = Color(0xFF0E1C2E)
-    val DarkSurface         = Color(0xFF1A2E42)
-    val DarkSurfaceVariant  = Color(0xFF243852)
-    val DarkOutline         = Color(0xFF2E4A6A)
-    val PearlWhite          = Color(0xFFF7F7F6)
-    val MistGray            = Color(0xFF8FA3B5)
-    val NavyMedium          = Color(0xFF3A6099)
+    val DarkBackground      = Color(0xFF10213A)
+    val DarkSurface         = Color(0xFF192F4D)
+    val DarkSurfaceVariant  = Color(0xFF243A5A)
+    val DarkOutline         = Color(0xFF34507A)
+    val PearlWhite          = Color(0xFFF7F4EF)
+    val MistGray            = Color(0xFFA9B6C6)
+    val NavyMedium          = Color(0xFF3C5A85)
 }
 
 // ── Light Color Scheme ────────────────────────────────────────────────────────
 private val FlamingoLightColors: ColorScheme = lightColorScheme(
-    primary                 = FlamingoColors.FlamingoRose,
+    // Navy carries actions and emphasis; coral is the accent; green is success.
+    primary                 = FlamingoColors.Navy,
     onPrimary               = Color.White,
-    primaryContainer        = FlamingoColors.FlamingoRoseLight,
-    onPrimaryContainer      = Color(0xFF3D0010),
+    primaryContainer        = Color(0xFFE4E9F0),
+    onPrimaryContainer      = Color(0xFF10213A),
 
-    secondary               = FlamingoColors.Navy,
+    secondary               = FlamingoColors.FlamingoRoseDark,
     onSecondary             = Color.White,
-    secondaryContainer      = FlamingoColors.NavyLight,
-    onSecondaryContainer    = Color(0xFF001020),
+    secondaryContainer      = FlamingoColors.FlamingoRoseLight,
+    onSecondaryContainer    = Color(0xFF5C1F26),
 
-    tertiary                = FlamingoColors.GoldSun,
-    onTertiary              = Color(0xFF1A1000),
-    tertiaryContainer       = FlamingoColors.GoldLight,
-    onTertiaryContainer     = Color(0xFF2D2200),
+    tertiary                = FlamingoColors.Success,
+    onTertiary              = Color.White,
+    tertiaryContainer       = FlamingoColors.SuccessLight,
+    onTertiaryContainer     = FlamingoColors.SuccessDark,
 
     error                   = FlamingoColors.ErrorRed,
     onError                 = Color.White,
@@ -91,19 +92,19 @@ private val FlamingoLightColors: ColorScheme = lightColorScheme(
     surfaceVariant          = FlamingoColors.SurfaceTinted,
     onSurfaceVariant        = FlamingoColors.SlateText,
 
-    outline                 = FlamingoColors.RoseBorder,
-    outlineVariant          = Color(0xFFF5D5D8),
+    outline                 = Color(0xFFCFC6B8),
+    outlineVariant          = FlamingoColors.RoseBorder,
 
     inverseSurface          = FlamingoColors.Navy,
     inverseOnSurface        = Color.White,
-    inversePrimary          = FlamingoColors.FlamingoRoseLight,
+    inversePrimary          = FlamingoColors.FlamingoRose,
 )
 
 // ── Dark Color Scheme ─────────────────────────────────────────────────────────
 private val FlamingoDarkColors: ColorScheme = darkColorScheme(
     primary                 = FlamingoColors.FlamingoRose,
-    onPrimary               = Color.White,
-    primaryContainer        = Color(0xFF5C0020),
+    onPrimary               = FlamingoColors.Navy,
+    primaryContainer        = Color(0xFF5C1F26),
     onPrimaryContainer      = FlamingoColors.FlamingoRoseLight,
 
     secondary               = FlamingoColors.NavyMedium,

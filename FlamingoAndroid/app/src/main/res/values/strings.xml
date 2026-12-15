@@ -64,7 +64,7 @@
     <string name="secure_access">Accès Sécurisé</string>
     <string name="secure_access_desc">Veuillez vous identifier pour accéder au panel administrateur.</string>
     <string name="overview">Vue d\'ensemble</string>
-    <string name="mobile_mgmt">Gestion mobile Gestion Resto</string>
+    <string name="mobile_mgmt">Beach Club &amp; Restaurant</string>
     <string name="connected_fb">Connecté</string>
     <string name="revenue_label">Revenus</string>
     <string name="stock_low">Stock Bas</string>
@@ -76,4 +76,26 @@
     <string name="flamingo_label">Flamingo</string>
     <string name="admin_flamingo">Admin Flamingo</string>
     <string name="admin_email_placeholder">admin@flamingo.com</string>
+    <!-- Dashboard (redesign) -->
+    <string name="dashboard_revenue_today">Chiffre d\'affaires du jour</string>
+    <string name="dashboard_entries">Entrées</string>
+    <string name="dashboard_orders_revenue">Consommations</string>
+    <string name="dashboard_kpi_reservations">Réservations du jour</string>
+    <string name="dashboard_kpi_guests">Clients présents</string>
+    <string name="dashboard_kpi_staff">Personnel présent</string>
+    <string name="dashboard_kpi_stock">Stock critique</string>
+    <string name="dashboard_kpi_adults">Adultes</string>
+    <string name="dashboard_kpi_children">Enfants</string>
+    <string name="dashboard_kpi_tables">Tables servies</string>
+    <string name="dashboard_kpi_cancelled">Annulations</string>
+    <string name="dashboard_hint_arrived">Réservations arrivées</string>
+    <string name="dashboard_hint_paid_orders">Commandes payées</string>
+    <string name="dashboard_hint_today">Aujourd\'hui</string>
+    <string name="dashboard_today_section">Aujourd\'hui</string>
+    <string name="dashboard_line_pending">En attente d\'arrivée</string>
+    <string name="dashboard_line_arrived">Réservations arrivées</string>
+    <string name="dashboard_quick_actions">Accès rapide</string>
+    <string name="dashboard_action_team">Équipe</string>
+    <string name="dashboard_action_stock">Stock</string>
+    <string name="dashboard_action_reports">Bilan</string>
 </resources>

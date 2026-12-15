@@ -35,17 +35,17 @@ import java.util.Date
 import java.util.Locale
 
 // ── Flamingo design tokens ────────────────────────────────────────────────
-private val Ocean   = Color(0xFF0B1628)
-private val Surface = Color(0xFF13203A)
-private val Raised  = Color(0xFF1C2E4A)
-private val Outline = Color(0xFF2E4560)
-private val Amber   = Color(0xFFF59B35)
-private val Coral   = Color(0xFFE8603A)
-private val Teal    = Color(0xFF2EC4B6)
-private val Pearl   = Color(0xFFF0EEE8)
-private val Mist    = Color(0xFF9DB4C0)
-private val Crimson = Color(0xFFE63946)
-private val Jade    = Color(0xFF2DC653)
+private val Ocean   = Color(0xFFF7F4EF)
+private val Surface = Color(0xFFFFFFFF)
+private val Raised  = Color(0xFFF1EDE6)
+private val Outline = Color(0xFFDDD5C8)
+private val Amber   = Color(0xFF9A6A12)
+private val Coral   = Color(0xFFB4505A)
+private val Teal    = Color(0xFF1E7A60)
+private val Pearl   = Color(0xFF192F4D)
+private val Mist    = Color(0xFF5E6E82)
+private val Crimson = Color(0xFFB4413A)
+private val Jade    = Color(0xFF1E7A60)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -261,7 +261,7 @@ fun ArrivalsScreen(viewModel: ArrivalsViewModel) {
                     }
                 },
                 containerColor = Crimson,
-            ) { Text(msg, color = Pearl) }
+            ) { Text(msg, color = Color.White) }
         }
     }
 
@@ -833,7 +833,7 @@ private fun ConfirmArrivalDialog(
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(
                                                 when {
-                                                    isOccupied -> Color(0xFF111111)
+                                                    isOccupied -> Color(0xFFE6E0D6)
                                                     isSelected -> Amber
                                                     else       -> Raised
                                                 }
@@ -841,7 +841,7 @@ private fun ConfirmArrivalDialog(
                                             .border(
                                                 1.dp,
                                                 when {
-                                                    isOccupied -> Color(0xFF333333)
+                                                    isOccupied -> Color(0xFFDDD5C8)
                                                     isSelected -> Amber
                                                     else       -> Outline
                                                 },
@@ -853,7 +853,7 @@ private fun ConfirmArrivalDialog(
                                         Text(
                                             text = num,
                                             color = when {
-                                                isOccupied -> Color(0xFF444444)
+                                                isOccupied -> Color(0xFF8A96A5)
                                                 isSelected -> Ocean
                                                 else       -> Pearl
                                             },

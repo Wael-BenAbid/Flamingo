@@ -67,23 +67,23 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 // ── Flamingo design tokens ───────────────────────────────────────────────
-private val Ocean   = Color(0xFF0B1628)
-private val Surface = Color(0xFF13203A)
-private val Raised  = Color(0xFF1C2E4A)
-private val Outline = Color(0xFF2E4560)
-private val Amber   = Color(0xFFF59B35)
-private val Coral   = Color(0xFFE8603A)
-private val Teal    = Color(0xFF2EC4B6)
-private val Pearl   = Color(0xFFF0EEE8)
-private val Mist    = Color(0xFF9DB4C0)
-private val Crimson = Color(0xFFE63946)
-private val Jade    = Color(0xFF2DC653)
+private val Ocean   = Color(0xFFF7F4EF)
+private val Surface = Color(0xFFFFFFFF)
+private val Raised  = Color(0xFFF1EDE6)
+private val Outline = Color(0xFFDDD5C8)
+private val Amber   = Color(0xFF9A6A12)
+private val Coral   = Color(0xFF2D4262)
+private val Teal    = Color(0xFF1E7A60)
+private val Pearl   = Color(0xFF192F4D)
+private val Mist    = Color(0xFF5E6E82)
+private val Crimson = Color(0xFFB4413A)
+private val Jade    = Color(0xFF1E7A60)
 
 private data class TabDef(val status: String, val label: String, val color: Color)
 private val tabs = listOf(
-    TabDef("pending",   "En attente",     Color(0xFFF59B35)), // Amber
-    TabDef("preparing", "En préparation", Color(0xFFE8603A)), // Coral
-    TabDef("ready",     "Prêtes",         Color(0xFF2EC4B6)), // Teal
+    TabDef("pending",   "En attente",     Color(0xFF9A6A12)), // Amber
+    TabDef("preparing", "En préparation", Color(0xFF2D4262)), // Coral
+    TabDef("ready",     "Prêtes",         Color(0xFF1E7A60)), // Teal
 )
 
 private fun computeTotals(orders: List<TableOrder>): List<Pair<String, Int>> {
@@ -220,7 +220,7 @@ fun KitchenDashboardScreen(
                     tabs.forEach { tab ->
                         val count = tabOrders[tab.status]?.size ?: 0
                         val isActive = activeTab == tab.status
-                        val darkOnActive = Color(0xFF1A0A00)
+                        val darkOnActive = Color(0xFFFFFFFF)
                         KitchenTabChip(
                             label    = tab.label,
                             count    = count,
@@ -239,7 +239,7 @@ fun KitchenDashboardScreen(
                             count    = remainingDesserts,
                             color    = if (remainingDesserts > 0) Amber else Jade,
                             isActive = isActive,
-                            darkText = Color(0xFF1A0A00),
+                            darkText = Color(0xFFFFFFFF),
                             onClick  = { activeTab = "desserts" },
                         )
                     }
@@ -559,7 +559,7 @@ private fun KitchenTicketCard(
                         ) {
                             Text(
                                 text = "${item.quantity}",
-                                color = Color(0xFF1A0800),
+                                color = Color(0xFFFFFFFF),
                                 fontWeight = FontWeight.Black,
                                 style = MaterialTheme.typography.headlineMedium,
                             )
@@ -618,7 +618,7 @@ private fun KitchenTicketCard(
                         onClick = { onSetStatus("preparing") },
                         modifier = Modifier.weight(1f).height(44.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Color(0xFF1A0A00)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Color(0xFFFFFFFF)),
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -628,7 +628,7 @@ private fun KitchenTicketCard(
                         onClick = { onSetStatus("ready") },
                         modifier = Modifier.weight(1f).height(44.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color(0xFF001E1B)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color(0xFFFFFFFF)),
                     ) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -732,7 +732,7 @@ private fun DessertCard(
                     ) {
                         Text(
                             text = "Sorti ✓",
-                            color = Color(0xFF001E0F),
+                            color = Color(0xFFFFFFFF),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelMedium,
                         )
@@ -770,7 +770,7 @@ private fun TotalChip(name: String, quantity: Int, accentColor: Color = Amber) {
             Text(
                 text = "$quantity",
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF0B1628),
+                color = Color(0xFFFFFFFF),
                 fontWeight = FontWeight.Black,
             )
         }

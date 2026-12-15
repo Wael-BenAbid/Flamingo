@@ -123,6 +123,7 @@ class ReportRepository(
             val workersSnapDeferred   = async { db.collection("workers").get().await() }
             val reservationsDeferred  = async { reservationRepo.getReservationsByDate(date) }
             val lowStockCountDeferred = async { inventoryRepo.getLowStockItems().size }
+            val positionsDeferred     = async { reservationRepo.getPositions() }
             val tableOrdersDeferred   = async {
                 val todayStart = java.util.Calendar.getInstance().apply {
                     set(java.util.Calendar.HOUR_OF_DAY, 0)
@@ -139,6 +140,7 @@ class ReportRepository(
             val todayRes      = reservationsDeferred.await()
             val lowStockCount = lowStockCountDeferred.await()
             val orderDocs     = tableOrdersDeferred.await()
+            val positions     = positionsDeferred.await()
 
             val confirmedRes = todayRes.filter {
                 it.status.equals("confirmed", ignoreCase = true) ||
@@ -154,12 +156,24 @@ class ReportRepository(
             val ordersRevenue = paidOrders.sumOf {
                 it.getDouble("grandTotal") ?: it.getDouble("total_price") ?: 0.0
             }
+            // Entry fees of the guests who arrived today — same rule as the web
+            // dashboard: stored totalPrice, else the area's adult/child price.
+            val positionByType = positions.associateBy { it.type.trim().lowercase() }
+            val entriesRevenue = confirmedRes.sumOf { r ->
+                if (r.totalPrice > 0) r.totalPrice else {
+                    val pos = positionByType[r.positionType.trim().lowercase()]
+                    val adultPrice = pos?.price ?: 0.0
+                    val childPrice = pos?.childPrice?.takeIf { it > 0 } ?: Math.round(adultPrice * 0.5).toDouble()
+                    r.adults * adultPrice + r.children * childPrice
+                }
+            }
 
             DashboardStats(
-                totalGuests       = reservationRepo.getReservations().size,
+                totalGuests       = totalAdults + totalChildren,
                 occupiedRooms     = confirmedRes.size,
                 totalStaff        = workersSnap.size(),
-                dailyRevenue      = ordersRevenue,
+                dailyRevenue      = entriesRevenue + ordersRevenue,
+                entriesRevenue    = entriesRevenue,
                 lowStockItems     = lowStockCount,
                 pendingArrivals   = todayRes.count { it.status.equals("pending", ignoreCase = true) },
                 totalAdults       = totalAdults,

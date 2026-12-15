@@ -189,15 +189,15 @@ class HomeActivity : AppCompatActivity() {
         currentSection = section
 
         supportActionBar?.title = when (section) {
-            AdminSection.DASHBOARD -> "Dashboard"
+            AdminSection.DASHBOARD -> "Tableau de bord"
             AdminSection.RESERVATIONS -> "Réservations"
             AdminSection.DAILY_CHECK -> "Arrivées"
             AdminSection.WORKERS -> "Travailleurs"
-            AdminSection.INVENTORY -> "Gestion Stock"
-            AdminSection.REPORTS -> "Bilans Journaliers"
-            AdminSection.DAILY_ORDERS -> "Commandes du Jour"
-            AdminSection.SETTINGS -> "Menus & Tables"
-            AdminSection.KITCHEN_ORDERS -> "Commandes Cuisine"
+            AdminSection.INVENTORY -> "Stock"
+            AdminSection.REPORTS -> "Bilan journalier"
+            AdminSection.DAILY_ORDERS -> "Commandes du jour"
+            AdminSection.SETTINGS -> "Menus & tables"
+            AdminSection.KITCHEN_ORDERS -> "Cuisine"
         }
     }
 

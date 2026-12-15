@@ -4,7 +4,7 @@
         <item
             android:id="@+id/nav_dashboard"
             android:icon="@android:drawable/ic_menu_view"
-            android:title="Dashboard" />
+            android:title="Tableau de bord" />
         <item
             android:id="@+id/nav_reservations"
             android:icon="@android:drawable/ic_menu_agenda"
@@ -20,11 +20,11 @@
         <item
             android:id="@+id/nav_inventory"
             android:icon="@android:drawable/ic_menu_gallery"
-            android:title="Gestion Stock" />
+            android:title="Stock" />
         <item
             android:id="@+id/nav_kitchen_orders"
             android:icon="@android:drawable/ic_menu_agenda"
-            android:title="Commandes cuisine" />
+            android:title="Cuisine" />
         <item
             android:id="@+id/nav_menu_orders"
             android:icon="@android:drawable/ic_menu_edit"
@@ -36,15 +36,15 @@
         <item
             android:id="@+id/nav_settings"
             android:icon="@android:drawable/ic_menu_preferences"
-            android:title="Menus &amp; Tables" />
+            android:title="Menus &amp; tables" />
         <item
             android:id="@+id/nav_daily_orders"
             android:icon="@android:drawable/ic_menu_sort_by_size"
-            android:title="Commandes du Jour" />
+            android:title="Commandes du jour" />
         <item
             android:id="@+id/nav_reports"
             android:icon="@android:drawable/ic_menu_info_details"
-            android:title="Bilans Journaliers" />
+            android:title="Bilan journalier" />
     </group>
     <item
         android:id="@+id/nav_logout"

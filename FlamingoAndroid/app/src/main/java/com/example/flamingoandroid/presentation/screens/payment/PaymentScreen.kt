@@ -54,16 +54,16 @@ import java.util.Date
 import java.util.Locale
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
-private val Ocean   = Color(0xFF0B1628)
-private val Surface = Color(0xFF13203A)
-private val Raised  = Color(0xFF1C2E4A)
-private val Outline = Color(0xFF2E4560)
-private val Amber   = Color(0xFFF59B35)
-private val Teal    = Color(0xFF2EC4B6)
-private val Pearl   = Color(0xFFF0EEE8)
-private val Mist    = Color(0xFF9DB4C0)
-private val Jade    = Color(0xFF2DC653)
-private val Crimson = Color(0xFFE8603A)
+private val Ocean   = Color(0xFFF7F4EF)
+private val Surface = Color(0xFFFFFFFF)
+private val Raised  = Color(0xFFF1EDE6)
+private val Outline = Color(0xFFDDD5C8)
+private val Amber   = Color(0xFFCC4753)
+private val Teal    = Color(0xFF1E7A60)
+private val Pearl   = Color(0xFF192F4D)
+private val Mist    = Color(0xFF5E6E82)
+private val Jade    = Color(0xFF1E7A60)
+private val Crimson = Color(0xFFB4413A)
 
 private val DISCOUNT_OPTIONS = listOf(5, 10, 15, 20)
 private fun fmtDt(d: Double) = String.format(Locale.FRANCE, "%.2f DT", d)
@@ -799,7 +799,7 @@ private fun InvoiceDialog(
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Pearl),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Outline),
                     ) {
-                        Text("🖨 Imprimer", fontWeight = FontWeight.Bold,
+                        Text("Imprimer", fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelLarge)
                     }
 
@@ -828,7 +828,7 @@ private fun InvoiceDialog(
                         if (isPaying) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
-                                color = Pearl,
+                                color = Color.White,
                                 strokeWidth = 2.dp,
                             )
                         } else if (isPaid) {
@@ -838,8 +838,8 @@ private fun InvoiceDialog(
                             Text("Payé", fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.labelLarge, color = Jade)
                         } else {
-                            Text("💳 Payer", fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelLarge, color = Pearl)
+                            Text("Payer", fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelLarge, color = Color.White)
                         }
                     }
                 }
@@ -1492,7 +1492,7 @@ private fun WalkInDialog(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Pearl),
                             border = androidx.compose.foundation.BorderStroke(1.dp, Outline),
-                        ) { Text("🖨 Imprimer", fontWeight = FontWeight.Bold) }
+                        ) { Text("Imprimer", fontWeight = FontWeight.Bold) }
 
                         Button(
                             onClick = {
@@ -1519,7 +1519,7 @@ private fun WalkInDialog(
                                 Spacer(Modifier.width(4.dp))
                                 Text("Payé", color = Jade, fontWeight = FontWeight.Bold)
                             } else {
-                                Text("💳 Payer", color = Pearl, fontWeight = FontWeight.Bold,
+                                Text("Payer", color = Color.White, fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.labelLarge)
                             }
                         }

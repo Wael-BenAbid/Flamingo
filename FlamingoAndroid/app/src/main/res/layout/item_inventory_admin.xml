@@ -68,7 +68,7 @@
                 android:paddingVertical="6dp"
                 android:text="0"
                 android:textColor="@color/text_primary"
-                android:textSize="10sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
                 android:textAllCaps="true" />
         </LinearLayout>
@@ -94,12 +94,16 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="4dp"
+                android:maxLines="1"
                 android:text="+"
                 android:textAllCaps="false"
                 android:textSize="16sp"
-                app:backgroundTint="@color/ocean_light"
+                app:backgroundTint="@color/primaryContainer"
                 app:cornerRadius="14dp"
-                android:textColor="@color/ocean_dark" />
+                android:textColor="@color/navy"
+                android:contentDescription="Ajouter une unité" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnInventoryMinus"
@@ -107,19 +111,26 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="-"
+                android:minWidth="0dp"
+                android:paddingHorizontal="4dp"
+                android:maxLines="1"
+                android:text="−"
                 android:textAllCaps="false"
                 android:textSize="16sp"
-                app:backgroundTint="@color/warning"
+                app:backgroundTint="@color/primaryContainer"
                 app:cornerRadius="14dp"
-                android:textColor="@android:color/white" />
+                android:textColor="@color/navy"
+                android:contentDescription="Retirer une unité" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnInventorySell"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:layout_weight="1"
+                android:layout_weight="1.4"
+                android:minWidth="0dp"
+                android:paddingHorizontal="4dp"
+                android:maxLines="1"
                 android:text="Vente"
                 android:textAllCaps="false"
                 android:textSize="12sp"
@@ -132,13 +143,16 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:layout_weight="1"
+                android:layout_weight="2"
+                android:minWidth="0dp"
+                android:paddingHorizontal="4dp"
+                android:maxLines="1"
                 android:text="Supprimer"
                 android:textAllCaps="false"
                 android:textSize="12sp"
-                app:backgroundTint="@color/error"
+                app:backgroundTint="@color/errorContainer"
                 app:cornerRadius="14dp"
-                android:textColor="@android:color/white" />
+                android:textColor="@color/error" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

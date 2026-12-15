@@ -15,7 +15,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Bilans Journaliers"
+            android:text="Résumé du jour"
             android:textColor="@color/text_primary"
             android:textSize="26sp"
             android:textStyle="bold" />
@@ -106,7 +106,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="0 DT"
-                        android:textColor="#FF7A85"
+                        android:textColor="@color/flamingo_dark"
                         android:textSize="22sp"
                         android:textStyle="bold" />
                 </LinearLayout>
