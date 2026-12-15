@@ -156,6 +156,39 @@ enum InventoryCategory: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+struct SaleRecord: Identifiable, Codable {
+    @DocumentID var documentId: String?
+    var id: String { documentId ?? UUID().uuidString }
+
+    var productId: String = ""
+    var productName: String = ""
+    var quantity: Int = 0
+    var quantityM: Int?
+    var unitBuyPrice: Double?
+    var unitSellPrice: Double?
+    var totalCost: Double?
+    var totalCostM: Int64?
+    var totalPrice: Double?
+    var totalPriceM: Int64?
+    var date: String = ""
+    var timestamp: Int64?
+    var createdAt: Timestamp?
+    var updatedAt: Timestamp?
+}
+
+struct DailyCharge: Identifiable, Codable {
+    @DocumentID var documentId: String?
+    var id: String { documentId ?? UUID().uuidString }
+
+    var objet: String = ""
+    var montant: Double = 0
+    var date: String = ""
+    var addedBy: String = ""
+    var addedByUid: String = ""
+    var createdAt: Timestamp?
+    var updatedAt: Timestamp?
+}
+
 // MARK: – KitchenOrder
 
 /// Maps to the `kitchenOrders` (or `orders`) Firestore collection.

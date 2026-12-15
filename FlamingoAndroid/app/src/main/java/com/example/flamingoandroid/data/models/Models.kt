@@ -66,7 +66,9 @@ data class Position(
     val price: Double = 0.0,
     val childPrice: Double = 0.0,
     val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
+    val updatedAt: Timestamp? = null,
+    /** Saved floor plan, read with FloorPlan.fromFirestore. Untyped so bad data cannot crash decoding. */
+    val layout: Any? = null,
 )
 
 data class InventoryItem(
@@ -129,6 +131,7 @@ data class DailyReport(
     val totalProductUnitsSold: Int = 0,
     val netProfit: Double = 0.0,
     val totalDailyCharges: Double = 0.0,
+    val dayCharges: List<DailyCharge> = emptyList(),
     val notes: String = "",
     val createdBy: String = "",
     val createdAt: Timestamp? = null,
@@ -214,6 +217,7 @@ data class AttendanceMonthRecord(
 )
 
 data class DashboardStats(
+    /** Guests present today (adults + children of arrived reservations). */
     val totalGuests: Int = 0,
     val occupiedRooms: Int = 0,
     val totalStaff: Int = 0,
@@ -227,4 +231,6 @@ data class DashboardStats(
     val ordersRevenue: Double = 0.0,
     val todayReservations: Int = 0,
     val cancelledToday: Int = 0,
+    /** Entry fees of today's arrived reservations, in DT. */
+    val entriesRevenue: Double = 0.0,
 )

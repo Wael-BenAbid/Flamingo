@@ -24,7 +24,15 @@ android {
     }
 
     buildTypes {
+        debug {
+            // ./gradlew assembleDebug -PdemoBackend : local Firebase emulators
+            // (FlamingoWeb `npm run emulators`), never the production project.
+            // parseBoolean keeps it a runtime value: as a constant, Kotlin inlines it
+            // and an incremental build can silently keep the previous backend.
+            buildConfigField("boolean", "DEMO_BACKEND", "Boolean.parseBoolean(\"${project.hasProperty("demoBackend")}\")")
+        }
         release {
+            buildConfigField("boolean", "DEMO_BACKEND", "false")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -44,6 +52,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
         viewBinding = true
     }
 

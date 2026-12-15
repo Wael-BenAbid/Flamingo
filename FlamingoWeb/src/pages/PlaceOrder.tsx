@@ -1,12 +1,27 @@
 import * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { addDoc, collection, doc, getDoc, getDocs, query, Timestamp, updateDoc, where, type FirestoreError } from 'firebase/firestore';
-import { Layers, Loader2, SendHorizonal, ShoppingCart, UtensilsCrossed } from 'lucide-react';
+import { ChevronDown, ChevronRight, ConciergeBell, Loader2, Search, SendHorizonal, ShoppingCart, UtensilsCrossed } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { PriceText } from '@/components/ui/price-text';
+import { EmptyState, Segmented } from '@/components/ui/page';
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { MenuItemCard, PalmLeaf, TableTile } from '@/components/orders/OrderPieces';
+import { FloorPlan } from '@/components/orders/FloorPlan';
+import { TABLE_STATUS } from '@/components/orders/table-status';
+import { resolveLayout } from '@/lib/floor-plan';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../context/AuthContext';
 import { useFirestore } from '../hooks/useFirestore';
 import { db } from '../lib/firebase';
+import { toast } from '@/components/ui/feedback';
 
 interface PositionCategory {
   id: string;
@@ -15,6 +30,8 @@ interface PositionCategory {
   price?: number;
   display_order?: number;
   available?: boolean;
+  /** Saved floor plan, see lib/floor-plan. */
+  layout?: unknown;
 }
 
 interface ConfirmedReservation {
@@ -77,6 +94,9 @@ interface AppConfigDoc {
   total_tables_count?: number;
 }
 
+/** Items shown per category while every category is displayed. */
+const MENU_PREVIEW = 4;
+
 const normalizeNumber = (value: unknown) => Math.max(0, Number(value) || 0);
 
 const normalizeKey = (value: string) =>
@@ -124,6 +144,10 @@ export default function PlaceOrder() {
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [confirmedReservations, setConfirmedReservations] = useState<ConfirmedReservation[]>([]);
   const [exceedWarning, setExceedWarning] = useState<string | null>(null);
+  const [tableSearch, setTableSearch] = useState('');
+  const [tableView, setTableView] = useState<'list' | 'plan'>('list');
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [collapsedZones, setCollapsedZones] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     const setCollectionError = (collectionName: string, error: FirestoreError) => {
@@ -140,8 +164,8 @@ export default function PlaceOrder() {
         if (categoriesSnap.size > 0) {
           setCategories(
             categoriesSnap.docs.map((snapshotDoc) => ({
-              id: snapshotDoc.id,
               ...(snapshotDoc.data() as MenuCategory),
+              id: snapshotDoc.id,
             }))
           );
         }
@@ -149,8 +173,8 @@ export default function PlaceOrder() {
         if (itemsSnap.size > 0) {
           setItems(
             itemsSnap.docs.map((snapshotDoc) => ({
-              id: snapshotDoc.id,
               ...(snapshotDoc.data() as RawMenuItem),
+              id: snapshotDoc.id,
             }))
           );
         }
@@ -397,12 +421,12 @@ const unsubPositions = subscribe<PositionCategory>('positions', (data) => {
     [availableTableLabels, visiblePositions.length]
   );
 
-const getTableStatus = (tableLabel: string) => {
+const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "reserved" | "cleaning" => {
   const activeOrder = tableOrders.find((order) => order.table_number === tableLabel);
   const hasReservation = reservationByTable.has(tableLabel);
-  if (activeOrder) return 'order';
+  if (activeOrder) return 'occupied';
   if (hasReservation) return 'reserved';
-  return 'available';
+  return 'free';
 };
 
   const totalArticles = useMemo(() => {
@@ -433,12 +457,6 @@ const getTableStatus = (tableLabel: string) => {
   const totalPrice = useMemo(() => {
     return cartLines.reduce((sum, line) => sum + line.unit_price * line.quantity, 0);
   }, [cartLines]);
-
-  const submitButtonLabel = selectedTable
-    ? activeOrderId
-      ? `Modifier la commande — ${selectedTable}`
-      : `Passer la commande pour ${selectedTable}`
-    : 'Passer la commande';
 
   useEffect(() => {
     if (selectedTable && !availableTableLabels.has(selectedTable)) {
@@ -504,12 +522,12 @@ const getTableStatus = (tableLabel: string) => {
 
   const handleSendOrder = async () => {
     if (!selectedTable) {
-      window.alert("Veuillez sélectionner une table avant d'envoyer la commande.");
+      toast.warning('Choisissez une table', "Sélectionnez la table avant d'envoyer la commande.");
       return;
     }
 
     if (cartLines.length === 0) {
-      window.alert('Le panier est vide. Ajoutez au moins un article.');
+      toast.warning('Panier vide', 'Ajoutez au moins un article.');
       return;
     }
 
@@ -531,7 +549,7 @@ const getTableStatus = (tableLabel: string) => {
         setCart({});
         setActiveOrderId(null);
         setSelectedTable(null);
-        window.alert(`Commande mise à jour pour ${tableLabel}.`);
+        toast.success('Commande mise à jour', tableLabel);
       } else {
         await addDoc(collection(db, 'table_orders'), {
           table_number: tableLabel,
@@ -545,11 +563,11 @@ const getTableStatus = (tableLabel: string) => {
         });
         setCart({});
         setSelectedTable(null);
-        window.alert(`Commande envoyée pour ${tableLabel}.`);
+        toast.success('Commande envoyée en cuisine', tableLabel);
       }
     } catch (error) {
       console.error("Erreur lors de l'envoi de la commande", error);
-      window.alert("Erreur lors de l'envoi de la commande");
+      toast.error("La commande n'a pas été envoyée", 'Vérifiez la connexion puis réessayez.');
     } finally {
       setIsSubmitting(false);
     }
@@ -560,411 +578,301 @@ const getTableStatus = (tableLabel: string) => {
   const streamErrorEntries = Object.entries(streamErrors);
   const hasMenuStreamError = streamErrorEntries.some(([name]) => name === 'menu_categories' || name === 'menu_items');
 
-  return (
-    <div className="space-y-6 text-navy">
-      <div className="flex flex-col gap-2">
-        <h2 className="text-3xl font-serif tracking-tight">Prendre une commande</h2>
-        <p className="text-[11px] uppercase tracking-[0.35em] opacity-50 font-bold">
-          Sélection des zones, tables et articles du menu
-        </p>
-      </div>
+  // ── Presentation only: table groups and menu sections ───────────────
+  const tableGroups = (
+    visiblePositions.length > 0
+      ? visiblePositions.map((position) => {
+          const zone = position.type.trim();
+          return {
+            id: position.id,
+            name: zone,
+            layout: resolveLayout(normalizeNumber(position.count), position.layout),
+            tables: Array.from({ length: normalizeNumber(position.count) }, (_, i) => ({
+              label: `${zone} ${i + 1}`,
+              number: String(i + 1),
+            })),
+          };
+        })
+      : fallbackTableLabels.length > 0
+        ? [{
+            id: 'fallback',
+            name: 'Tables',
+            layout: null,
+            tables: fallbackTableLabels.map((label) => ({ label, number: label.replace('Table ', '') })),
+          }]
+        : []
+  );
+  const tableQuery = normalizeKey(tableSearch);
+  const shownGroups = tableGroups
+    .map((group) => ({
+      ...group,
+      shown: tableQuery ? group.tables.filter((t) => normalizeKey(t.label).includes(tableQuery)) : group.tables,
+    }))
+    .filter((group) => !tableQuery || group.shown.length > 0);
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="space-y-5 bg-white border border-black/5 p-5 lg:col-span-5">
-          <div className="flex items-center gap-3 border-b border-black/5 pb-3">
-            <Layers className="h-5 w-5 text-flamingo" />
+  const menuSections = [
+    ...visibleCategories.map((c) => ({ id: c.id, name: c.name, items: itemsByCategory.get(c.id) || [] })),
+    { id: '__uncategorized__', name: 'Non classés', items: uncategorizedItems },
+  ].filter((section) => section.items.length > 0);
+  const activeSection = menuSections.some((section) => section.id === activeCategory) ? activeCategory : 'all';
+  const shownSections = activeSection === 'all' ? menuSections : menuSections.filter((section) => section.id === activeSection);
+
+  const toggleZone = (id: string) =>
+    setCollapsedZones((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const sendLabel = isSubmitting ? 'Envoi en cours…' : activeOrderId ? 'Mettre à jour la commande' : 'Envoyer en cuisine';
+
+  return (
+    <div className="text-navy">
+      <header className="relative flex items-center gap-4 overflow-hidden pb-6 sm:gap-5">
+        <PalmLeaf className="pointer-events-none absolute -top-8 right-4 hidden h-40 text-success/15 xl:block" />
+        <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-coral-strong text-white sm:h-16 sm:w-16" aria-hidden="true">
+          <ConciergeBell className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={1.75} />
+        </span>
+        <div className="relative min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">Prendre une commande</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground sm:text-base">
+            Choisissez une table, ajoutez les articles, puis envoyez en cuisine.
+          </p>
+        </div>
+      </header>
+
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
+        {/* ── Tables ── */}
+        <section aria-labelledby="tables-title" className="rounded-2xl border border-border bg-card p-4 sm:p-5 lg:col-span-5 xl:col-span-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-lg font-serif">Tables</h3>
-              <p className="text-[10px] uppercase tracking-widest opacity-40 font-bold">positions</p>
+              <h2 id="tables-title" className="text-lg font-bold">Tables</h2>
+              <p className="text-sm text-muted-foreground">Choisissez la table à servir</p>
             </div>
+            {visiblePositions.length > 0 && (
+              <Segmented
+                label="Affichage des tables"
+                value={tableView}
+                onChange={setTableView}
+                options={[{ value: 'list', label: 'Liste' }, { value: 'plan', label: 'Plan' }]}
+              />
+            )}
           </div>
 
-          <div className="space-y-4 max-h-[72vh] overflow-y-auto pr-1">
-            {visiblePositions.map((position) => {
-              const zoneName = position.type.trim();
-              const zoneCount = normalizeNumber(position.count);
+          <div className="relative mt-4">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              type="search"
+              value={tableSearch}
+              onChange={(event) => setTableSearch(event.target.value)}
+              placeholder="Rechercher une table…"
+              aria-label="Rechercher une table"
+              className="h-11 pl-10"
+            />
+          </div>
 
+          {tableView === 'plan' && (
+            <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground" aria-label="Légende du plan">
+              {(['free', 'reserved', 'occupied'] as const).map((status) => (
+                <li key={status} className="flex items-center gap-1.5">
+                  <span className={cn('h-3.5 w-3.5 rounded border', TABLE_STATUS[status].tile)} aria-hidden="true" />
+                  {TABLE_STATUS[status].label}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="mt-2 divide-y divide-border/70">
+            {shownGroups.map((group) => {
+              const open = !!tableQuery || !collapsedZones.has(group.id);
               return (
-                <div key={position.id} className="space-y-3 rounded-sm border border-black/5 bg-slate-50/40 p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="text-sm font-semibold text-slate-900">{zoneName}</div>
-                    <div className="text-[10px] uppercase tracking-[0.25em] text-slate-500">
-                      {zoneCount} tables
-                    </div>
-                  </div>
-
-                  {zoneCount > 0 ? (
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-{Array.from({ length: zoneCount }, (_, index) => {
-                     const tableLabel = `${zoneName} ${index + 1}`;
-                     const isSelected = selectedTable === tableLabel;
-                     const tableStatus = getTableStatus(tableLabel);
-                     const reservation = reservationByTable.get(tableLabel);
-
-                     const getButtonVariants = (status: string) => {
-                       switch (status) {
-                         case 'order':
-                           return {
-                             base: 'border-yellow-400 bg-yellow-50 text-yellow-900 hover:border-yellow-300 hover:bg-yellow-100',
-                             selected: 'border-yellow-500 bg-yellow-100 text-yellow-800 shadow-[0_10px_24px_rgba(245,158,11,0.18)]'
-                           };
-                         case 'reserved':
-                           return {
-                             base: 'border-teal-400 bg-teal-50 text-teal-900 hover:border-teal-300 hover:bg-teal-100',
-                             selected: 'border-teal-500 bg-teal-500 text-white shadow-[0_10px_24px_rgba(46,196,182,0.25)]'
-                           };
-                         case 'available':
-                         default:
-                           return {
-                             base: 'border-black/10 bg-white text-slate-700 hover:border-flamingo/30 hover:bg-flamingo/5',
-                             selected: 'border-flamingo bg-flamingo text-white shadow-[0_10px_24px_rgba(12,108,159,0.18)]'
-                           };
-                       }
-                     };
-
-                     const variants = isSelected
-                       ? getButtonVariants(tableStatus).selected
-                       : getButtonVariants(tableStatus).base;
-
-                     return (
-                       <button
-                         key={tableLabel}
-                         type="button"
-                         onClick={() => handleTableSelect(tableLabel)}
-                         aria-pressed={isSelected}
-                         className={cn(
-                           'flex flex-col items-center justify-center gap-0.5 min-h-[3.5rem] py-2 px-1 rounded-sm border text-sm font-medium transition-all duration-150',
-                           variants
-                         )}
-                       >
-                         <span className="leading-none font-bold">{index + 1}</span>
-                         {reservation && (
-                           <span className={cn(
-                             'text-[9px] leading-none font-semibold',
-                             isSelected ? 'opacity-80' : 'text-teal-700'
-                           )}>
-                             {reservation.adults}A · {reservation.children}ENF
-                           </span>
-                         )}
-                       </button>
-                     );
-                   })}
-                    </div>
-                  ) : (
-                    <p className="text-sm opacity-50">Aucune table configurée pour cette zone.</p>
+                <div key={group.id} className="py-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleZone(group.id)}
+                    aria-expanded={open}
+                    className="flex min-h-[44px] w-full items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform duration-200', !open && '-rotate-90')} aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate font-semibold">{group.name}</span>
+                    <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+                      {group.tables.length} table{group.tables.length > 1 ? 's' : ''}
+                    </span>
+                  </button>
+                  {open && (
+                    group.shown.length > 0 && tableView === 'plan' && group.layout ? (
+                      <div className="pb-2 pt-1">
+                        <FloorPlan
+                          area={group.name}
+                          layout={Object.fromEntries(Object.entries(group.layout).filter(([n]) => group.shown.some((t) => t.number === n)))}
+                          selected={selectedTable}
+                          statusOf={getTableStatus}
+                          onSelect={handleTableSelect}
+                        />
+                      </div>
+                    ) : group.shown.length > 0 ? (
+                      <div className="grid grid-cols-3 gap-2 pb-2 pt-1 sm:grid-cols-5 lg:grid-cols-3">
+                        {group.shown.map((table) => (
+                          <TableTile
+                            key={table.label}
+                            number={table.number}
+                            label={table.label}
+                            status={getTableStatus(table.label)}
+                            selected={selectedTable === table.label}
+                            guests={reservationByTable.get(table.label)}
+                            onSelect={() => handleTableSelect(table.label)}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="pb-2 text-sm text-muted-foreground">Aucune table configurée pour cette zone.</p>
+                    )
                   )}
                 </div>
               );
             })}
-
-            {visiblePositions.length === 0 && fallbackTableLabels.length > 0 && (
-              <div className="space-y-3 rounded-sm border border-black/5 bg-slate-50/40 p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="text-sm font-semibold text-slate-900">Tables globales</div>
-                  <div className="text-[10px] uppercase tracking-[0.25em] text-slate-500">
-                    {fallbackTableLabels.length} tables
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-{fallbackTableLabels.map((tableLabel) => {
-                     const isSelected = selectedTable === tableLabel;
-                     const tableStatus = getTableStatus(tableLabel);
-                     const reservation = reservationByTable.get(tableLabel);
-
-                     const getButtonVariants = (status: string) => {
-                       switch (status) {
-                         case 'order':
-                           return {
-                             base: 'border-yellow-400 bg-yellow-50 text-yellow-900 hover:border-yellow-300 hover:bg-yellow-100',
-                             selected: 'border-yellow-500 bg-yellow-100 text-yellow-800 shadow-[0_10px_24px_rgba(245,158,11,0.18)]'
-                           };
-                         case 'reserved':
-                           return {
-                             base: 'border-teal-400 bg-teal-50 text-teal-900 hover:border-teal-300 hover:bg-teal-100',
-                             selected: 'border-teal-500 bg-teal-500 text-white shadow-[0_10px_24px_rgba(46,196,182,0.25)]'
-                           };
-                         case 'available':
-                         default:
-                           return {
-                             base: 'border-black/10 bg-white text-slate-700 hover:border-flamingo/30 hover:bg-flamingo/5',
-                             selected: 'border-flamingo bg-flamingo text-white shadow-[0_10px_24px_rgba(12,108,159,0.18)]'
-                           };
-                       }
-                     };
-
-                     const variants = isSelected
-                       ? getButtonVariants(tableStatus).selected
-                       : getButtonVariants(tableStatus).base;
-
-                     return (
-                       <button
-                         key={tableLabel}
-                         type="button"
-                         onClick={() => handleTableSelect(tableLabel)}
-                         aria-pressed={isSelected}
-                         className={cn(
-                           'flex flex-col items-center justify-center gap-0.5 min-h-[3.5rem] py-2 px-1 rounded-sm border text-sm font-medium transition-all duration-150',
-                           variants
-                         )}
-                       >
-                         <span className="leading-none font-bold">
-                           {tableLabel.replace('Table ', '')}
-                         </span>
-                         {reservation && (
-                           <span className={cn(
-                             'text-[9px] leading-none font-semibold',
-                             isSelected ? 'opacity-80' : 'text-teal-700'
-                           )}>
-                             {reservation.adults}A · {reservation.children}ENF
-                           </span>
-                         )}
-                       </button>
-                     );
-                   })}
-                </div>
-                <p className="text-xs text-slate-500">
-                  Tables chargées depuis `settings/app_config` (Menus & Tables).
-                </p>
-              </div>
-            )}
-
-            {visiblePositions.length === 0 && fallbackTableLabels.length === 0 && (
-              <div className="rounded-sm border border-dashed border-black/10 p-6 text-center text-sm opacity-60">
-                Aucune table configurée dans Menus & Tables.
-              </div>
-            )}
           </div>
+
+          {shownGroups.length === 0 && (
+            <EmptyState
+              compact
+              icon={tableQuery ? Search : UtensilsCrossed}
+              title={tableQuery ? 'Aucune table trouvée' : 'Aucune table configurée'}
+              description={tableQuery ? 'Essayez un autre nom ou numéro.' : 'Ajoutez-les depuis la page Menus & tables.'}
+            />
+          )}
         </section>
 
-        <section className="space-y-5 bg-white border border-black/5 p-5 lg:col-span-7">
-          <div className="flex items-center gap-3 border-b border-black/5 pb-3">
-            <UtensilsCrossed className="h-5 w-5 text-flamingo" />
-            <div>
-              <h3 className="text-lg font-serif">Menu</h3>
-              <p className="text-[10px] uppercase tracking-widest opacity-40 font-bold">
-                menu_categories / menu_items
-              </p>
+        {/* ── Menu ── */}
+        <section aria-labelledby="menu-title" className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5 lg:col-span-7 xl:col-span-8">
+          <h2 id="menu-title" className="text-lg font-bold">Menu</h2>
+          <p className="text-sm text-muted-foreground">Ajoutez les articles à la commande</p>
+
+          {hasMenuStreamError && (
+            <div role="alert" className="mt-4 rounded-lg bg-error-soft p-4 text-sm text-error-ink">
+              <p className="font-semibold">Le menu n'a pas pu être chargé.</p>
+              <p className="mt-0.5">Vérifiez la connexion. Si le problème continue, un administrateur doit vérifier l'accès de ce compte au menu.</p>
             </div>
-          </div>
+          )}
 
-          <div className="space-y-5 max-h-[72vh] overflow-y-auto pr-1">
-            {hasMenuStreamError && (
-              <div className="rounded-sm border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                <div className="font-semibold">Impossible de charger le menu depuis Firestore.</div>
-                <div className="mt-1 text-xs leading-5 text-red-600">
-                  Vérifiez que les règles autorisent la lecture de `menu_categories` et `menu_items` pour ce compte.
-                </div>
-              </div>
-            )}
-
-            {hasMenuItems ? (
-              <>
-              {visibleCategories.map((category) => {
-                const categoryItems = itemsByCategory.get(category.id) || [];
-
-                if (categoryItems.length === 0) {
-                  return null;
-                }
-
+          {menuSections.length > 1 && (
+            <div role="group" aria-label="Catégories du menu" className="mt-4 flex gap-1 overflow-x-auto rounded-full bg-secondary p-1 [scrollbar-width:none]">
+              {[{ id: 'all', name: 'Tout' }, ...menuSections].map((section) => {
+                const active = activeSection === section.id;
                 return (
-                  <div key={category.id} className="space-y-3">
-                    <div className="text-[11px] uppercase tracking-[0.25em] font-black border-l-2 border-flamingo pl-2 text-slate-700">
-                      {category.name}
+                  <button
+                    key={section.id}
+                    type="button"
+                    onClick={() => setActiveCategory(section.id)}
+                    aria-current={active ? 'true' : undefined}
+                    className={cn(
+                      'h-11 shrink-0 whitespace-nowrap rounded-full px-5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                      active ? 'bg-coral-strong text-white' : 'text-navy hover:bg-card',
+                    )}
+                  >
+                    {section.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {hasMenuItems ? (
+            <div className="mt-5 space-y-7">
+              {shownSections.map((section) => {
+                const preview = activeSection === 'all' && menuSections.length > 1;
+                // Items already in the cart stay visible even in the short preview.
+                const items = preview
+                  ? section.items.filter((item, index) => index < MENU_PREVIEW || normalizeNumber(cart[item.id]) > 0)
+                  : section.items;
+                return (
+                  <div key={section.id}>
+                    <div className="mb-3 flex min-h-[44px] items-center justify-between gap-3">
+                      <h3 className="border-l-[3px] border-coral-strong pl-2.5 text-base font-bold">{section.name}</h3>
+                      {preview && items.length < section.items.length && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveCategory(section.id)}
+                          className="flex min-h-[44px] items-center gap-1 rounded-md px-2 text-sm font-semibold text-coral-ink hover:underline"
+                        >
+                          Voir tout ({section.items.length})
+                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      )}
                     </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      {categoryItems.map((item) => {
-                        const quantity = normalizeNumber(cart[item.id]);
-                        const canAddItem = item.isAvailable;
-
-                        return (
-                          <div
-                            key={item.id}
-                            className={cn(
-                              'flex items-center justify-between gap-3 rounded-sm border p-3',
-                              item.isAvailable ? 'border-black/5 bg-slate-50/50' : 'border-amber-200 bg-amber-50/40 opacity-90'
-                            )}
-                          >
-                            <div className="min-w-0">
-                              <div className="truncate text-sm font-medium text-slate-900">{item.name}</div>
-                              <div className={cn('text-[10px] uppercase tracking-[0.25em]', item.isAvailable ? 'text-flamingo' : 'text-amber-700')}>
-                                {Number(item.price || 0).toLocaleString('fr-FR')} DT
-                              </div>
-                              {!item.isAvailable && (
-                                <div className="text-[10px] uppercase tracking-[0.25em] text-amber-700">Indisponible</div>
-                              )}
-                            </div>
-
-                            <div className="flex items-center overflow-hidden rounded-sm border border-black/10 bg-white">
-                              <button
-                                type="button"
-                                onClick={() => updateQuantity(item.id, -1)}
-                                className="px-3 py-2 text-sm font-bold transition-colors hover:bg-slate-100"
-                              >
-                                -
-                              </button>
-                              <div className="min-w-[2.5rem] px-3 text-center font-mono text-sm font-bold">
-                                {quantity}
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => updateQuantity(item.id, 1)}
-                                disabled={!canAddItem}
-                                className="px-3 py-2 text-sm font-bold text-white bg-flamingo transition-colors hover:bg-flamingo/90 disabled:cursor-not-allowed disabled:bg-slate-300"
-                              >
-                                +
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                      {items.map((item) => (
+                        <MenuItemCard
+                          key={item.id}
+                          name={item.name}
+                          price={Number(item.price || 0)}
+                          category={section.id === '__uncategorized__' ? item.sourceCategoryLabel : section.name}
+                          note={section.id === '__uncategorized__' && item.sourceCategoryLabel ? `Catégorie d'origine : ${item.sourceCategoryLabel}` : undefined}
+                          available={item.isAvailable}
+                          quantity={normalizeNumber(cart[item.id])}
+                          onChange={(delta) => updateQuantity(item.id, delta)}
+                        />
+                      ))}
                     </div>
                   </div>
                 );
               })}
-
-              {uncategorizedItems.length > 0 && (
-                <div className="space-y-3">
-                  <div className="text-[11px] uppercase tracking-[0.25em] font-black border-l-2 border-amber-500 pl-2 text-slate-700">
-                    Non classés
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {uncategorizedItems.map((item) => {
-                      const quantity = normalizeNumber(cart[item.id]);
-                      const canAddItem = item.isAvailable;
-
-                      return (
-                        <div
-                          key={item.id}
-                          className={cn(
-                            'flex items-center justify-between gap-3 rounded-sm border p-3',
-                            item.isAvailable ? 'border-amber-200 bg-amber-50/50' : 'border-amber-300 bg-amber-50/30 opacity-90'
-                          )}
-                        >
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-medium text-slate-900">{item.name}</div>
-                            <div className={cn('text-[10px] uppercase tracking-[0.25em]', item.isAvailable ? 'text-amber-700' : 'text-amber-800')}>
-                              {Number(item.price || 0).toLocaleString('fr-FR')} DT
-                            </div>
-                            {!item.isAvailable && (
-                              <div className="text-[10px] uppercase tracking-[0.25em] text-amber-700">Indisponible</div>
-                            )}
-                            {item.sourceCategoryLabel && (
-                              <div className="text-[10px] text-amber-700/80">Source: {item.sourceCategoryLabel}</div>
-                            )}
-                          </div>
-
-                          <div className="flex items-center overflow-hidden rounded-sm border border-black/10 bg-white">
-                            <button
-                              type="button"
-                              onClick={() => updateQuantity(item.id, -1)}
-                              className="px-3 py-2 text-sm font-bold transition-colors hover:bg-slate-100"
-                            >
-                              -
-                            </button>
-                            <div className="min-w-[2.5rem] px-3 text-center font-mono text-sm font-bold">
-                              {quantity}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => updateQuantity(item.id, 1)}
-                              disabled={!canAddItem}
-                              className="px-3 py-2 text-sm font-bold text-white bg-flamingo transition-colors hover:bg-flamingo/90 disabled:cursor-not-allowed disabled:bg-slate-300"
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-              </>
-            ) : (
-              <div className="rounded-sm border border-dashed border-black/10 p-6 text-center text-sm opacity-60">
-                <div>Aucun article de menu disponible pour le moment.</div>
-                <div className="mt-2 text-xs leading-5 text-slate-500">
-                  Le menu se renseigne depuis `menu_categories` et `menu_items`.
-                  Seuls l&apos;admin et le responsable peuvent le créer dans <span className="font-semibold">Menus &amp; Tables</span>.
-                </div>
-              </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            !hasMenuStreamError && (
+              <EmptyState
+                icon={UtensilsCrossed}
+                title="Aucun article au menu"
+                description="Un administrateur ou un responsable peut en ajouter depuis Menus & tables."
+              />
+            )
+          )}
         </section>
       </div>
 
-      {/* ── Avertissement plats principaux ── */}
-      {exceedWarning && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-xl shadow-2xl p-6 max-w-sm w-full mx-4 text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto">
-              <span className="text-red-600 text-xl font-bold">!</span>
-            </div>
-            <p className="font-bold text-slate-900">Nombre dépassé</p>
-            <p className="text-sm text-slate-600">{exceedWarning}</p>
-            <button
-              type="button"
-              onClick={() => setExceedWarning(null)}
-              className="w-full h-10 bg-flamingo text-white text-sm font-bold rounded-lg hover:bg-flamingo/90 transition-colors"
-            >
-              OK
-            </button>
+      {/* ── Plats principaux: one per guest ── */}
+      <AlertDialog open={!!exceedWarning} onOpenChange={(open) => { if (!open) setExceedWarning(null); }}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Nombre de plats dépassé</AlertDialogTitle>
+            <AlertDialogDescription>{exceedWarning}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <Button onClick={() => setExceedWarning(null)}>J'ai compris</Button>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* ── Order bar, always within thumb reach ── */}
+      <div className="sticky bottom-0 z-20 -mx-4 mt-5 bg-background sm:-mx-6 lg:mx-0 lg:pb-4">
+        <div
+          role="region"
+          aria-label="Commande en cours"
+          className="flex items-center gap-3 border-t border-border bg-card px-4 py-3 sm:px-6 lg:rounded-2xl lg:border lg:px-4 lg:shadow-level-3"
+        >
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-coral-soft text-coral-ink" aria-hidden="true">
+            <ShoppingCart className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm text-muted-foreground">
+              {selectedTable ? `${selectedTable}${activeOrderId ? ', commande existante' : ''}` : 'Aucune table choisie'}
+            </p>
+            <p className="flex items-baseline gap-2 whitespace-nowrap font-bold tabular-nums">
+              {totalArticles} article{totalArticles > 1 ? 's' : ''}
+              <PriceText amount={totalPrice} size="medium" />
+            </p>
           </div>
-        </div>
-      )}
-
-      <footer className="space-y-4 rounded-sm border border-black/5 bg-white p-5 shadow-sm">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <div className="text-[10px] uppercase tracking-widest opacity-50 font-bold mb-1">
-                {activeOrderId ? 'Modification en cours' : 'Table sélectionnée'}
-              </div>
-              <div className={cn('text-xl font-serif', activeOrderId ? 'text-amber-600' : 'text-flamingo')}>
-                {selectedTable || 'Aucune table sélectionnée'}
-              </div>
-              {activeOrderId && (
-                <div className="text-[10px] text-amber-500 mt-0.5">Commande existante chargée</div>
-              )}
-            </div>
-
-            <div>
-              <div className="text-[10px] uppercase tracking-widest opacity-50 font-bold mb-1">
-                Articles du panier
-              </div>
-              <div className="text-xl font-mono font-bold">
-                {totalArticles} {totalArticles > 1 ? 'articles' : 'article'}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[10px] uppercase tracking-widest opacity-50 font-bold mb-1">
-                Total estimé
-              </div>
-              <div className="text-xl font-mono font-bold">
-                {totalPrice.toLocaleString('fr-FR')} DT
-              </div>
-            </div>
-          </div>
-
-          <Button
+          <button
             type="button"
             onClick={handleSendOrder}
             disabled={!selectedTable || cartLines.length === 0 || isSubmitting}
-            className="inline-flex h-12 items-center justify-center gap-2 bg-flamingo px-8 uppercase text-[11px] font-bold tracking-[0.25em] text-white transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label={selectedTable ? `${sendLabel}, ${selectedTable}` : sendLabel}
+            className="flex h-12 min-w-[48px] shrink-0 items-center justify-center gap-2.5 rounded-full bg-coral-strong px-3.5 text-base font-semibold text-white outline-none transition-colors hover:bg-coral-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground sm:rounded-xl sm:px-8"
           >
-            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizonal className="h-4 w-4" />}
-            {isSubmitting ? 'Envoi en cours...' : submitButtonLabel}
-          </Button>
+            {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <SendHorizonal className="h-5 w-5" aria-hidden="true" />}
+            <span className="max-sm:hidden">{sendLabel}</span>
+          </button>
         </div>
-
-        <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-slate-400">
-          <ShoppingCart className="h-4 w-4 text-flamingo" />
-          <span>Le panier se synchronise avec la collection `table_orders` en temps réel.</span>
-        </div>
-      </footer>
+      </div>
     </div>
   );
 }

@@ -48,21 +48,22 @@ import com.example.flamingoandroid.data.models.TableOrderItem
 import com.example.flamingoandroid.presentation.viewmodels.PaymentAction
 import com.example.flamingoandroid.presentation.viewmodels.PaymentUiState
 import com.example.flamingoandroid.presentation.viewmodels.PaymentViewModel
+import com.example.flamingoandroid.util.Money
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
-private val Ocean   = Color(0xFF0B1628)
-private val Surface = Color(0xFF13203A)
-private val Raised  = Color(0xFF1C2E4A)
-private val Outline = Color(0xFF2E4560)
-private val Amber   = Color(0xFFF59B35)
-private val Teal    = Color(0xFF2EC4B6)
-private val Pearl   = Color(0xFFF0EEE8)
-private val Mist    = Color(0xFF9DB4C0)
-private val Jade    = Color(0xFF2DC653)
-private val Crimson = Color(0xFFE8603A)
+private val Ocean   = Color(0xFFF7F4EF)
+private val Surface = Color(0xFFFFFFFF)
+private val Raised  = Color(0xFFF1EDE6)
+private val Outline = Color(0xFFDDD5C8)
+private val Amber   = Color(0xFFCC4753)
+private val Teal    = Color(0xFF1E7A60)
+private val Pearl   = Color(0xFF192F4D)
+private val Mist    = Color(0xFF5E6E82)
+private val Jade    = Color(0xFF1E7A60)
+private val Crimson = Color(0xFFB4413A)
 
 private val DISCOUNT_OPTIONS = listOf(5, 10, 15, 20)
 private fun fmtDt(d: Double) = String.format(Locale.FRANCE, "%.2f DT", d)
@@ -191,19 +192,19 @@ fun PaymentScreen(
             isPaid      = tableLabel in state.paidTables || order?.status == "paid",
             userRole    = state.userRole,
             onDismiss   = { invoiceTable = null },
-            onPay       = { discountPct, discountAmt, finalTotal, remarque,
-                            custAdultPx, custChildPx, custOrdTotal, adjustedItems ->
+            onPay       = { discountPct, discountAmtM, finalTotalM, remise,
+                            custAdultPxM, custChildPxM, custOrdTotalM, adjustedItems ->
                 viewModel.payTable(
                     tableLabel         = tableLabel,
                     reservation        = reservation,
                     order              = order,
                     discountPercent    = discountPct,
-                    discountAmount     = discountAmt,
-                    finalTotal         = finalTotal,
-                    remarque           = remarque,
-                    customAdultPrice   = custAdultPx,
-                    customChildPrice   = custChildPx,
-                    adjustedOrderTotal = custOrdTotal,
+                    discountAmountM    = Money.dtToMillimes(discountAmtM),
+                    finalTotalM        = Money.dtToMillimes(finalTotalM),
+                    remarque           = remise,
+                    customAdultPriceM  = Money.dtToMillimes(custAdultPxM),
+                    customChildPriceM  = Money.dtToMillimes(custChildPxM),
+                    adjustedOrderTotalM = Money.dtToMillimes(custOrdTotalM),
                     adjustedItems      = adjustedItems,
                 )
             },
@@ -224,19 +225,19 @@ fun PaymentScreen(
             menuLoading  = menuLoading,
             onDismiss    = { showWalkIn = false },
             onPay        = { tableLabel, clientName, adults, children,
-                             adultPrice, childPrice, cartItems,
-                             discountPct, discountAmt, finalTotal, remarque ->
+                             adultPriceM, childPriceM, cartItems,
+                             discountPct, discountAmtM, finalTotalM, remarque ->
                 viewModel.payWalkIn(
                     tableLabel      = tableLabel,
                     clientName      = clientName,
                     adults          = adults,
                     children        = children,
-                    adultUnitPrice  = adultPrice,
-                    childUnitPrice  = childPrice,
+                    adultUnitPriceM = Money.dtToMillimes(adultPriceM),
+                    childUnitPriceM = Money.dtToMillimes(childPriceM),
                     cartItems       = cartItems,
                     discountPercent = discountPct,
-                    discountAmount  = discountAmt,
-                    finalTotal      = finalTotal,
+                    discountAmountM = Money.dtToMillimes(discountAmtM),
+                    finalTotalM     = Money.dtToMillimes(finalTotalM),
                     remarque        = remarque,
                 )
             },
@@ -467,38 +468,42 @@ private fun InvoiceDialog(
 ) {
     val context = LocalContext.current
 
-    // Compute initial order total before state (used to initialise per-item custom prices)
-    val orderItems         = order?.items ?: emptyList()
-    val computedOrderTotal = orderItems.sumOf { it.unit_price * it.quantity }
+    // Compute initial order total before state (used to initialise per-item custom prices) — in MILLIMES
+    val orderItems            = order?.items ?: emptyList()
+    val computedOrderTotalM   = orderItems.sumOf { Money.lineTotalMillimes(Money.dtToMillimes(it.unit_price), it.quantity) }
 
-    val defaultAdultPrice = position?.price ?: 0.0
-    val defaultChildPrice = position?.childPrice?.takeIf { it > 0 } ?: (defaultAdultPrice * 0.5)
+    val defaultAdultPriceM = Money.dtToMillimes(position?.price ?: 0.0)
+    val defaultChildPriceM = Money.dtToMillimes(position?.childPrice?.takeIf { it > 0 } ?: (position?.price ?: 0.0) * 0.5)
 
-    var discountPct      by remember { mutableStateOf(0) }
-    var remarque         by remember { mutableStateOf("") }
-    var isPaying         by remember { mutableStateOf(false) }
-    var customAdultPrice by remember { mutableStateOf(defaultAdultPrice) }
-    var customChildPrice by remember { mutableStateOf(defaultChildPrice) }
-    // Prix éditable par article — un prix unitaire par ligne de commande
-    var customItemPrices by remember(orderItems) {
-        mutableStateOf(orderItems.map { it.unit_price })
+    var discountPct        by remember { mutableStateOf(order?.discountPercent ?: 0) }
+    var remarque           by remember { mutableStateOf(order?.remarque ?: "") }
+    var isPaying           by remember { mutableStateOf(false) }
+    var customAdultPriceM  by remember { mutableStateOf(
+        order?.customAdultPrice?.takeIf { it > 0 }?.let { Money.dtToMillimes(it) } ?: defaultAdultPriceM
+    ) }
+    var customChildPriceM  by remember { mutableStateOf(
+        order?.customChildPrice?.takeIf { it > 0 }?.let { Money.dtToMillimes(it) } ?: defaultChildPriceM
+    ) }
+    // Prix éditable par article — un prix unitaire par ligne de commande (en MILLIMES)
+    var customItemPricesM  by remember(orderItems) {
+        mutableStateOf(orderItems.map { Money.dtToMillimes(it.unit_price) })
     }
 
-    val adultUnitPrice = customAdultPrice
-    val childUnitPrice = customChildPrice
+    val adultUnitPriceM = customAdultPriceM
+    val childUnitPriceM = customChildPriceM
 
     val isWalkIn = reservation == null && order?.source == "walkin"
 
     val adults   = reservation?.adults   ?: (if (isWalkIn) (order?.adults   ?: 0) else 0)
     val children = reservation?.children ?: (if (isWalkIn) (order?.children ?: 0) else 0)
 
-    val reservationTotal = adultUnitPrice * adults + childUnitPrice * children
-    val orderTotal = orderItems.indices.sumOf { i ->
-        (customItemPrices.getOrElse(i) { orderItems[i].unit_price }) * orderItems[i].quantity
+    val reservationTotalM = Money.calculateEntryTotal(adults, children, adultUnitPriceM, childUnitPriceM)
+    val orderTotalM = orderItems.indices.sumOf { i ->
+        Money.lineTotalMillimes(customItemPricesM.getOrElse(i) { Money.dtToMillimes(orderItems[i].unit_price) }, orderItems[i].quantity)
     }
-    val subtotal         = reservationTotal + orderTotal
-    val discountAmt      = Math.round(subtotal * discountPct / 100.0 * 100.0) / 100.0
-    val finalTotal       = subtotal - discountAmt
+    val subtotalM         = Money.addMillimes(reservationTotalM, orderTotalM)
+    val discountAmtM      = Money.calculateDiscountAmount(subtotalM, discountPct)
+    val finalTotalM       = subtotalM - discountAmtM
 
     val clientName = when {
         reservation != null -> "${reservation.firstName} ${reservation.lastName}".trim().ifBlank { "—" }
@@ -565,30 +570,32 @@ private fun InvoiceDialog(
                             InvoiceRow("Type", "Sans réservation")
                         else if (reservation != null && reservation.phone.isNotBlank())
                             InvoiceRow("Téléphone", reservation.phone)
-                        if (adults > 0) {
-                            EditablePriceRow(
-                                label    = "$adults Adulte${if (adults > 1) "s" else ""} ×",
-                                price    = customAdultPrice,
-                                total    = customAdultPrice * adults,
-                                accent   = Teal,
-                                enabled  = !isPaid,
-                                onDecrease    = { customAdultPrice = maxOf(0.0, customAdultPrice - 0.5) },
-                                onIncrease    = { customAdultPrice += 0.5 },
-                                onPriceChange = { customAdultPrice = it },
-                            )
-                        }
-                        if (children > 0) {
-                            EditablePriceRow(
-                                label    = "$children Enfant${if (children > 1) "s" else ""} ×",
-                                price    = customChildPrice,
-                                total    = customChildPrice * children,
-                                accent   = Amber,
-                                enabled  = !isPaid,
-                                onDecrease    = { customChildPrice = maxOf(0.0, customChildPrice - 0.5) },
-                                onIncrease    = { customChildPrice += 0.5 },
-                                onPriceChange = { customChildPrice = it },
-                            )
-                        }
+                    if (adults > 0) {
+                        EditablePriceRow(
+                            label    = "$adults Adulte${if (adults > 1) "s" else ""} ×",
+                            priceM   = customAdultPriceM,
+                            totalM   = Money.multiplyMillimes(customAdultPriceM, adults),
+                            accent   = Teal,
+                            enabled  = !isPaid,
+                            quantity = adults,
+                            onDecrease    = { customAdultPriceM = (customAdultPriceM - Money.dtToMillimes(0.5)).coerceAtLeast(0L) },
+                            onIncrease    = { customAdultPriceM += Money.dtToMillimes(0.5) },
+                            onPriceChange = { customAdultPriceM = it },
+                        )
+                    }
+                    if (children > 0) {
+                        EditablePriceRow(
+                            label    = "$children Enfant${if (children > 1) "s" else ""} ×",
+                            priceM   = customChildPriceM,
+                            totalM   = Money.multiplyMillimes(customChildPriceM, children),
+                            accent   = Amber,
+                            enabled  = !isPaid,
+                            quantity = children,
+                            onDecrease    = { customChildPriceM = (customChildPriceM - Money.dtToMillimes(0.5)).coerceAtLeast(0L) },
+                            onIncrease    = { customChildPriceM += Money.dtToMillimes(0.5) },
+                            onPriceChange = { customChildPriceM = it },
+                        )
+                    }
                         if (adults == 0 && children == 0) {
                             InvoiceRow("Personnes", "Aucune")
                         }
@@ -599,33 +606,34 @@ private fun InvoiceDialog(
 
                     HorizontalDivider(color = Outline)
 
-                    // Commande — prix éditable PAR ARTICLE
+                    // Commande — prix éditable PAR ARTICLE (en MILLIMES)
                     SectionTitle("CONSOMMATION — Extra / Boissons")
                     if (orderItems.isNotEmpty()) {
                         orderItems.forEachIndexed { index, item ->
+                            val itemPriceM = customItemPricesM.getOrElse(index) { Money.dtToMillimes(item.unit_price) }
                             EditableOrderItemRow(
                                 item = item,
-                                customPrice = customItemPrices.getOrElse(index) { item.unit_price },
+                                customPriceM = itemPriceM,
                                 enabled = !isPaid,
-                                onPriceChange = { newPrice ->
-                                    val updated = customItemPrices.toMutableList()
-                                    while (updated.size <= index) updated.add(item.unit_price)
-                                    updated[index] = newPrice
-                                    customItemPrices = updated
+                                onPriceChange = { newPriceM ->
+                                    val updated = customItemPricesM.toMutableList()
+                                    while (updated.size <= index) updated.add(Money.dtToMillimes(item.unit_price))
+                                    updated[index] = newPriceM
+                                    customItemPricesM = updated
                                 },
                                 onReset = {
-                                    val updated = customItemPrices.toMutableList()
-                                    while (updated.size <= index) updated.add(item.unit_price)
-                                    updated[index] = item.unit_price
-                                    customItemPrices = updated
+                                    val updated = customItemPricesM.toMutableList()
+                                    while (updated.size <= index) updated.add(Money.dtToMillimes(item.unit_price))
+                                    updated[index] = Money.dtToMillimes(item.unit_price)
+                                    customItemPricesM = updated
                                 },
                             )
                         }
                         HorizontalDivider(color = Outline.copy(alpha = 0.5f))
                         InvoiceRow(
                             "Total consommation",
-                            fmtDt(orderTotal),
-                            valueColor = if (orderTotal != computedOrderTotal) Crimson else Pearl,
+                            Money.formatMillimes(orderTotalM),
+                            valueColor = if (orderTotalM != computedOrderTotalM) Crimson else Pearl,
                         )
                     } else {
                         Text("Aucun article dans cette commande.", color = Mist,
@@ -665,7 +673,7 @@ private fun InvoiceDialog(
                     if (discountPct > 0) {
                         InvoiceRow(
                             "Remise $discountPct%",
-                            "− ${fmtDt(discountAmt)}",
+                            "− ${Money.formatMillimes(discountAmtM)}",
                             valueColor = Crimson,
                         )
                     }
@@ -701,14 +709,14 @@ private fun InvoiceDialog(
                     // Total récapitulatif
                     SectionTitle("RÉCAPITULATIF")
                     if (adults > 0)
-                        InvoiceRow("${adults}A × ${fmtDt(customAdultPrice)}", fmtDt(customAdultPrice * adults), valueColor = Teal)
+                        InvoiceRow("${adults}A × ${Money.formatMillimes(customAdultPriceM)}", Money.formatMillimes(Money.multiplyMillimes(customAdultPriceM, adults)), valueColor = Teal)
                     if (children > 0)
-                        InvoiceRow("${children}ENF × ${fmtDt(customChildPrice)}", fmtDt(customChildPrice * children), valueColor = Amber)
-                    if (orderTotal > 0)
-                        InvoiceRow("Consommation", fmtDt(orderTotal))
+                        InvoiceRow("${children}ENF × ${Money.formatMillimes(customChildPriceM)}", Money.formatMillimes(Money.multiplyMillimes(customChildPriceM, children)), valueColor = Amber)
+                    if (orderTotalM > 0)
+                        InvoiceRow("Consommation", Money.formatMillimes(orderTotalM))
                     if (discountPct > 0) {
-                        InvoiceRow("Sous-total", fmtDt(subtotal), valueColor = Mist)
-                        InvoiceRow("Remise $discountPct%", "− ${fmtDt(discountAmt)}",
+                        InvoiceRow("Sous-total", Money.formatMillimes(subtotalM), valueColor = Mist)
+                        InvoiceRow("Remise $discountPct%", "− ${Money.formatMillimes(discountAmtM)}",
                             valueColor = Crimson)
                     }
                     Spacer(Modifier.height(2.dp))
@@ -727,7 +735,7 @@ private fun InvoiceDialog(
                         ) {
                             Text("TOTAL NET", color = Pearl, fontWeight = FontWeight.Black,
                                 style = MaterialTheme.typography.titleMedium, letterSpacing = 2.sp)
-                            Text(fmtDt(finalTotal), color = Amber, fontWeight = FontWeight.Black,
+                            Text(Money.formatMillimes(finalTotalM), color = Amber, fontWeight = FontWeight.Black,
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontFamily = FontFamily.Monospace)
                         }
@@ -765,7 +773,7 @@ private fun InvoiceDialog(
                     OutlinedButton(
                         onClick = {
                             val adjustedItems = orderItems.mapIndexed { i, item ->
-                                item.copy(unit_price = customItemPrices.getOrElse(i) { item.unit_price })
+                                item.copy(unit_price = Money.millimesToDt(customItemPricesM.getOrElse(i) { Money.dtToMillimes(item.unit_price) }))
                             }
                             val html = buildReceiptHtml(
                                 tableLabel      = tableLabel,
@@ -773,15 +781,15 @@ private fun InvoiceDialog(
                                 serverName      = order?.server_name.orEmpty(),
                                 adults          = adults,
                                 children        = children,
-                                adultUnitPrice  = adultUnitPrice,
-                                childUnitPrice  = childUnitPrice,
-                                reservationTotal= reservationTotal,
+                                adultUnitPrice  = Money.millimesToDt(adultUnitPriceM),
+                                childUnitPrice  = Money.millimesToDt(childUnitPriceM),
+                                reservationTotal= Money.millimesToDt(reservationTotalM),
                                 orderItems      = adjustedItems,
-                                orderTotal      = orderTotal,
-                                subtotal        = subtotal,
+                                orderTotal      = Money.millimesToDt(orderTotalM),
+                                subtotal        = Money.millimesToDt(subtotalM),
                                 discountPercent = discountPct,
-                                discountAmount  = discountAmt,
-                                finalTotal      = finalTotal,
+                                discountAmount  = Money.millimesToDt(discountAmtM),
+                                finalTotal      = Money.millimesToDt(finalTotalM),
                                 remarque        = remarque,
                             )
                             printHtml(context, html, "Ticket — $tableLabel")
@@ -791,7 +799,7 @@ private fun InvoiceDialog(
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Pearl),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Outline),
                     ) {
-                        Text("🖨 Imprimer", fontWeight = FontWeight.Bold,
+                        Text("Imprimer", fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelLarge)
                     }
 
@@ -801,10 +809,12 @@ private fun InvoiceDialog(
                             if (!isPaid && !isPaying) {
                                 isPaying = true
                                 val adjustedItems = orderItems.mapIndexed { i, item ->
-                                    item.copy(unit_price = customItemPrices.getOrElse(i) { item.unit_price })
+                                    item.copy(unit_price = Money.millimesToDt(customItemPricesM.getOrElse(i) { Money.dtToMillimes(item.unit_price) }))
                                 }
-                                onPay(discountPct, discountAmt, finalTotal, remarque,
-                                      customAdultPrice, customChildPrice, orderTotal, adjustedItems)
+                                onPay(discountPct, Money.millimesToDt(discountAmtM), Money.millimesToDt(finalTotalM), remarque,
+                                      Money.millimesToDt(customAdultPriceM),
+                                      Money.millimesToDt(customChildPriceM),
+                                      Money.millimesToDt(orderTotalM), adjustedItems)
                             }
                         },
                         enabled = !isPaid && !isPaying,
@@ -818,7 +828,7 @@ private fun InvoiceDialog(
                         if (isPaying) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
-                                color = Pearl,
+                                color = Color.White,
                                 strokeWidth = 2.dp,
                             )
                         } else if (isPaid) {
@@ -828,8 +838,8 @@ private fun InvoiceDialog(
                             Text("Payé", fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.labelLarge, color = Jade)
                         } else {
-                            Text("💳 Payer", fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelLarge, color = Pearl)
+                            Text("Payer", fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelLarge, color = Color.White)
                         }
                     }
                 }
@@ -1482,7 +1492,7 @@ private fun WalkInDialog(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Pearl),
                             border = androidx.compose.foundation.BorderStroke(1.dp, Outline),
-                        ) { Text("🖨 Imprimer", fontWeight = FontWeight.Bold) }
+                        ) { Text("Imprimer", fontWeight = FontWeight.Bold) }
 
                         Button(
                             onClick = {
@@ -1509,7 +1519,7 @@ private fun WalkInDialog(
                                 Spacer(Modifier.width(4.dp))
                                 Text("Payé", color = Jade, fontWeight = FontWeight.Bold)
                             } else {
-                                Text("💳 Payer", color = Pearl, fontWeight = FontWeight.Bold,
+                                Text("Payer", color = Color.White, fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.labelLarge)
                             }
                         }
@@ -1548,20 +1558,19 @@ private fun InvoiceRow(
             fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
     }
 }
-
 // ── Ligne de commande avec prix unitaire éditable (steppers + saisie clavier) ──
 @Composable
 private fun EditableOrderItemRow(
     item: TableOrderItem,
-    customPrice: Double,
+    customPriceM: Long,
     enabled: Boolean,
-    onPriceChange: (Double) -> Unit,
+    onPriceChange: (Long) -> Unit,
     onReset: () -> Unit,
 ) {
-    var priceText by remember(customPrice) {
-        mutableStateOf(String.format(Locale.US, "%.2f", customPrice))
+    var priceText by remember(customPriceM) {
+        mutableStateOf(Money.formatMillimes(customPriceM))
     }
-    val isModified = kotlin.math.abs(customPrice - item.unit_price) > 0.001
+    val isModified = customPriceM != Money.dtToMillimes(item.unit_price)
     val accent = if (isModified) Crimson else Amber
 
     Column(
@@ -1595,25 +1604,28 @@ private fun EditableOrderItemRow(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(
-                    onClick = { onPriceChange(maxOf(0.0, customPrice - 0.5)) },
+                    onClick = { onPriceChange(maxOf(0L, customPriceM - Money.dtToMillimes(0.5))) },
                     enabled = enabled,
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                     modifier = Modifier.height(28.dp),
                 ) {
-                    Text("−", color = if (enabled && customPrice > 0) Amber else Outline,
+                    Text("−", color = if (enabled && customPriceM > 0) Amber else Outline,
                         fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+                var priceText by remember(customPriceM) {
+                    mutableStateOf(Money.formatMillimes(customPriceM))
                 }
                 BasicTextField(
                     value = priceText,
                     onValueChange = { new ->
                         priceText = new
-                        new.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0)?.let { onPriceChange(it) }
+                        new.replace(',', '.').toDoubleOrNull()?.let { onPriceChange(Money.dtToMillimes(it)) }
                     },
                     enabled = enabled,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = MaterialTheme.typography.labelMedium.copy(
-                        color = accent, fontWeight = FontWeight.Bold,
+                        color = if (isModified) Crimson else Amber, fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center,
                     ),
                     decorationBox = { inner ->
@@ -1626,10 +1638,11 @@ private fun EditableOrderItemRow(
                                 .padding(horizontal = 6.dp, vertical = 5.dp),
                             contentAlignment = Alignment.Center,
                         ) { inner() }
+
                     },
                 )
                 TextButton(
-                    onClick = { onPriceChange(customPrice + 0.5) },
+                    onClick = { onPriceChange(customPriceM + Money.dtToMillimes(0.5)) },
                     enabled = enabled,
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                     modifier = Modifier.height(28.dp),
@@ -1639,7 +1652,7 @@ private fun EditableOrderItemRow(
                 }
                 if (isModified && enabled) {
                     TextButton(
-                        onClick = onReset,
+                        onClick = { onPriceChange(Money.dtToMillimes(item.unit_price)) },
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                         modifier = Modifier.height(28.dp),
                     ) {
@@ -1648,8 +1661,8 @@ private fun EditableOrderItemRow(
                 }
             }
             Text(
-                text = fmtDt(customPrice * item.quantity),
-                color = accent,
+                text = Money.formatMillimes(Money.lineTotalMillimes(customPriceM, item.quantity)),
+                color = if (isModified) Crimson else Amber,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.bodyMedium,
@@ -1658,7 +1671,7 @@ private fun EditableOrderItemRow(
 
         if (isModified) {
             Text(
-                text = "Prix initial : ${fmtDt(item.unit_price)} / unité",
+                text = "Prix initial : ${Money.formatMillimes(Money.dtToMillimes(item.unit_price))} / unité",
                 color = Outline,
                 style = MaterialTheme.typography.labelSmall,
             )
@@ -1668,24 +1681,24 @@ private fun EditableOrderItemRow(
 
 // Padding extension shorthand
 private fun Modifier.paddingEnd(dp: androidx.compose.ui.unit.Dp) = this.padding(end = dp)
-
 // ── Editable price row (+/- stepper + direct numeric input) ──────────────────
 @Composable
 private fun EditablePriceRow(
     label: String,
-    price: Double,
-    total: Double,
+    priceM: Long,
+    totalM: Long,
     accent: Color,
     enabled: Boolean,
+    quantity: Int,
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
-    onPriceChange: (Double) -> Unit = {},
+    onPriceChange: (Long) -> Unit = {},
     showReset: Boolean = false,
     onReset: () -> Unit = {},
 ) {
     // Local text state tied to price — resets when price changes from +/- buttons
-    var priceText by remember(price) {
-        mutableStateOf(String.format(Locale.US, "%.2f", price))
+    var priceText by remember(priceM) {
+        mutableStateOf(Money.formatMillimes(priceM))
     }
 
     Row(
@@ -1706,7 +1719,7 @@ private fun EditablePriceRow(
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                 modifier = Modifier.height(28.dp),
             ) {
-                Text("−", color = if (enabled && price > 0) Amber else Outline,
+                Text("−", color = if (enabled && priceM > 0) Amber else Outline,
                     fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
             // Direct numeric input — tap to type, opens decimal keyboard
@@ -1715,15 +1728,15 @@ private fun EditablePriceRow(
                 onValueChange = { new ->
                     priceText = new
                     // Accept both '.' and ',' as decimal separator
-                    new.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0)?.let { v ->
-                        onPriceChange(v)
+                    new.replace(',', '.').toDoubleOrNull()?.let { v ->
+                        onPriceChange(Money.dtToMillimes(v))
                     }
                 },
                 enabled = enabled,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 textStyle = MaterialTheme.typography.labelMedium.copy(
-                    color = accent,
+                    color = Amber,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
                     textAlign = TextAlign.Center,
@@ -1735,12 +1748,13 @@ private fun EditablePriceRow(
                             .clip(RoundedCornerShape(6.dp))
                             .background(if (enabled) Raised else Raised.copy(alpha = 0.5f))
                             .border(1.dp,
-                                if (enabled) accent.copy(alpha = 0.4f) else Outline,
+                                if (enabled) Amber.copy(alpha = 0.4f) else Outline,
                                 RoundedCornerShape(6.dp))
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center,
                     ) { innerTextField() }
                 },
+
             )
             TextButton(
                 onClick = onIncrease,
@@ -1761,14 +1775,12 @@ private fun EditablePriceRow(
                 }
             }
         }
-        if (total != price) {
-            Text(
-                text = "= ${fmtDt(total)}",
-                color = accent,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
+        Text(
+            text = "= ${Money.formatMillimes(Money.multiplyMillimes(priceM, quantity))}",
+            color = Amber,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = FontFamily.Monospace,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }

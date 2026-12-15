@@ -3,11 +3,15 @@ package com.example.flamingoandroid.data.repository
 import com.example.flamingoandroid.data.models.AppConfig
 import com.example.flamingoandroid.data.models.Position
 import com.example.flamingoandroid.data.models.TableOrder
+import com.example.flamingoandroid.util.FloorPlan
+import com.example.flamingoandroid.util.PlanCell
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.tasks.await
 import java.util.Calendar
 
 class TableRepository(
@@ -46,6 +50,18 @@ class TableRepository(
         awaitClose { listener.remove() }
     }
 
+    /** Firestore rules accept this from admins only. */
+    suspend fun saveLayout(positionId: String, layout: Map<Int, PlanCell>): Result<Unit> = try {
+        db.collection("positions").document(positionId)
+            .update("layout", FloorPlan.toFirestore(layout), "updatedAt", Timestamp.now())
+            .await()
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
     fun listenToActiveOrders(): Flow<List<TableOrder>> = callbackFlow {
         val startOfToday = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
@@ -63,13 +79,13 @@ class TableRepository(
                     return@addSnapshotListener
                 }
 
-                val activeStatuses = setOf("pending", "preparing", "ready")
+                val visibleStatuses = setOf("pending", "preparing", "ready", "paid")
                 val orders = snapshot?.documents.orEmpty()
                     .mapNotNull { doc ->
                         val order = doc.toObject(TableOrder::class.java)
                         order?.copy(id = doc.id)
                     }
-                    .filter { it.status in activeStatuses }
+                    .filter { it.status in visibleStatuses }
 
                 trySend(orders)
             }

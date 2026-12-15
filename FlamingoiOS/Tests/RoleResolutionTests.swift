@@ -141,27 +141,9 @@ final class RoleResolutionTests: XCTestCase {
         XCTAssertFalse(FlamingoConfig.isAdminEmail(""))
     }
 
-    // MARK: – Helper (mirrors the private normalizeRole in AuthService)
+    // MARK: – Helper (appelle la vraie fonction de production)
 
     private func resolveRole(_ raw: String?) -> OceanRole {
-        guard let raw else { return .none }
-        let s = raw.trimmingCharacters(in: .whitespaces)
-            .lowercased()
-            .replacingOccurrences(of: " ", with: "_")
-            .replacingOccurrences(of: "-", with: "_")
-            .folding(options: .diacriticInsensitive, locale: .current)
-
-        switch s {
-        case "admin", "administrator", "administrateur":           return .admin
-        case "responsable", "manager", "gerant":                   return .responsable
-        case "cuisinier", "cuisine", "cook", "kitchen",
-             "chef_cuisine", "chef_cuisinier", "chef_de_cuisine":  return .cuisinier
-        case "barman", "bar", "barmaid", "bartender":              return .barman
-        case "serveur", "server", "waiter",
-             "chef_serveur", "securite", "securite",
-             "nettoyage", "employee", "employe", "staff":          return .serveur
-        default:
-            return s.isEmpty ? .none : .none
-        }
+        normalizeRole(raw)
     }
 }

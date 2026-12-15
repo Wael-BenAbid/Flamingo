@@ -22,8 +22,10 @@ import java.util.Locale
  */
 class AuthRepository {
 
-    private val auth = FirebaseAuth.getInstance()
-    private val db   = FirebaseFirestore.getInstance()
+    // Initialisés à la première utilisation : permet d'appeler les helpers purs
+    // (isAdminEmail, normalizeRole) dans des tests JVM sans runtime Android.
+    private val auth by lazy { FirebaseAuth.getInstance() }
+    private val db   by lazy { FirebaseFirestore.getInstance() }
 
     companion object {
         // Mirrors ADMIN_EMAILS in shared/constants.ts
@@ -32,6 +34,31 @@ class AuthRepository {
             "abidos.games@gmail.com",
             "admin@gmail.com"
         )
+
+        /**
+         * Normalise un rôle (ou une catégorie d'employé) vers les 5 rôles canoniques.
+         * Miroir de normalizeRole() dans FlamingoWeb/src/context/AuthContext.tsx.
+         * Les rôles inconnus sont renvoyés tels quels (normalisés).
+         */
+        fun normalizeRole(value: String?): String? {
+            val s = value?.trim()?.lowercase(Locale.ROOT)
+                ?.replace(Regex("[éèê]"), "e")
+                ?.replace('à', 'a')
+                ?.replace('ç', 'c')
+                ?.replace(Regex("[\\s\\-]+"), "_")
+                ?: return null
+            if (s.isBlank()) return null
+            return when (s) {
+                "admin", "administrator", "administrateur"                  -> "admin"
+                "responsable", "manager", "gerant"                          -> "responsable"
+                "cuisinier", "cuisine", "cook", "kitchen",
+                "chef_cuisinier", "chef_cuisine", "chef_de_cuisine"         -> "cuisinier"
+                "barman", "bar", "barmaid", "bartender"                     -> "barman"
+                "serveur", "server", "waiter",
+                "chef_serveur", "securite", "nettoyage", "employee"         -> "serveur"
+                else                                                        -> s
+            }
+        }
     }
 
     fun getCurrentUser(): FirebaseUser? = auth.currentUser
@@ -154,26 +181,6 @@ class AuthRepository {
     }
 
     // ── HELPERS ───────────────────────────────────────────────────────
-
-    private fun normalizeRole(value: String?): String? {
-        val s = value?.trim()?.lowercase(Locale.getDefault())
-            ?.replace(Regex("[éèê]"), "e")
-            ?.replace('à', 'a')
-            ?.replace('ç', 'c')
-            ?.replace(Regex("[\\s\\-]+"), "_")
-            ?: return null
-        if (s.isBlank()) return null
-        return when (s) {
-            "admin"                                                     -> "admin"
-            "responsable", "manager"                                    -> "responsable"
-            "cuisinier", "cuisine", "cook", "kitchen",
-            "chef_cuisinier", "chef_cuisine", "chef_de_cuisine"         -> "cuisinier"
-            "barman", "bar", "barmaid", "bartender"                     -> "barman"
-            "serveur", "server", "waiter",
-            "chef_serveur", "securite", "nettoyage", "employee"         -> "serveur"
-            else                                                        -> s
-        }
-    }
 
     private fun resolveRoleFromCategory(category: String?): String =
         normalizeRole(category) ?: "serveur"

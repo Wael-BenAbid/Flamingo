@@ -15,9 +15,6 @@ class RoleResolutionTest {
 
     private val repo = AuthRepository()
 
-    // We expose normalizeRole via a test-friendly wrapper using reflection,
-    // or we test it indirectly through a visible helper.
-    // Since normalizeRole is private, we test observable behaviour via isAdminEmail.
 
     // ── Admin email whitelist ──────────────────────────────────────────
 
@@ -41,8 +38,7 @@ class RoleResolutionTest {
         assertFalse(repo.isAdminEmail(""))
     }
 
-    // ── Role normalisation (via public NormalizeRole helper) ───────────
-    // We use the RoleNormalizer helper below (mirrors the private function).
+    // ── Normalisation des rôles (AuthRepository.normalizeRole) ─────────
 
     @Test
     fun `canonical roles map to themselves`() {
@@ -101,27 +97,7 @@ class RoleResolutionTest {
         assertEquals("barman", normalize("BARMAN"))
     }
 
-    // ── Mirrors the private normalizeRole in AuthRepository ──────────
+    // ── Teste directement l'implémentation réelle ─────────────────────
 
-    private fun normalize(value: String?): String? {
-        val raw = value?.trim().orEmpty()
-        if (raw.isBlank()) return null
-
-        val s = raw.lowercase()
-            .replace(Regex("[éèê]"), "e")
-            .replace('à', 'a')
-            .replace('ç', 'c')
-            .replace(Regex("[\\s\\-]+"), "_")
-
-        return when (s) {
-            "admin", "administrator", "administrateur"                        -> "admin"
-            "responsable", "manager", "gerant"                                -> "responsable"
-            "cuisinier", "cuisine", "cook", "kitchen",
-            "chef_cuisinier", "chef_cuisine", "chef_de_cuisine"               -> "cuisinier"
-            "barman", "bar", "barmaid", "bartender"                           -> "barman"
-            "serveur", "server", "waiter",
-            "chef_serveur", "securite", "nettoyage", "employee"               -> "serveur"
-            else                                                               -> s
-        }
-    }
+    private fun normalize(value: String?): String? = AuthRepository.normalizeRole(value)
 }

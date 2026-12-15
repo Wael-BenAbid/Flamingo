@@ -1,0 +1,490 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A80100000000000000000001 /* FlamingoiOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10100000000000000000001 /* FlamingoiOSApp.swift */; };
+		A80100000000000000000002 /* FlamingoModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20100000000000000000001 /* FlamingoModels.swift */; };
+		A80100000000000000000003 /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30100000000000000000001 /* AuthService.swift */; };
+		A80100000000000000000004 /* FirestoreService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30100000000000000000002 /* FirestoreService.swift */; };
+		A80100000000000000000005 /* FlamingoConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30100000000000000000003 /* FlamingoConfig.swift */; };
+		A80100000000000000000006 /* FlamingoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30100000000000000000004 /* FlamingoStore.swift */; };
+		A80100000000000000000007 /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40100000000000000000001 /* AppViewModel.swift */; };
+		A80100000000000000000008 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50100000000000000000001 /* DashboardView.swift */; };
+		A80100000000000000000009 /* FinanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50100000000000000000002 /* FinanceView.swift */; };
+		A8010000000000000000000A /* InventoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50100000000000000000003 /* InventoryView.swift */; };
+		A8010000000000000000000B /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50100000000000000000004 /* LoginView.swift */; };
+		A8010000000000000000000C /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50100000000000000000005 /* MainTabView.swift */; };
+		A8010000000000000000000D /* MenuTablesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50100000000000000000006 /* MenuTablesView.swift */; };
+		A8010000000000000000000E /* OrderTicketView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50100000000000000000007 /* OrderTicketView.swift */; };
+		A8010000000000000000000F /* PlaceOrderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50100000000000000000008 /* PlaceOrderView.swift */; };
+		A80100000000000000000010 /* ReportsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50100000000000000000009 /* ReportsView.swift */; };
+		A80100000000000000000011 /* ReservationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5010000000000000000000A /* ReservationsView.swift */; };
+		A80100000000000000000012 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5010000000000000000000B /* SettingsView.swift */; };
+		A80100000000000000000013 /* WorkersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5010000000000000000000C /* WorkersView.swift */; };
+		A80400000000000000000001 /* FlamingoComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000001 /* FlamingoComponents.swift */; };
+		A80400000000000000000002 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000002 /* AppTheme.swift */; };
+		A80400000000000000000003 /* Colors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000003 /* Colors.swift */; };
+		A80400000000000000000004 /* Spacing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000004 /* Spacing.swift */; };
+		A80400000000000000000005 /* Typography.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000005 /* Typography.swift */; };
+		A80400000000000000000006 /* Money.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000006 /* Money.swift */; };
+		A80400000000000000000007 /* PaymentViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000007 /* PaymentViewModel.swift */; };
+		A80400000000000000000008 /* ArrivalsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000008 /* ArrivalsView.swift */; };
+		A80400000000000000000009 /* PaymentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000009 /* PaymentView.swift */; };
+		A80200000000000000000001 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = A60100000000000000000001 /* GoogleService-Info.plist */; };
+		A80300000000000000000001 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = E00100000000000000000001 /* FirebaseCore */; };
+		A80300000000000000000002 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = E00100000000000000000002 /* FirebaseAuth */; };
+		A80300000000000000000003 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = E00100000000000000000003 /* FirebaseFirestore */; };
+		A80300000000000000000004 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = E00100000000000000000004 /* FirebaseFunctions */; };
+		F80100000000000000000001 /* MoneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000001 /* MoneyTests.swift */; };
+		F80100000000000000000002 /* RoleResolutionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000002 /* RoleResolutionTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		F50100000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000007 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B00100000000000000000001;
+			remoteInfo = FlamingoiOS;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A10100000000000000000001 /* FlamingoiOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlamingoiOSApp.swift; sourceTree = "<group>"; };
+		A20100000000000000000001 /* FlamingoModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlamingoModels.swift; sourceTree = "<group>"; };
+		A30100000000000000000001 /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
+		A30100000000000000000002 /* FirestoreService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirestoreService.swift; sourceTree = "<group>"; };
+		A30100000000000000000003 /* FlamingoConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlamingoConfig.swift; sourceTree = "<group>"; };
+		A30100000000000000000004 /* FlamingoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlamingoStore.swift; sourceTree = "<group>"; };
+		A40100000000000000000001 /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewModel.swift; sourceTree = "<group>"; };
+		A50100000000000000000001 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		A50100000000000000000002 /* FinanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceView.swift; sourceTree = "<group>"; };
+		A50100000000000000000003 /* InventoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InventoryView.swift; sourceTree = "<group>"; };
+		A50100000000000000000004 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		A50100000000000000000005 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
+		A50100000000000000000006 /* MenuTablesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuTablesView.swift; sourceTree = "<group>"; };
+		A50100000000000000000007 /* OrderTicketView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrderTicketView.swift; sourceTree = "<group>"; };
+		A50100000000000000000008 /* PlaceOrderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceOrderView.swift; sourceTree = "<group>"; };
+		A50100000000000000000009 /* ReportsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportsView.swift; sourceTree = "<group>"; };
+		A5010000000000000000000A /* ReservationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReservationsView.swift; sourceTree = "<group>"; };
+		A5010000000000000000000B /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		A5010000000000000000000C /* WorkersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkersView.swift; sourceTree = "<group>"; };
+		A60100000000000000000001 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = GoogleService-Info.plist; sourceTree = "<group>"; };
+		A70100000000000000000001 /* FlamingoiOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FlamingoiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A90100000000000000000001 /* FlamingoComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlamingoComponents.swift; sourceTree = "<group>"; };
+		A90100000000000000000002 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
+		A90100000000000000000003 /* Colors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Colors.swift; sourceTree = "<group>"; };
+		A90100000000000000000004 /* Spacing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spacing.swift; sourceTree = "<group>"; };
+		A90100000000000000000005 /* Typography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Typography.swift; sourceTree = "<group>"; };
+		A90100000000000000000006 /* Money.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Money.swift; sourceTree = "<group>"; };
+		A90100000000000000000007 /* PaymentViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentViewModel.swift; sourceTree = "<group>"; };
+		A90100000000000000000008 /* ArrivalsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArrivalsView.swift; sourceTree = "<group>"; };
+		A90100000000000000000009 /* PaymentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentView.swift; sourceTree = "<group>"; };
+		F10100000000000000000001 /* MoneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyTests.swift; sourceTree = "<group>"; };
+		F10100000000000000000002 /* RoleResolutionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoleResolutionTests.swift; sourceTree = "<group>"; };
+		F10100000000000000000003 /* FlamingoiOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FlamingoiOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B10100000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A80300000000000000000001 /* FirebaseCore in Frameworks */,
+				A80300000000000000000002 /* FirebaseAuth in Frameworks */,
+				A80300000000000000000003 /* FirebaseFirestore in Frameworks */,
+				A80300000000000000000004 /* FirebaseFunctions in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F30100000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A00000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				A10100000000000000000001 /* FlamingoiOSApp.swift */,
+				A00000000000000000000002 /* Models */,
+				A00000000000000000000003 /* Services */,
+				A00000000000000000000004 /* ViewModels */,
+				A00000000000000000000005 /* Views */,
+				A00000000000000000000008 /* Core */,
+				A0000000000000000000000B /* Tests */,
+				A60100000000000000000001 /* GoogleService-Info.plist */,
+				A00000000000000000000006 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A00000000000000000000002 /* Models */ = {
+			isa = PBXGroup;
+			children = (A20100000000000000000001 /* FlamingoModels.swift */,);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000003 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				A30100000000000000000001 /* AuthService.swift */,
+				A30100000000000000000002 /* FirestoreService.swift */,
+				A30100000000000000000003 /* FlamingoConfig.swift */,
+				A30100000000000000000004 /* FlamingoStore.swift */,
+				A90100000000000000000006 /* Money.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000004 /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				A40100000000000000000001 /* AppViewModel.swift */,
+				A90100000000000000000007 /* PaymentViewModel.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000005 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				A50100000000000000000001 /* DashboardView.swift */,
+				A50100000000000000000002 /* FinanceView.swift */,
+				A50100000000000000000003 /* InventoryView.swift */,
+				A50100000000000000000004 /* LoginView.swift */,
+				A50100000000000000000005 /* MainTabView.swift */,
+				A50100000000000000000006 /* MenuTablesView.swift */,
+				A50100000000000000000007 /* OrderTicketView.swift */,
+				A50100000000000000000008 /* PlaceOrderView.swift */,
+				A50100000000000000000009 /* ReportsView.swift */,
+				A5010000000000000000000A /* ReservationsView.swift */,
+				A5010000000000000000000B /* SettingsView.swift */,
+				A5010000000000000000000C /* WorkersView.swift */,
+				A90100000000000000000008 /* ArrivalsView.swift */,
+				A90100000000000000000009 /* PaymentView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000008 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000009 /* Components */,
+				A0000000000000000000000A /* Theme */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000009 /* Components */ = {
+			isa = PBXGroup;
+			children = (A90100000000000000000001 /* FlamingoComponents.swift */,);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000000A /* Theme */ = {
+			isa = PBXGroup;
+			children = (
+				A90100000000000000000002 /* AppTheme.swift */,
+				A90100000000000000000003 /* Colors.swift */,
+				A90100000000000000000004 /* Spacing.swift */,
+				A90100000000000000000005 /* Typography.swift */,
+			);
+			path = Theme;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000006 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A70100000000000000000001 /* FlamingoiOS.app */,
+				F10100000000000000000003 /* FlamingoiOSTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000000B /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				F10100000000000000000001 /* MoneyTests.swift */,
+				F10100000000000000000002 /* RoleResolutionTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B00100000000000000000001 /* FlamingoiOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C00100000000000000000002 /* Build configuration list for PBXNativeTarget "FlamingoiOS" */;
+			buildPhases = (
+				B20100000000000000000001 /* Sources */,
+				B10100000000000000000001 /* Frameworks */,
+				B30100000000000000000001 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = FlamingoiOS;
+			packageProductDependencies = (
+				E00100000000000000000001 /* FirebaseCore */,
+				E00100000000000000000002 /* FirebaseAuth */,
+				E00100000000000000000003 /* FirebaseFirestore */,
+				E00100000000000000000004 /* FirebaseFunctions */,
+			);
+			productName = FlamingoiOS;
+			productReference = A70100000000000000000001 /* FlamingoiOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F00100000000000000000001 /* FlamingoiOSTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F00100000000000000000002 /* Build configuration list for PBXNativeTarget "FlamingoiOSTests" */;
+			buildPhases = (
+				F20100000000000000000001 /* Sources */,
+				F30100000000000000000001 /* Frameworks */,
+				F40100000000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F60100000000000000000001 /* PBXTargetDependency */,
+			);
+			name = FlamingoiOSTests;
+			productName = FlamingoiOSTests;
+			productReference = F10100000000000000000003 /* FlamingoiOSTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A00000000000000000000007 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					B00100000000000000000001 = {CreatedOnToolsVersion = 16.0; };
+					F00100000000000000000001 = {CreatedOnToolsVersion = 16.0; TestTargetID = B00100000000000000000001; };
+				};
+			};
+			buildConfigurationList = C00100000000000000000001 /* Build configuration list for PBXProject "FlamingoiOS" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base,);
+			mainGroup = A00000000000000000000001;
+			packageReferences = (D00100000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,);
+			productRefGroup = A00000000000000000000006 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B00100000000000000000001 /* FlamingoiOS */,
+				F00100000000000000000001 /* FlamingoiOSTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B30100000000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (A80200000000000000000001 /* GoogleService-Info.plist in Resources */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F40100000000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B20100000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A80100000000000000000001 /* FlamingoiOSApp.swift in Sources */,
+				A80100000000000000000002 /* FlamingoModels.swift in Sources */,
+				A80100000000000000000003 /* AuthService.swift in Sources */,
+				A80100000000000000000004 /* FirestoreService.swift in Sources */,
+				A80100000000000000000005 /* FlamingoConfig.swift in Sources */,
+				A80100000000000000000006 /* FlamingoStore.swift in Sources */,
+				A80100000000000000000007 /* AppViewModel.swift in Sources */,
+				A80100000000000000000008 /* DashboardView.swift in Sources */,
+				A80100000000000000000009 /* FinanceView.swift in Sources */,
+				A8010000000000000000000A /* InventoryView.swift in Sources */,
+				A8010000000000000000000B /* LoginView.swift in Sources */,
+				A8010000000000000000000C /* MainTabView.swift in Sources */,
+				A8010000000000000000000D /* MenuTablesView.swift in Sources */,
+				A8010000000000000000000E /* OrderTicketView.swift in Sources */,
+				A8010000000000000000000F /* PlaceOrderView.swift in Sources */,
+				A80100000000000000000010 /* ReportsView.swift in Sources */,
+				A80100000000000000000011 /* ReservationsView.swift in Sources */,
+				A80100000000000000000012 /* SettingsView.swift in Sources */,
+				A80100000000000000000013 /* WorkersView.swift in Sources */,
+				A80400000000000000000001 /* FlamingoComponents.swift in Sources */,
+				A80400000000000000000002 /* AppTheme.swift in Sources */,
+				A80400000000000000000003 /* Colors.swift in Sources */,
+				A80400000000000000000004 /* Spacing.swift in Sources */,
+				A80400000000000000000005 /* Typography.swift in Sources */,
+				A80400000000000000000006 /* Money.swift in Sources */,
+				A80400000000000000000007 /* PaymentViewModel.swift in Sources */,
+				A80400000000000000000008 /* ArrivalsView.swift in Sources */,
+				A80400000000000000000009 /* PaymentView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F20100000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F80100000000000000000001 /* MoneyTests.swift in Sources */,
+				F80100000000000000000002 /* RoleResolutionTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F60100000000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B00100000000000000000001 /* FlamingoiOS */;
+			targetProxy = F50100000000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		C10100000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		C10100000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; };
+			name = Release;
+		};
+		C10200000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Flamingo;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ocean.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C10200000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Flamingo;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ocean.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F70100000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ocean.ios.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FlamingoiOS.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FlamingoiOS";
+			};
+			name = Debug;
+		};
+		F70100000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ocean.ios.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FlamingoiOS.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FlamingoiOS";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C00100000000000000000001 /* Build configuration list for PBXProject "FlamingoiOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (C10100000000000000000001 /* Debug */, C10100000000000000000002 /* Release */,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C00100000000000000000002 /* Build configuration list for PBXNativeTarget "FlamingoiOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (C10200000000000000000001 /* Debug */, C10200000000000000000002 /* Release */,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F00100000000000000000002 /* Build configuration list for PBXNativeTarget "FlamingoiOSTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (F70100000000000000000001 /* Debug */, F70100000000000000000002 /* Release */,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		D00100000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {kind = upToNextMajorVersion; minimumVersion = 11.0.0; };
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		E00100000000000000000001 /* FirebaseCore */ = {isa = XCSwiftPackageProductDependency; package = D00100000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */; productName = FirebaseCore; };
+		E00100000000000000000002 /* FirebaseAuth */ = {isa = XCSwiftPackageProductDependency; package = D00100000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */; productName = FirebaseAuth; };
+		E00100000000000000000003 /* FirebaseFirestore */ = {isa = XCSwiftPackageProductDependency; package = D00100000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */; productName = FirebaseFirestore; };
+		E00100000000000000000004 /* FirebaseFunctions */ = {isa = XCSwiftPackageProductDependency; package = D00100000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */; productName = FirebaseFunctions; };
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A00000000000000000000007 /* Project object */;
+}

@@ -191,7 +191,7 @@ export function useOptimizedCollection<T extends DocumentData = DocumentData>(
     setFromCache(cacheHit);
     setError(null);
     setHasMore(nextItems.length === pageSize);
-    cursorRef.current = snapshot.docs.at(-1) ?? null;
+    cursorRef.current = snapshot.docs[snapshot.docs.length - 1] ?? null;
 
     if (options.deltaField) {
       const newestSync = nextItems.reduce((max, item) => Math.max(max, extractMillis((item as Record<string, unknown>)[options.deltaField as string])), lastSyncAtRef.current);

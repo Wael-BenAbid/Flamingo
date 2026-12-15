@@ -72,7 +72,7 @@ const UserAvatarComponent: React.FC<UserAvatarProps> = ({
           title={displayName || email || undefined}
         />
       ) : (
-        <div className={`w-full h-full bg-flamingo text-white flex items-center justify-center font-bold`}>
+        <div className={`w-full h-full bg-primary text-primary-foreground flex items-center justify-center font-bold`}>
           {initials}
         </div>
       )}

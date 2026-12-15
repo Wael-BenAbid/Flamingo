@@ -2,6 +2,7 @@ package com.example.flamingoandroid.presentation.activities
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.addCallback
 import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.GravityCompat
@@ -36,6 +37,7 @@ class HomeActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this) { handleBackPressed() }
         binding = ActivityHomeBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -187,15 +189,15 @@ class HomeActivity : AppCompatActivity() {
         currentSection = section
 
         supportActionBar?.title = when (section) {
-            AdminSection.DASHBOARD -> "Dashboard"
+            AdminSection.DASHBOARD -> "Tableau de bord"
             AdminSection.RESERVATIONS -> "Réservations"
             AdminSection.DAILY_CHECK -> "Arrivées"
             AdminSection.WORKERS -> "Travailleurs"
-            AdminSection.INVENTORY -> "Gestion Stock"
-            AdminSection.REPORTS -> "Bilans Journaliers"
-            AdminSection.DAILY_ORDERS -> "Commandes du Jour"
-            AdminSection.SETTINGS -> "Menus & Tables"
-            AdminSection.KITCHEN_ORDERS -> "Commandes Cuisine"
+            AdminSection.INVENTORY -> "Stock"
+            AdminSection.REPORTS -> "Bilan journalier"
+            AdminSection.DAILY_ORDERS -> "Commandes du jour"
+            AdminSection.SETTINGS -> "Menus & tables"
+            AdminSection.KITCHEN_ORDERS -> "Cuisine"
         }
     }
 
@@ -207,7 +209,7 @@ class HomeActivity : AppCompatActivity() {
         finish()
     }
 
-    override fun onBackPressed() {
+    private fun handleBackPressed() {
         if (binding.drawerLayout.isDrawerOpen(GravityCompat.START)) {
             binding.drawerLayout.closeDrawer(GravityCompat.START)
         } else if (supportFragmentManager.backStackEntryCount > 0) {

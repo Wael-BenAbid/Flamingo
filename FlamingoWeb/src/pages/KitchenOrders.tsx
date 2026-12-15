@@ -6,6 +6,9 @@ import { useFirestore } from '../hooks/useFirestore';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../lib/firebase';
 import { cn } from '@/lib/utils';
+import { ChefHat, Clock } from 'lucide-react';
+import { EmptyState } from '@/components/ui/page';
+import { PriceText, TimerText, StatusBadge, Button, type KitchenStatus } from '@/components/ui';
 
 interface MenuCategoryRole {
   id: string;
@@ -119,33 +122,34 @@ const getTableLabel = (order: TableOrder) => {
   return '—';
 };
 
+type StatusAction = { label: string; status: string };
 type StatusMeta = {
   label: string;
-  badge: string;
-  action?: { label: string; status: string; className: string };
-  backAction?: { label: string; status: string; className: string };
+  statusType: KitchenStatus;
+  action?: StatusAction;
+  backAction?: StatusAction;
 };
 const STATUS_META: Record<string, StatusMeta> = {
   pending: {
     label: 'En attente',
-    badge: 'border-amber-200 bg-amber-50 text-amber-900',
-    action: { label: 'Commencer préparation', status: 'preparing', className: 'bg-flamingo text-white hover:bg-flamingo/90' },
+    statusType: 'pending',
+    action: { label: 'Commencer préparation', status: 'preparing' },
   },
   preparing: {
     label: 'En préparation',
-    badge: 'border-orange-200 bg-orange-50 text-orange-900',
-    action: { label: 'Prêt', status: 'ready', className: 'bg-blue-700 text-white hover:bg-blue-800' },
-    backAction: { label: '← En attente', status: 'pending', className: 'border border-amber-400 text-amber-700 hover:bg-amber-50' },
+    statusType: 'preparing',
+    action: { label: 'Prêt', status: 'ready' },
+    backAction: { label: '← En attente', status: 'pending' },
   },
   ready: {
     label: 'Prêt à servir',
-    badge: 'border-blue-200 bg-blue-50 text-blue-900',
-    action: { label: 'Payée', status: 'paid', className: 'bg-green-600 text-white hover:bg-green-700' },
-    backAction: { label: '← En prép.', status: 'preparing', className: 'border border-orange-400 text-orange-700 hover:bg-orange-50' },
+    statusType: 'ready',
+    action: { label: 'Payée', status: 'paid' },
+    backAction: { label: '← En prép.', status: 'preparing' },
   },
-  paid: { label: 'Payée', badge: 'border-green-200 bg-green-50 text-green-900' },
-  completed: { label: 'Payée', badge: 'border-green-200 bg-green-50 text-green-900' },
-  cancelled: { label: 'Annulée', badge: 'border-slate-200 bg-slate-50 text-slate-600' },
+  paid: { label: 'Payée', statusType: 'served' },
+  completed: { label: 'Payée', statusType: 'served' },
+  cancelled: { label: 'Annulée', statusType: 'cancelled' },
 };
 
 type KitchenTab = 'pending' | 'preparing' | 'ready';
@@ -342,30 +346,30 @@ export default function KitchenOrders() {
   return (
     <div className="space-y-6">
       {statusError && (
-        <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm font-medium text-red-700">
+        <div className="rounded-lg border border-error/20 bg-error/5 px-4 py-3 text-sm font-medium text-error">
           {statusError}
         </div>
       )}
       <div className="flex flex-col gap-2">
-        <h2 className="text-3xl font-serif tracking-tight">{pageTitle}</h2>
-        <p className="text-[11px] uppercase tracking-[0.35em] opacity-50 font-bold">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">{pageTitle}</h1>
+        <p className="mt-1 text-sm text-muted-foreground sm:text-base">
           Suivi temps réel des tickets de préparation
         </p>
       </div>
 
       {itemTotals.length > 0 && (
-        <div className="rounded-sm border border-black/5 bg-white p-4">
-          <div className="mb-3 text-[10px] uppercase tracking-[0.35em] font-bold text-slate-500">
+        <div className="rounded-lg border border-border bg-background p-4">
+          <div className="mb-3 text-xs font-bold text-muted-foreground">
             Total en cours — {filteredOrders.length} ticket{filteredOrders.length > 1 ? 's' : ''}
           </div>
           <div className="flex flex-wrap gap-2">
             {itemTotals.map(({ name, quantity }) => (
               <div
                 key={name}
-                className="flex items-center gap-2 rounded-sm border border-black/5 bg-slate-50 px-3 py-1.5"
+                className="flex items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-1.5"
               >
-                <span className="text-sm font-medium text-slate-800">{name}</span>
-                <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-flamingo px-1.5 text-[11px] font-bold text-white">
+                <span className="text-sm font-medium text-foreground">{name}</span>
+                <span className="flex h-6 min-w-[1.5rem] items-center justify-center rounded-full bg-primary px-2 text-xs font-bold text-primary-foreground">
                   {quantity}
                 </span>
               </div>
@@ -376,20 +380,20 @@ export default function KitchenOrders() {
 
       {/* ── Section Desserts ───────────────────────────────────────────── */}
       {dessertConfig && dessertPerTable.length > 0 && (
-        <div className="rounded-sm border border-black/5 bg-white p-4">
+        <div className="rounded-lg border border-border bg-background p-4">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <div className="text-[10px] uppercase tracking-[0.35em] font-bold text-slate-500">
+              <div className="text-xs font-bold text-muted-foreground">
                 Desserts par table
               </div>
-              <div className="text-[10px] text-slate-400 mt-0.5">
+              <div className="text-xs text-muted-foreground/70 mt-0.5">
                 {dessertConfig.dishes} plat{dessertConfig.dishes > 1 ? 's' : ''} pour{' '}
                 {dessertConfig.persons} personne{dessertConfig.persons > 1 ? 's' : ''}
               </div>
             </div>
             <div className="text-right">
-              <div className="text-2xl font-bold text-flamingo">{totalDesserts}</div>
-              <div className="text-[10px] uppercase tracking-widest text-slate-400">
+              <div className="text-2xl font-bold text-primary">{totalDesserts}</div>
+              <div className="text-xs text-muted-foreground">
                 plat{totalDesserts > 1 ? 's' : ''} total
               </div>
             </div>
@@ -398,15 +402,15 @@ export default function KitchenOrders() {
             {dessertPerTable.map(({ table, persons, count }) => (
               <div
                 key={table}
-                className="flex flex-col items-center rounded-sm border border-black/5 bg-slate-50 px-3 py-2 min-w-[5rem]"
+                className="flex flex-col items-center rounded-lg border border-border bg-muted/50 px-4 py-2 min-w-[5rem]"
               >
-                <div className="text-sm font-bold text-slate-900 truncate max-w-[6rem] text-center">
+                <div className="text-sm font-bold text-foreground truncate max-w-[6rem] text-center">
                   {table}
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">
+                <div className="text-xs text-muted-foreground/70 mt-0.5">
                   {persons} pers.
                 </div>
-                <div className="mt-1.5 flex h-6 min-w-[2rem] items-center justify-center rounded-full bg-flamingo px-2 text-xs font-bold text-white">
+                <div className="mt-1.5 flex h-7 min-w-[2rem] items-center justify-center rounded-full bg-primary px-2 text-xs font-bold text-primary-foreground">
                   {count} plt
                 </div>
               </div>
@@ -416,24 +420,26 @@ export default function KitchenOrders() {
       )}
 
       {/* ── Onglets statuts ────────────────────────────────────────────── */}
-      <div className="flex flex-wrap gap-2">
+      <div className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg bg-secondary p-1" role="tablist" aria-label="Statut des commandes">
         {(Object.keys(TAB_LABELS) as KitchenTab[]).map((tab) => (
           <button
             key={tab}
             type="button"
+            role="tab"
+            aria-selected={activeTab === tab}
             onClick={() => setActiveTab(tab)}
             className={cn(
-              'flex items-center gap-2 rounded-sm px-4 py-2 text-sm font-medium transition-colors',
+              'flex h-9 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors',
               activeTab === tab
-                ? 'bg-flamingo text-white'
-                : 'border border-black/10 bg-white text-slate-600 hover:bg-slate-50'
+                ? 'bg-card text-foreground shadow-level-1'
+                : 'text-muted-foreground hover:text-foreground'
             )}
           >
             <span>{TAB_LABELS[tab]}</span>
             {tabOrders[tab].length > 0 && (
               <span className={cn(
-                'flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] font-bold',
-                activeTab === tab ? 'bg-white/20 text-white' : 'bg-flamingo/10 text-flamingo'
+                'flex h-6 min-w-[1.5rem] items-center justify-center rounded-full px-2 text-xs font-bold',
+                activeTab === tab ? 'bg-navy text-white' : 'bg-card/70 text-muted-foreground'
               )}>
                 {tabOrders[tab].length}
               </span>
@@ -443,8 +449,8 @@ export default function KitchenOrders() {
       </div>
 
       {visibleOrders.length === 0 && (
-        <div className="rounded-sm border border-black/5 bg-white p-6">
-          <p className="text-slate-400">Aucune commande "{TAB_LABELS[activeTab]}" pour le moment.</p>
+        <div className="rounded-xl border border-border bg-card">
+          <EmptyState icon={ChefHat} title={`Aucune commande « ${TAB_LABELS[activeTab]} »`} description="Les nouveaux tickets apparaissent ici en temps réel." />
         </div>
       )}
 
@@ -456,81 +462,83 @@ export default function KitchenOrders() {
           const backAction = statusMeta.backAction;
           const items = (order.items || []).filter((item) => item?.name?.trim());
           const totalPrice = Number(order.total_price || 0);
+          const createdMillis = getTimestampMillis(order.created_at ?? order.createdAt);
+          const elapsedSeconds = createdMillis > 0 ? Math.floor((Date.now() - createdMillis) / 1000) : 0;
 
           return (
-            <div key={order.id} className="rounded-sm border border-black/5 bg-white p-4">
+            <div key={order.id} className="flex flex-col rounded-xl border border-border bg-card p-4">
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Table</div>
-                  <div className="text-xl font-bold text-slate-900">{getTableLabel(order)}</div>
+                  <div className="text-xs text-muted-foreground">Table</div>
+                  <div className="text-xl font-bold text-foreground">{getTableLabel(order)}</div>
                   <div className="mt-1 text-sm text-muted-foreground">{order.server_name || 'Serveur inconnu'}</div>
                 </div>
 
                 <div className="text-right space-y-1">
-                  <div className={cn('inline-flex rounded-full border px-2.5 py-1 text-[10px] uppercase tracking-[0.25em] font-bold', statusMeta.badge)}>
-                    {statusMeta.label}
-                  </div>
+                  <StatusBadge
+                    status={statusMeta.statusType}
+                    size="sm"
+                    showIcon={true}
+                  />
                   {order.scheduled_time && (
                     <div className="flex justify-end">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                        ⏱ {order.scheduled_time}
+                      <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning-ink">
+                        <Clock className="h-3 w-3" aria-hidden /> {order.scheduled_time}
                       </span>
                     </div>
                   )}
-                  <div className="text-[10px] opacity-60">
+                  <div className="text-xs text-muted-foreground/70">
                     {formatOrderDate(order.created_at ?? order.createdAt)}
                   </div>
-                  <div className="text-sm font-semibold text-flamingo">
-                    {formatCurrency(totalPrice)}
-                  </div>
+                  <PriceText amount={totalPrice} size="medium" color="primary" />
                 </div>
               </div>
 
               <div className="mb-3 space-y-2">
                 {items.length > 0 ? (
                   items.map((item, index) => (
-                    <div key={`${order.id}-${item.item_id || item.id || index}`} className="rounded-sm border border-black/5 bg-slate-50/60 p-2.5">
+                    <div key={`${order.id}-${item.item_id || item.id || index}`} className="rounded-lg bg-secondary/60 p-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="font-medium text-slate-900">
-                            {item.name}{' '}
-                            <span className="text-sm opacity-60">x{Number(item.quantity || 0)}</span>
+                          <div className="flex items-baseline gap-2 font-medium text-foreground">
+                            <span className="text-base font-bold tabular-nums">{Number(item.quantity || 0)}×</span>
+                            <span>{item.name}</span>
                           </div>
-                          {item.notes && <div className="text-xs opacity-50">{item.notes}</div>}
+                          {item.notes && <div className="text-xs text-muted-foreground">{item.notes}</div>}
                         </div>
-                        <div className="text-right text-xs font-semibold text-flamingo">
-                          {formatCurrency(Number(item.unit_price || 0))}
-                        </div>
+                        <PriceText amount={Number(item.unit_price || 0)} size="small" color="primary" />
                       </div>
                     </div>
                   ))
                 ) : (
-                  <div className="text-sm opacity-50">Aucun détail de commande.</div>
+                  <div className="text-sm text-muted-foreground">Aucun détail de commande.</div>
                 )}
               </div>
 
               <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-wrap gap-2">
                   {backAction && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={() => setStatus(order.id, backAction.status)}
-                      className={cn('rounded-sm px-3 py-2 text-sm font-medium transition-colors', backAction.className)}
                     >
                       {backAction.label}
-                    </button>
+                    </Button>
                   )}
                   {nextAction && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
+                      size="sm"
                       onClick={() => setStatus(order.id, nextAction.status)}
-                      className={cn('rounded-sm px-3 py-2 text-sm font-medium transition-colors', nextAction.className)}
                     >
                       {nextAction.label}
-                    </button>
+                    </Button>
                   )}
                 </div>
-                <div className="text-xs opacity-50">#{order.id}</div>
+                <div className="text-xs tabular-nums text-muted-foreground" title={`Commande ${order.id}`}>
+                  {elapsedSeconds >= 60 ? `il y a ${Math.floor(elapsedSeconds / 60)} min` : elapsedSeconds > 0 ? "à l'instant" : ''}
+                </div>
               </div>
             </div>
           );

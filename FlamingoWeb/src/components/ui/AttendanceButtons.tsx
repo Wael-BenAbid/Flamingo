@@ -30,7 +30,7 @@ export default function AttendanceButtons({
   );
 
   const buttonClasses = (status: string, activeColor: string) => cn(
-    'relative flex items-center justify-center gap-2 rounded-lg transition-all duration-300 font-bold uppercase tracking-widest text-[10px]',
+    'relative flex items-center justify-center gap-2 rounded-lg transition-all duration-300 font-bold text-xs',
     size === 'sm' ? 'px-2 py-1' : size === 'md' ? 'px-4 py-2' : 'px-6 py-3',
     compact ? 'w-auto' : 'flex-1',
     currentStatus === status ? `bg-${activeColor} text-white shadow-lg shadow-${activeColor}/20` : 'text-slate-400 hover:text-white hover:bg-white/5'

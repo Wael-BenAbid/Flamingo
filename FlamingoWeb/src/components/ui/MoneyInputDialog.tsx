@@ -82,7 +82,7 @@ export function MoneyInputDialog({
               {reasonLabel}
             </label>
             {reasonOptions && reasonOptions.length > 0 ? (
-              <Select value={selectedReason} onValueChange={setReason}>
+              <Select value={selectedReason} onValueChange={(value) => setReason(value ?? "")}>
                 <SelectTrigger className="w-full px-4 py-2 rounded-lg border border-border bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
                   <SelectValue placeholder="Choisir une méthode" />
                 </SelectTrigger>

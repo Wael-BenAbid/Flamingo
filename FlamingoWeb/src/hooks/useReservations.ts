@@ -178,27 +178,23 @@ export function useReservations() {
 
   const createReservation = useCallback(
     async (data: ReservationFormData): Promise<string | null> => {
-      try {
-        // Conflict check: block double-booking for same position on same day
-        if (data.positionType && data.positionNumber?.trim()) {
-          const conflict = reservations.some(
-            (r) =>
-              r.date === data.date &&
-              r.positionType === data.positionType &&
-              r.positionNumber === data.positionNumber?.trim() &&
-              !['cancelled', 'absent'].includes(r.status),
+      // Conflict check: block double-booking for same position on same day
+      if (data.positionType && data.positionNumber?.trim()) {
+        const conflict = reservations.some(
+          (r) =>
+            r.date === data.date &&
+            r.positionType === data.positionType &&
+            r.positionNumber === data.positionNumber?.trim() &&
+            !['cancelled', 'absent'].includes(r.status),
+        );
+        if (conflict) {
+          throw new Error(
+            `${data.positionType} N°${data.positionNumber} est déjà réservé(e) pour le ${data.date}`,
           );
-          if (conflict) {
-            throw new Error(
-              `${data.positionType} N°${data.positionNumber} est déjà réservé(e) pour le ${data.date}`,
-            );
-          }
         }
-        const id = await create('reservations', data);
-        return id ?? null;
-      } catch (err) {
-        throw err; // re-throw so the form can display the error
       }
+      const id = await create('reservations', data);
+      return id ?? null;
     },
     [create, reservations],
   );

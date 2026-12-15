@@ -1,7 +1,9 @@
 package com.example.flamingoandroid.presentation.screens.menu
 
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,82 +13,79 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.outlined.Cake
+import androidx.compose.material.icons.outlined.LocalBar
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.RiceBowl
+import androidx.compose.material.icons.outlined.Sailing
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.flamingoandroid.data.models.MenuCategory
 import com.example.flamingoandroid.data.models.MenuItem
 import com.example.flamingoandroid.data.models.OrderCartLine
-import com.example.flamingoandroid.data.models.TableOrder
-import androidx.activity.compose.BackHandler
-import com.example.flamingoandroid.presentation.viewmodels.MenuOrderingViewModel
-import com.example.flamingoandroid.presentation.viewmodels.TablesViewModel
-import com.example.flamingoandroid.presentation.viewmodels.TablesUiState
+import com.example.flamingoandroid.presentation.components.PillTabs
 import com.example.flamingoandroid.presentation.screens.tables.TablesGridScreen
-import androidx.compose.material3.AlertDialog
-import androidx.compose.ui.window.DialogProperties
+import com.example.flamingoandroid.presentation.theme.FlamingoColors
+import com.example.flamingoandroid.presentation.viewmodels.MenuOrderingViewModel
+import com.example.flamingoandroid.presentation.viewmodels.TablesUiState
+import com.example.flamingoandroid.presentation.viewmodels.TablesViewModel
+import java.text.Normalizer
+import java.util.Calendar
 import java.util.Locale
-
-// ── Flamingo design tokens ───────────────────────────────────────────────
-private val Ocean   = Color(0xFF0B1628)
-private val Surface = Color(0xFF13203A)
-private val Raised  = Color(0xFF1C2E4A)
-private val Outline = Color(0xFF2E4560)
-private val Amber   = Color(0xFFF59B35)
-private val Coral   = Color(0xFFE8603A)
-private val Teal    = Color(0xFF2EC4B6)
-private val Pearl   = Color(0xFFF0EEE8)
-private val Mist    = Color(0xFF9DB4C0)
-private val Crimson = Color(0xFFE63946)
 
 @Composable
 fun TableOrderingActivityContent(
@@ -96,91 +95,93 @@ fun TableOrderingActivityContent(
     viewModel: MenuOrderingViewModel = viewModel(),
     tablesViewModel: TablesViewModel = viewModel(),
 ) {
-    val selectedTable  by viewModel.selectedTable.collectAsState()
-    val categories     by viewModel.categories.collectAsState()
-    val menuItems      by viewModel.menuItems.collectAsState()
-    val cart           by viewModel.cart.collectAsState()
-    val activeOrders   by viewModel.activeOrders.collectAsState()
-    val isSubmitting   by viewModel.isSubmitting.collectAsState()
-    val errorMessage   by viewModel.errorMessage.collectAsState()
-    val activeOrderId  by viewModel.activeOrderId.collectAsState()
-    val scheduledTime  by viewModel.scheduledTime.collectAsState()
-    val tablesState    by tablesViewModel.uiState.collectAsState()
+    val selectedTable by viewModel.selectedTable.collectAsState()
+    val categories by viewModel.categories.collectAsState()
+    val menuItems by viewModel.menuItems.collectAsState()
+    val cart by viewModel.cart.collectAsState()
+    val isSubmitting by viewModel.isSubmitting.collectAsState()
+    val errorMessage by viewModel.errorMessage.collectAsState()
+    val activeOrderId by viewModel.activeOrderId.collectAsState()
+    val scheduledTime by viewModel.scheduledTime.collectAsState()
+    val sentMessage by viewModel.sentMessage.collectAsState()
+    val tablesState by tablesViewModel.uiState.collectAsState()
 
-    // Adultes/Enfants de la table sélectionnée (depuis les réservations confirmées)
-    val clients: Pair<Int, Int>? = selectedTable?.let { label ->
-        (tablesState as? TablesUiState.Success)?.clientsPerTable?.get(label)
-    }
-
-    var tabIndex by remember { mutableStateOf(0) }
-
-    // Retour physique : si une table est sélectionnée → revenir à la grille ; sinon → onExit (dialogue quitter dans l'Activity)
-    BackHandler(enabled = selectedTable != null) {
-        viewModel.clearSelection()
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Ocean),
-    ) {
-        if (selectedTable == null) {
-            TablesGridScreen(
-                viewModel = tablesViewModel,
-                onTableClick = { tableLabel -> viewModel.selectTable(tableLabel) },
-                onBack = onExit,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            TableOrderScreen(
-                tableLabel    = selectedTable!!,
-                serverName    = serverName,
-                clients       = clients,
-                categories    = categories,
-                menuItems     = menuItems,
-                cart          = cart,
-                activeOrders  = activeOrders,
-                activeOrderId = activeOrderId,
-                scheduledTime = scheduledTime,
-                onScheduledTimeChange = viewModel::setScheduledTime,
-                tabIndex      = tabIndex,
-                onTabChanged  = { tabIndex = it },
-                onAddItem     = { viewModel.addItem(it) },
-                onQuantityChange = { itemId, qty -> viewModel.updateQuantity(itemId, qty) },
-                onNotesChange = { itemId, note -> viewModel.updateNotes(itemId, note) },
-                onRemoveItem  = { viewModel.removeItem(it) },
-                onSendOrder   = { viewModel.sendOrder(serverId, serverName) },
-                onBack        = { viewModel.clearSelection() },
-                isSubmitting  = isSubmitting,
-                errorMessage  = errorMessage,
-                onDismissError = viewModel::dismissError,
-                modifier      = Modifier.fillMaxSize(),
-            )
+    val context = LocalContext.current
+    LaunchedEffect(sentMessage) {
+        sentMessage?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            viewModel.consumeSentMessage()
         }
     }
+
+    // Back from the menu returns to the tables; from the tables, the activity asks before leaving.
+    BackHandler(enabled = selectedTable != null) { viewModel.clearSelection() }
+
+    val table = selectedTable
+    if (table == null) {
+        TablesGridScreen(
+            viewModel = tablesViewModel,
+            onTableClick = viewModel::selectTable,
+            onBack = onExit,
+            modifier = Modifier.fillMaxSize(),
+        )
+    } else {
+        TableOrderScreen(
+            tableLabel = table,
+            serverName = serverName,
+            clients = (tablesState as? TablesUiState.Success)?.clientsPerTable?.get(table),
+            categories = categories,
+            menuItems = menuItems,
+            cart = cart,
+            editingExisting = activeOrderId != null,
+            scheduledTime = scheduledTime,
+            onScheduledTimeChange = viewModel::setScheduledTime,
+            onAddItem = viewModel::addItem,
+            onQuantityChange = viewModel::updateQuantity,
+            onNotesChange = viewModel::updateNotes,
+            onRemoveItem = viewModel::removeItem,
+            onSendOrder = { viewModel.sendOrder(serverId, serverName) },
+            onBack = viewModel::clearSelection,
+            isSubmitting = isSubmitting,
+            errorMessage = errorMessage,
+            onDismissError = viewModel::dismissError,
+        )
+    }
 }
 
-private fun isMainDishCategory(name: String): Boolean {
-    val n = name.lowercase().trim()
-        .replace('é', 'e').replace('è', 'e').replace('ê', 'e').replace('à', 'a')
-    return n.contains("plat")
+private fun String.plain(): String =
+    Normalizer.normalize(lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").trim()
+
+private fun isMainDishCategory(name: String): Boolean = name.plain().contains("plat")
+
+/** Menu items have no photo in the database, so the category picks an icon. */
+private fun categoryIcon(name: String): ImageVector {
+    val n = name.plain()
+    return when {
+        Regex("boiss|jus|cafe|eau|cocktail|\\bbar\\b|\\bthe\\b").containsMatchIn(n) -> Icons.Outlined.LocalBar
+        Regex("dessert|glace|gateau|patisserie|sucre").containsMatchIn(n) -> Icons.Outlined.Cake
+        Regex("entree|salade").containsMatchIn(n) -> Icons.Outlined.RiceBowl
+        Regex("extra|activite|balade|loisir|\\bmer\\b").containsMatchIn(n) -> Icons.Outlined.Sailing
+        else -> Icons.Outlined.Restaurant
+    }
 }
+
+private fun formatDt(amount: Double): String = String.format(Locale.FRANCE, "%.2f DT", amount)
+
+private data class MenuSection(val id: String, val name: String, val items: List<MenuItem>)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TableOrderScreen(
     tableLabel: String,
     serverName: String,
-    clients: Pair<Int, Int>?,          // (adults, children) de la réservation
+    clients: Pair<Int, Int>?,          // (adults, children) of the arrived reservation
     categories: List<MenuCategory>,
     menuItems: List<MenuItem>,
     cart: List<OrderCartLine>,
-    activeOrders: List<TableOrder>,
-    activeOrderId: String?,
+    editingExisting: Boolean,
     scheduledTime: String?,
     onScheduledTimeChange: (String?) -> Unit,
-    tabIndex: Int,
-    onTabChanged: (Int) -> Unit,
     onAddItem: (MenuItem) -> Unit,
     onQuantityChange: (String, Int) -> Unit,
     onNotesChange: (String, String) -> Unit,
@@ -192,484 +193,239 @@ fun TableOrderScreen(
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val sortedCategories = remember(categories) { categories.sortedBy { it.display_order } }
-    val currentCategory  = sortedCategories.getOrNull(tabIndex)
-    val itemsByCategory  = remember(menuItems) { menuItems.groupBy { it.category_id.ifBlank { "__uncategorized__" } } }
-    val total = cart.sumOf { it.unit_price * it.quantity }
+    val sections = remember(categories, menuItems) {
+        val sorted = categories.sortedBy { it.display_order }
+        val known = sorted.map { it.id }.toSet()
+        val byCategory = menuItems.groupBy { it.category_id }
+        sorted.map { MenuSection(it.id, it.name, byCategory[it.id].orEmpty()) }
+            .plus(MenuSection(UNCATEGORIZED, "Non classés", menuItems.filter { it.category_id !in known }))
+            .filter { it.items.isNotEmpty() }
+    }
+    var categoryId by rememberSaveable { mutableStateOf<String?>(null) }
+    val shown = sections.filter { it.id == categoryId }.ifEmpty { sections }
+    val activeCategory = categoryId?.takeIf { id -> sections.any { it.id == id } }
 
-    // IDs des catégories "plat" (contient "plat" dans le nom)
-    val mainDishCatIds = remember(sortedCategories) {
-        sortedCategories.filter { isMainDishCategory(it.name) }.map { it.id }.toSet()
+    val mainDishIds = remember(categories, menuItems) {
+        val mainCategories = categories.filter { isMainDishCategory(it.name) }.map { it.id }.toSet()
+        menuItems.filter { it.category_id in mainCategories }.map { it.id }.toSet()
     }
     val maxPersons = clients?.let { it.first + it.second }
+    var limitMessage by remember { mutableStateOf<String?>(null) }
+    var cartOpen by remember { mutableStateOf(false) }
 
-    // Dialogue dépassement plats
-    var limitDialogMsg by remember { mutableStateOf<String?>(null) }
-
-    // Wrapper qui vérifie la limite avant d'ajouter
-    val safeAddItem: (MenuItem) -> Unit = { item ->
-        if (item.category_id in mainDishCatIds && maxPersons != null) {
-            val currentTotal = cart
-                .filter { line -> menuItems.firstOrNull { it.id == line.item_id }?.category_id in mainDishCatIds }
-                .sumOf { it.quantity }
-            if (currentTotal >= maxPersons) {
-                limitDialogMsg = "Maximum atteint : $maxPersons plat${if (maxPersons > 1) "s" else ""} pour ${clients!!.first}A + ${clients.second}ENF"
-            } else {
-                onAddItem(item)
+    // One main dish per guest at most, as before.
+    fun changeQuantity(itemId: String, quantity: Int) {
+        val current = cart.firstOrNull { it.item_id == itemId }?.quantity ?: 0
+        if (quantity > current && itemId in mainDishIds && maxPersons != null) {
+            val dishes = cart.filter { it.item_id in mainDishIds }.sumOf { it.quantity }
+            if (dishes >= maxPersons) {
+                limitMessage = "Maximum atteint : $maxPersons plat${if (maxPersons > 1) "s" else ""} " +
+                    "pour $maxPersons personne${if (maxPersons > 1) "s" else ""} à cette table."
+                return
             }
+        }
+        if (current == 0 && quantity > 0) {
+            menuItems.firstOrNull { it.id == itemId }?.let(onAddItem)
         } else {
-            onAddItem(item)
+            onQuantityChange(itemId, quantity)
         }
     }
 
-    val safeQuantityChange: (String, Int) -> Unit = { itemId, newQty ->
-        val item = menuItems.firstOrNull { it.id == itemId }
-        if (item?.category_id in mainDishCatIds && maxPersons != null && newQty > (cart.firstOrNull { it.item_id == itemId }?.quantity ?: 0)) {
-            val currentTotal = cart
-                .filter { line -> menuItems.firstOrNull { it.id == line.item_id }?.category_id in mainDishCatIds }
-                .sumOf { it.quantity }
-            if (currentTotal >= maxPersons) {
-                limitDialogMsg = "Maximum atteint : $maxPersons plat${if (maxPersons > 1) "s" else ""} pour ${clients!!.first}A + ${clients.second}ENF"
-            } else {
-                onQuantityChange(itemId, newQty)
-            }
-        } else {
-            onQuantityChange(itemId, newQty)
-        }
-    }
-
-    // ── Dialogue dépassement plats ───────────────────────────────────────
-    limitDialogMsg?.let { msg ->
+    limitMessage?.let { message ->
         AlertDialog(
-            onDismissRequest = { limitDialogMsg = null },
-            confirmButton = {
-                TextButton(onClick = { limitDialogMsg = null }) {
-                    Text("OK", color = Amber, fontWeight = FontWeight.Bold)
-                }
-            },
-            title = { Text("Nombre dépassé", color = Pearl, fontWeight = FontWeight.Bold) },
-            text = { Text(msg, color = Mist) },
-            containerColor = Surface,
-            properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
+            onDismissRequest = { limitMessage = null },
+            confirmButton = { TextButton(onClick = { limitMessage = null }) { Text("J'ai compris") } },
+            title = { Text("Nombre de plats dépassé") },
+            text = { Text(message) },
+            containerColor = MaterialTheme.colorScheme.surface,
         )
     }
 
-    Column(
-        modifier = modifier.background(Ocean),
-    ) {
-        // ── Top bar ──────────────────────────────────────────────────────
-        TopAppBar(
-            title = {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = tableLabel,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Pearl,
-                        )
-                        if (clients != null) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Teal.copy(alpha = 0.18f))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = "${clients.first}A · ${clients.second}ENF",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Teal,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        text = "Serveur: $serverName",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Mist,
-                    )
-                }
-            },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Retour", tint = Pearl)
-                }
-            },
-            actions = {
-                if (cart.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Amber.copy(alpha = 0.18f))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = "${cart.sumOf { it.quantity }} article${if (cart.sumOf { it.quantity } > 1) "s" else ""}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Amber,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Surface,
-                navigationIconContentColor = Pearl,
-            ),
-        )
+    val count = cart.sumOf { it.quantity }
+    val total = cart.sumOf { it.unit_price * it.quantity }
 
-        // ── Active order banner ──────────────────────────────────────────
-        if (activeOrderId != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Amber.copy(alpha = 0.15f))
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(Amber),
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "Modification de la commande existante — les articles ont été chargés",
-                    color = Amber,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+    if (cartOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { cartOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            CartSheet(
+                tableLabel = tableLabel,
+                cart = cart,
+                total = total,
+                editingExisting = editingExisting,
+                scheduledTime = scheduledTime,
+                onScheduledTimeChange = onScheduledTimeChange,
+                onQuantityChange = ::changeQuantity,
+                onNotesChange = onNotesChange,
+                onRemoveItem = onRemoveItem,
+                isSubmitting = isSubmitting,
+                errorMessage = errorMessage,
+                onSendOrder = onSendOrder,
+            )
         }
+    }
 
-        // ── Error message ───────────────────────────────────────────────
-        if (!errorMessage.isNullOrBlank()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Crimson.copy(alpha = 0.12f))
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = errorMessage,
-                    color = Crimson,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onDismissError) {
-                    Text("Fermer", color = Mist)
-                }
-            }
-        }
-
-        // ── Category tabs ────────────────────────────────────────────────
-        if (sortedCategories.isNotEmpty()) {
-            ScrollableTabRow(
-                selectedTabIndex = tabIndex,
-                containerColor = Surface,
-                contentColor = Pearl,
-                indicator = { tabPositions ->
-                    if (tabIndex < tabPositions.size) {
-                        TabRowDefaults.Indicator(
-                            modifier = Modifier.tabIndicatorOffset(tabPositions[tabIndex]),
-                            color = Amber,
-                            height = 2.dp,
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour aux tables")
+                    }
+                },
+                title = {
+                    Column {
+                        Text(tableLabel, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            clients?.let { (adults, children) ->
+                                "$adults adulte${if (adults > 1) "s" else ""}" +
+                                    if (children > 0) ", $children enfant${if (children > 1) "s" else ""}" else ""
+                            } ?: "Servi par $serverName",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 },
-                divider = { Divider(color = Outline, thickness = 1.dp) },
-            ) {
-                sortedCategories.forEachIndexed { index, category ->
-                    Tab(
-                        selected = tabIndex == index,
-                        onClick = { onTabChanged(index) },
-                        text = {
-                            Text(
-                                text = category.name.uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
-                                letterSpacing = 1.sp,
-                                fontWeight = if (tabIndex == index) FontWeight.Bold else FontWeight.Normal,
-                            )
-                        },
-                        selectedContentColor = Amber,
-                        unselectedContentColor = Mist,
-                    )
-                }
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+            )
+        },
+        bottomBar = {
+            OrderBar(
+                count = count,
+                total = total,
+                canSend = cart.isNotEmpty() && !isSubmitting,
+                isSubmitting = isSubmitting,
+                editingExisting = editingExisting,
+                onOpenCart = { cartOpen = true },
+                onSend = onSendOrder,
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (!errorMessage.isNullOrBlank()) {
+                item(key = "error") { ErrorBanner(errorMessage, onDismissError) }
             }
-        }
-
-        // ── Menu items ────────────────────────────────────────────────────
-        if (currentCategory != null) {
-            val categoryItems = itemsByCategory[currentCategory.id].orEmpty()
-
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(16.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                items(categoryItems) { item ->
-                    MenuItemCard(item = item, onAddItem = safeAddItem)
-                }
-
-                if (cart.isNotEmpty()) {
-                    item {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Divider(
-                                modifier = Modifier.weight(1f),
-                                color = Outline,
-                            )
-                            Text(
-                                text = "  PANIER  ",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Mist,
-                                letterSpacing = 2.sp,
-                            )
-                            Divider(
-                                modifier = Modifier.weight(1f),
-                                color = Outline,
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-
-                    items(cart) { line ->
-                        CartLineCard(
-                            line = line,
-                            onQuantityChange = safeQuantityChange,
-                            onNotesChange = onNotesChange,
-                            onRemoveItem = onRemoveItem,
+            if (editingExisting) {
+                item(key = "editing") {
+                    Surface(shape = RoundedCornerShape(12.dp), color = FlamingoColors.WarningLight) {
+                        Text(
+                            "Cette table a déjà une commande en cours. Vos changements la mettront à jour.",
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = FlamingoColors.WarningDark,
                         )
                     }
                 }
             }
-        } else {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Sélectionnez une catégorie",
-                    color = Mist,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
-
-        // ── Footer — total + submit ───────────────────────────────────────
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Surface)
-                .border(width = 1.dp, color = Outline, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        text = "TOTAL ESTIMÉ",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Mist,
-                        letterSpacing = 2.sp,
-                    )
-                    Text(
-                        text = String.format(Locale.FRANCE, "%.2f DT", total),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Pearl,
+            if (sections.size > 1) {
+                item(key = "categories") {
+                    PillTabs(
+                        options = listOf<Pair<String?, String>>(null to "Tout") + sections.map { it.id to it.name },
+                        selected = activeCategory,
+                        onSelect = { categoryId = it },
                     )
                 }
-                Text(
-                    text = "${cart.sumOf { it.quantity }} art.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Mist,
-                )
             }
-
-            ScheduledTimeRow(
-                scheduledTime = scheduledTime,
-                onScheduledTimeChange = onScheduledTimeChange,
-            )
-
-            Button(
-                onClick = onSendOrder,
-                enabled = cart.isNotEmpty() && !isSubmitting,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Amber,
-                    contentColor   = Color(0xFF1A0A00),
-                    disabledContainerColor = Outline,
-                    disabledContentColor   = Mist,
-                ),
-            ) {
-                Text(
-                    text = when {
-                        isSubmitting -> if (activeOrderId != null) "Mise à jour…" else "Envoi en cours…"
-                        activeOrderId != null -> "Mettre à jour la commande"
-                        else -> "Passer la commande"
-                    },
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                    style = MaterialTheme.typography.labelLarge,
-                )
+            if (sections.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        "Aucun article au menu. Un administrateur peut en ajouter depuis Menus & tables, sur le site web.",
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            shown.forEach { section ->
+                item(key = "title-${section.id}") {
+                    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(width = 3.dp, height = 20.dp)
+                                .background(FlamingoColors.CoralStrong),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(section.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                }
+                items(section.items, key = { it.id }) { item ->
+                    MenuItemCard(
+                        item = item,
+                        icon = categoryIcon(section.name),
+                        quantity = cart.firstOrNull { it.item_id == item.id }?.quantity ?: 0,
+                        onQuantityChange = { changeQuantity(item.id, it) },
+                    )
+                }
             }
         }
     }
 }
 
+private const val UNCATEGORIZED = "__uncategorized__"
+
 @Composable
-private fun ScheduledTimeRow(
-    scheduledTime: String?,
-    onScheduledTimeChange: (String?) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(scheduledTime != null) }
-    val cal = remember { java.util.Calendar.getInstance() }
-    var pickerHour by remember(scheduledTime) {
-        mutableStateOf(
-            scheduledTime?.split(":")?.getOrNull(0)?.toIntOrNull()
-                ?: (cal.get(java.util.Calendar.HOUR_OF_DAY) + 1) % 24
-        )
-    }
-    var pickerMinute by remember(scheduledTime) {
-        mutableStateOf(
-            scheduledTime?.split(":")?.getOrNull(1)?.toIntOrNull()?.let { ((it + 2) / 5) * 5 % 60 } ?: 0
-        )
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // Toggle row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Raised)
-                .border(
-                    1.dp,
-                    if (scheduledTime != null) Amber.copy(alpha = 0.5f) else Outline,
-                    RoundedCornerShape(10.dp),
-                )
-                .clickable { expanded = !expanded }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.errorContainer) {
+        Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "⏱  Heure de service",
-                color = Mist,
-                style = MaterialTheme.typography.labelMedium,
+                message,
+                Modifier
+                    .weight(1f)
+                    .padding(vertical = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
             )
-            Text(
-                text = scheduledTime ?: "Immédiat",
-                color = if (scheduledTime != null) Amber else Teal,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.labelMedium,
-            )
+            TextButton(onClick = onDismiss) { Text("Fermer") }
         }
+    }
+}
 
-        // Inline picker
-        if (expanded) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Ocean)
-                    .border(1.dp, Outline, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                // Hour picker
-                IconButton(
-                    onClick = { pickerHour = (pickerHour - 1 + 24) % 24 },
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Text("−", color = Amber, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                }
-                Text(
-                    text = String.format("%02d", pickerHour),
-                    color = Pearl,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    modifier = Modifier.width(28.dp),
-                    textAlign = TextAlign.Center,
-                )
-                IconButton(
-                    onClick = { pickerHour = (pickerHour + 1) % 24 },
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Text("+", color = Amber, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                }
-
-                Text(":", color = Pearl, fontWeight = FontWeight.Bold, fontSize = 22.sp,
-                    modifier = Modifier.padding(horizontal = 2.dp))
-
-                // Minute picker (steps of 5)
-                IconButton(
-                    onClick = { pickerMinute = (pickerMinute - 5 + 60) % 60 },
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Text("−", color = Amber, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                }
-                Text(
-                    text = String.format("%02d", pickerMinute),
-                    color = Pearl,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    modifier = Modifier.width(28.dp),
-                    textAlign = TextAlign.Center,
-                )
-                IconButton(
-                    onClick = { pickerMinute = (pickerMinute + 5) % 60 },
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Text("+", color = Amber, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                // Clear / Confirm
-                if (scheduledTime != null) {
-                    androidx.compose.material3.TextButton(
-                        onClick = {
-                            onScheduledTimeChange(null)
-                            expanded = false
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                    ) {
-                        Text("Effacer", color = Mist, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                Button(
-                    onClick = {
-                        onScheduledTimeChange(String.format("%02d:%02d", pickerHour, pickerMinute))
-                        expanded = false
-                    },
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Ocean),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    modifier = Modifier.height(36.dp),
-                ) {
-                    Text("OK", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-                }
-            }
+@Composable
+private fun QuantityStepper(
+    name: String,
+    quantity: Int,
+    canAdd: Boolean,
+    onChange: (Int) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(
+            onClick = { onChange(quantity - 1) },
+            enabled = quantity > 0,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(Icons.Default.Remove, contentDescription = "Retirer un $name")
+        }
+        Text(
+            quantity.toString(),
+            Modifier.widthIn(min = 28.dp),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.width(4.dp))
+        FilledIconButton(
+            onClick = { onChange(quantity + 1) },
+            enabled = canAdd,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "Ajouter un $name")
         }
     }
 }
@@ -677,164 +433,305 @@ private fun ScheduledTimeRow(
 @Composable
 private fun MenuItemCard(
     item: MenuItem,
-    onAddItem: (MenuItem) -> Unit,
+    icon: ImageVector,
+    quantity: Int,
+    onQuantityChange: (Int) -> Unit,
 ) {
     val available = item.is_available
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = available) { onAddItem(item) },
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Raised),
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = if (available) Outline else Crimson.copy(alpha = 0.3f),
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            if (quantity > 0) 1.5.dp else 1.dp,
+            if (quantity > 0) FlamingoColors.CoralStrong else MaterialTheme.colorScheme.outlineVariant,
         ),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.name,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (available) Pearl else Pearl.copy(alpha = 0.5f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = String.format(Locale.FRANCE, "%.2f DT", item.price),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (available) Amber else Mist,
-                    fontWeight = FontWeight.Medium,
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (available) FlamingoColors.FlamingoRoseLight else MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (available) FlamingoColors.FlamingoRoseDark else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(30.dp),
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (available) Teal.copy(alpha = 0.18f)
-                        else Crimson.copy(alpha = 0.12f)
-                    )
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = if (available) "Ajouter" else "Indispo",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (available) Teal else Crimson,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
+                    item.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Text(
+                    if (available) formatDt(item.price) else "Indisponible",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (available || quantity > 0) {
+                QuantityStepper(item.name, quantity, canAdd = available, onChange = onQuantityChange)
+            }
+        }
+    }
+}
+
+/** Always within thumb reach: opens the cart, or sends straight away. */
+@Composable
+private fun OrderBar(
+    count: Int,
+    total: Double,
+    canSend: Boolean,
+    isSubmitting: Boolean,
+    editingExisting: Boolean,
+    onOpenCart: () -> Unit,
+    onSend: () -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 10.dp) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(enabled = count > 0, onClickLabel = "Voir le panier", onClick = onOpenCart)
+                    .padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(FlamingoColors.FlamingoRoseLight),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = FlamingoColors.FlamingoRoseDark)
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "$count article${if (count > 1) "s" else ""}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(formatDt(total), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+                if (count > 0) {
+                    Text("Panier", style = MaterialTheme.typography.labelLarge, color = FlamingoColors.FlamingoRoseDark)
+                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, tint = FlamingoColors.FlamingoRoseDark)
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            FilledIconButton(
+                onClick = onSend,
+                enabled = canSend,
+                modifier = Modifier.size(56.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = FlamingoColors.CoralStrong,
+                    contentColor = Color.White,
+                ),
+            ) {
+                if (isSubmitting) {
+                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(
+                        Icons.AutoMirrored.Filled.Send,
+                        contentDescription = if (editingExisting) "Mettre à jour la commande" else "Envoyer en cuisine",
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CartLineCard(
+private fun CartSheet(
+    tableLabel: String,
+    cart: List<OrderCartLine>,
+    total: Double,
+    editingExisting: Boolean,
+    scheduledTime: String?,
+    onScheduledTimeChange: (String?) -> Unit,
+    onQuantityChange: (String, Int) -> Unit,
+    onNotesChange: (String, String) -> Unit,
+    onRemoveItem: (String) -> Unit,
+    isSubmitting: Boolean,
+    errorMessage: String?,
+    onSendOrder: () -> Unit,
+) {
+    Column(Modifier.padding(horizontal = 20.dp)) {
+        Text("Panier", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(tableLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyColumn(
+            Modifier
+                .weight(1f, fill = false)
+                .padding(top = 8.dp),
+        ) {
+            if (cart.isEmpty()) {
+                item {
+                    Text(
+                        "Le panier est vide.",
+                        Modifier.padding(vertical = 24.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(cart, key = { it.item_id }) { line ->
+                CartLine(line, onQuantityChange, onNotesChange, onRemoveItem)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            item(key = "time") { ScheduledTimeRow(scheduledTime, onScheduledTimeChange) }
+        }
+        if (!errorMessage.isNullOrBlank()) {
+            Text(
+                errorMessage,
+                Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Total", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(formatDt(total), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+        Button(
+            onClick = onSendOrder,
+            enabled = cart.isNotEmpty() && !isSubmitting,
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = FlamingoColors.CoralStrong, contentColor = Color.White),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 54.dp),
+        ) {
+            Text(
+                when {
+                    isSubmitting -> "Envoi en cours…"
+                    editingExisting -> "Mettre à jour la commande"
+                    else -> "Envoyer en cuisine"
+                },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Spacer(Modifier.heightIn(min = 24.dp))
+    }
+}
+
+@Composable
+private fun CartLine(
     line: OrderCartLine,
     onQuantityChange: (String, Int) -> Unit,
     onNotesChange: (String, String) -> Unit,
     onRemoveItem: (String) -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Raised),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Amber.copy(alpha = 0.2f)),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = line.name,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Pearl,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = String.format(Locale.FRANCE, "%.2f DT", line.unit_price),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Amber,
-                    )
-                }
-                IconButton(
-                    onClick = { onRemoveItem(line.item_id) },
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(Crimson.copy(alpha = 0.12f)),
-                ) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = "Supprimer",
-                        tint = Crimson,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-
-            // Quantity control
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Ocean)
-                    .border(1.dp, Outline, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 4.dp),
-            ) {
-                IconButton(
-                    onClick = { onQuantityChange(line.item_id, line.quantity - 1) },
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(Icons.Default.Remove, contentDescription = "-1", tint = Mist, modifier = Modifier.size(16.dp))
-                }
+    Column(Modifier.padding(vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(line.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Text(
-                    text = line.quantity.toString(),
-                    fontWeight = FontWeight.Bold,
-                    color = Pearl,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    formatDt(line.unit_price * line.quantity),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                IconButton(
-                    onClick = { onQuantityChange(line.item_id, line.quantity + 1) },
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "+1", tint = Amber, modifier = Modifier.size(16.dp))
-                }
             }
-
-            OutlinedTextField(
-                value = line.notes,
-                onValueChange = { onNotesChange(line.item_id, it) },
-                label = { Text("Note pour la cuisine", color = Mist, style = MaterialTheme.typography.labelSmall) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor   = Amber,
-                    unfocusedBorderColor = Outline,
-                    focusedTextColor     = Pearl,
-                    unfocusedTextColor   = Pearl,
-                    cursorColor          = Amber,
-                ),
-                textStyle = MaterialTheme.typography.bodySmall.copy(color = Pearl),
-                minLines = 1,
-                maxLines = 2,
-            )
+            QuantityStepper(line.name, line.quantity, canAdd = true) { onQuantityChange(line.item_id, it) }
+            IconButton(onClick = { onRemoveItem(line.item_id) }) {
+                Icon(Icons.Default.Delete, contentDescription = "Supprimer ${line.name}", tint = MaterialTheme.colorScheme.error)
+            }
         }
+        OutlinedTextField(
+            value = line.notes,
+            onValueChange = { onNotesChange(line.item_id, it) },
+            label = { Text("Note pour la cuisine") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp),
+            shape = RoundedCornerShape(12.dp),
+            maxLines = 2,
+        )
+    }
+}
+
+@Composable
+private fun ScheduledTimeRow(scheduledTime: String?, onChange: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var hour by remember(scheduledTime) {
+        mutableStateOf(
+            scheduledTime?.substringBefore(":")?.toIntOrNull()
+                ?: ((Calendar.getInstance().get(Calendar.HOUR_OF_DAY) + 1) % 24),
+        )
+    }
+    var minute by remember(scheduledTime) {
+        mutableStateOf(scheduledTime?.substringAfter(":")?.toIntOrNull()?.let { (it + 2) / 5 * 5 % 60 } ?: 0)
+    }
+
+    Column(Modifier.padding(vertical = 4.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClickLabel = "Choisir l'heure de service") { open = !open }
+                .heightIn(min = 52.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(10.dp))
+            Text("Heure de service", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(scheduledTime ?: "Dès que possible", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        }
+        if (open) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TimeStepper(hour, "l'heure") { hour = (hour + it + 24) % 24 }
+                Text(":", Modifier.padding(horizontal = 2.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                TimeStepper(minute, "les minutes") { minute = (minute + it * 5 + 60) % 60 }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                if (scheduledTime != null) {
+                    TextButton(onClick = {
+                        onChange(null)
+                        open = false
+                    }) { Text("Dès que possible") }
+                }
+                Button(
+                    onClick = {
+                        onChange(String.format(Locale.ROOT, "%02d:%02d", hour, minute))
+                        open = false
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                ) { Text("Valider l'heure") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimeStepper(value: Int, label: String, onStep: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { onStep(-1) }) { Icon(Icons.Default.Remove, contentDescription = "Diminuer $label") }
+        Text(
+            String.format(Locale.ROOT, "%02d", value),
+            Modifier.widthIn(min = 32.dp),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+        IconButton(onClick = { onStep(1) }) { Icon(Icons.Default.Add, contentDescription = "Augmenter $label") }
     }
 }

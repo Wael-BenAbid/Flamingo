@@ -1,5 +1,6 @@
 package com.example.flamingoandroid.presentation.fragments
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -13,6 +14,8 @@ import androidx.lifecycle.lifecycleScope
 import com.example.flamingoandroid.data.firebase.FirebaseService
 import com.example.flamingoandroid.data.models.Position
 import com.example.flamingoandroid.databinding.FragmentSettingsBinding
+import com.example.flamingoandroid.presentation.access.StaffAccess
+import com.example.flamingoandroid.presentation.activities.FloorPlanActivity
 import com.example.flamingoandroid.presentation.activities.HomeActivity
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.snackbar.Snackbar
@@ -42,6 +45,14 @@ class SettingsFragment : Fragment() {
         binding.tvSettingsUser.text = user?.email ?: "Compte administrateur"
         binding.btnSettingsLogout.setOnClickListener {
             (activity as? HomeActivity)?.logout()
+        }
+
+        binding.btnFloorPlan.setOnClickListener {
+            startActivity(Intent(requireContext(), FloorPlanActivity::class.java))
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val role = StaffAccess.normalize(firebaseService.getCurrentUserRole(user))
+            _binding?.btnFloorPlan?.visibility = if (role == StaffAccess.ROLE_ADMIN) View.VISIBLE else View.GONE
         }
 
         // Initialize notification switches

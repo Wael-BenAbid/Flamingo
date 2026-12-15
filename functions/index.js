@@ -312,3 +312,318 @@ exports.createStaffAccountHttp = functions.https.onRequest(async (req, res) => {
 exports.updateStaffAccountHttp = functions.https.onRequest(async (req, res) => {
   return handleHttpRequest(req, res, updateStaffAccountCore);
 });
+
+function assertStaffRole(context, allowedRoles = ['serveur', 'responsable', 'admin']) {
+  if (!context.auth || !context.auth.token) {
+    throw new functions.https.HttpsError('unauthenticated', 'Authentication required');
+  }
+  const role = context.auth.token.role;
+  if (!allowedRoles.includes(role)) {
+    throw new functions.https.HttpsError('permission-denied', 'Insufficient role for payment operations');
+  }
+  return context.auth;
+}
+
+async function validatePaymentPrices(items, tableLabel) {
+  const errors = [];
+  const validatedItems = [];
+
+  for (const item of items) {
+    if (!item.item_id || !item.name || typeof item.quantity !== 'number' || typeof item.unit_price !== 'number') {
+      errors.push(`Article invalide: ${item.name || 'sans nom'}`);
+      continue;
+    }
+
+    if (item.quantity <= 0) {
+      errors.push(`Quantité invalide pour ${item.name}`);
+      continue;
+    }
+
+    const menuItemSnap = await db.collection('menu_items').doc(item.item_id).get();
+    if (!menuItemSnap.exists) {
+      errors.push(`Article introuvable dans le menu: ${item.name} (${item.item_id})`);
+      continue;
+    }
+
+    const menuItem = menuItemSnap.data();
+    const sellPrice = menuItem.price ?? menuItem.sellPrice ?? menuItem.unitPrice ?? 0;
+    const maxAllowedPrice = sellPrice * 1.2;
+
+    if (item.unit_price > maxAllowedPrice) {
+      errors.push(`Prix dépassé pour ${item.name}: ${item.unit_price} DT > max autorisé ${maxAllowedPrice.toFixed(2)} DT (prix de base: ${sellPrice} DT)`);
+      continue;
+    }
+
+    if (item.unit_price < 0) {
+      errors.push(`Prix négatif pour ${item.name}`);
+      continue;
+    }
+
+    validatedItems.push({
+      ...item,
+      validatedPrice: item.unit_price,
+      referencePrice: sellPrice,
+    });
+  }
+
+  return { errors, validatedItems };
+}
+
+async function validateEntryPrice(tableLabel, adults, children, adultPrice, childPrice) {
+  const errors = [];
+  let positionSnap = null;
+
+  const parts = tableLabel.split(' ');
+  if (parts.length >= 2) {
+    const positionType = parts.slice(0, -1).join(' ');
+    const positionNumber = parts[parts.length - 1];
+    positionSnap = await db.collection('positions')
+      .where('type', '==', positionType)
+      .where('count', '>=', parseInt(positionNumber) || 1)
+      .limit(1)
+      .get();
+  }
+
+  if (!positionSnap || positionSnap.empty) {
+    return { errors: ['Position introuvable pour la table'], position: null };
+  }
+
+  const position = positionSnap.docs[0].data();
+  const maxAdultPrice = position.price * 1.2;
+  const maxChildPrice = (position.childPrice || position.price * 0.5) * 1.2;
+
+  if (adultPrice > maxAdultPrice) {
+    errors.push(`Prix adulte dépassé: ${adultPrice} DT > max ${maxAdultPrice.toFixed(2)} DT`);
+  }
+  if (childPrice > maxChildPrice) {
+    errors.push(`Prix enfant dépassé: ${childPrice} DT > max ${maxChildPrice.toFixed(2)} DT`);
+  }
+
+  return { errors, position };
+}
+
+function validateDiscount(discountPercent) {
+  const allowedDiscounts = [0, 5, 10, 15, 20];
+  if (!allowedDiscounts.includes(discountPercent)) {
+    return `Remise non autorisée: ${discountPercent}% (valeurs permises: ${allowedDiscounts.join(', ')}%)`;
+  }
+  return null;
+}
+
+exports.validateAndProcessPayment = functions.https.onCall(async (data, context) => {
+  const auth = assertStaffRole(context, ['serveur', 'responsable', 'admin']);
+
+  const {
+    tableLabel,
+    reservationId,
+    orderId,
+    items = [],
+    adults = 0,
+    children = 0,
+    adultPrice = 0,
+    childPrice = 0,
+    discountPercent = 0,
+    discountAmount = 0,
+    finalTotal = 0,
+    remarque = '',
+    customAdultPrice,
+    customChildPrice,
+    adjustedOrderTotal,
+    adjustedItems,
+  } = data || {};
+
+  if (!tableLabel || typeof tableLabel !== 'string') {
+    throw new functions.https.HttpsError('invalid-argument', 'Table label requis');
+  }
+
+  const discountError = validateDiscount(discountPercent);
+  if (discountError) {
+    throw new functions.https.HttpsError('invalid-argument', discountError);
+  }
+
+  const { errors: itemErrors, validatedItems } = await validatePaymentPrices(items, tableLabel);
+  if (itemErrors.length > 0) {
+    throw new functions.https.HttpsError('invalid-argument', itemErrors.join('; '));
+  }
+
+  const { errors: entryErrors, position } = await validateEntryPrice(tableLabel, adults, children, adultPrice, childPrice);
+  if (entryErrors.length > 0) {
+    throw new functions.https.HttpsError('invalid-argument', entryErrors.join('; '));
+  }
+
+  const reservationTotal = adultPrice * adults + childPrice * children;
+  const orderTotal = validatedItems.reduce((sum, item) => sum + item.validatedPrice * item.quantity, 0);
+  const subtotal = reservationTotal + orderTotal;
+  const expectedDiscountAmount = Math.round(subtotal * discountPercent) / 100;
+  const expectedFinalTotal = subtotal - expectedDiscountAmount;
+
+  if (Math.abs(discountAmount - expectedDiscountAmount) > 0.01) {
+    throw new functions.https.HttpsError('invalid-argument', `Montant remise incohérent: attendu ${expectedDiscountAmount.toFixed(2)}, reçu ${discountAmount.toFixed(2)}`);
+  }
+
+  if (Math.abs(finalTotal - expectedFinalTotal) > 0.01) {
+    throw new functions.https.HttpsError('invalid-argument', `Total final incohérent: attendu ${expectedFinalTotal.toFixed(2)}, reçu ${finalTotal.toFixed(2)}`);
+  }
+
+  const now = admin.firestore.FieldValue.serverTimestamp();
+  const todayStr = new Date().toISOString().split('T')[0];
+  const batch = db.batch();
+
+  for (const item of validatedItems) {
+    const ref = db.collection('sales').doc();
+    batch.set(ref, {
+      productName: item.name,
+      productId: item.item_id,
+      quantity: item.quantity,
+      unitSellPrice: item.validatedPrice,
+      unitBuyPrice: 0,
+      totalPrice: item.validatedPrice * item.quantity,
+      totalCost: 0,
+      date: todayStr,
+      source: 'table_payment',
+      tableLabel,
+      tableOrderId: orderId || '',
+      createdAt: now,
+    });
+  }
+
+  const soldTotal = validatedItems.reduce((sum, item) => sum + item.validatedPrice * item.quantity, 0);
+  const orderAdjustment = (adjustedOrderTotal || orderTotal) - soldTotal;
+  if (Math.abs(orderAdjustment) > 0.009) {
+    const ref = db.collection('sales').doc();
+    batch.set(ref, {
+      productName: `Ajustement commande — ${tableLabel}`,
+      productId: 'table-adjustment',
+      quantity: 1,
+      unitSellPrice: orderAdjustment,
+      unitBuyPrice: 0,
+      totalPrice: orderAdjustment,
+      totalCost: 0,
+      date: todayStr,
+      source: 'table_adjustment',
+      tableLabel,
+      tableOrderId: orderId || '',
+      createdAt: now,
+    });
+  }
+
+  if (reservationTotal > 0) {
+    const ref = db.collection('sales').doc();
+    batch.set(ref, {
+      productName: `Entrée (${tableLabel})`,
+      productId: 'walkin-entry',
+      quantity: 1,
+      unitSellPrice: reservationTotal,
+      unitBuyPrice: 0,
+      totalPrice: reservationTotal,
+      totalCost: 0,
+      date: todayStr,
+      source: 'walkin_entry',
+      tableLabel,
+      adults,
+      children,
+      createdAt: now,
+    });
+  }
+
+  if (discountAmount > 0.009) {
+    const ref = db.collection('sales').doc();
+    batch.set(ref, {
+      productName: `Remise ${discountPercent}% — ${tableLabel}`,
+      productId: 'table-adjustment',
+      quantity: 1,
+      unitSellPrice: -discountAmount,
+      unitBuyPrice: 0,
+      totalPrice: -discountAmount,
+      totalCost: 0,
+      date: todayStr,
+      source: 'table_adjustment',
+      tableLabel,
+      tableOrderId: orderId || '',
+      createdAt: now,
+    });
+  }
+
+  const itemsToSave = adjustedItems && adjustedItems.length > 0 ? adjustedItems : items;
+  const orderPayload = {
+    status: 'paid',
+    paidAt: now,
+    updated_at: now,
+    grandTotal: finalTotal,
+    discountPercent,
+    discountAmount,
+    remarque: remarque.trim(),
+    customAdultPrice: customAdultPrice ?? adultPrice,
+    customChildPrice: customChildPrice ?? childPrice,
+    adjustedOrderTotal: adjustedOrderTotal ?? orderTotal,
+    items: itemsToSave.map(i => ({
+      item_id: i.item_id,
+      name: i.name,
+      quantity: i.quantity,
+      unit_price: i.unit_price,
+      notes: i.notes || '',
+    })),
+    adults,
+    children,
+    clientName: '',
+  };
+
+  if (orderId) {
+    batch.update(db.collection('table_orders').doc(orderId), orderPayload);
+  } else if (reservationId) {
+    const orderRef = db.collection('table_orders').doc();
+    batch.set(orderRef, {
+      ...orderPayload,
+      table_number: tableLabel,
+      server_id: auth.uid,
+      server_name: auth.token.name || auth.token.email || 'Staff',
+      total_price: finalTotal,
+      created_at: now,
+      source: 'reservation_payment',
+    });
+  }
+
+  if (reservationId) {
+    batch.update(db.collection('reservations').doc(reservationId), {
+      paidAt: now,
+      grandTotal: finalTotal,
+    });
+  }
+
+  await batch.commit();
+
+  return { success: true, tableLabel, finalTotal, validatedItems: validatedItems.length };
+});
+
+exports.voidPayment = functions.https.onCall(async (data, context) => {
+  assertStaffRole(context, ['responsable', 'admin']);
+
+  const { tableLabel, orderId, reservationId } = data || {};
+
+  if (!orderId && !reservationId) {
+    throw new functions.https.HttpsError('invalid-argument', 'Order ID ou Reservation ID requis');
+  }
+
+  const now = admin.firestore.FieldValue.serverTimestamp();
+  const batch = db.batch();
+
+  if (orderId) {
+    batch.update(db.collection('table_orders').doc(orderId), {
+      status: 'ready',
+      paidAt: null,
+      voidedAt: now,
+      updated_at: now,
+    });
+  }
+
+  if (reservationId) {
+    batch.update(db.collection('reservations').doc(reservationId), {
+      paidAt: null,
+      grandTotal: null,
+    });
+  }
+
+  await batch.commit();
+
+  return { success: true, tableLabel };
+});

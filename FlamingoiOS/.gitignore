@@ -1,21 +1,88 @@
 # Xcode
-build/
+*.xcuserstate
+*.xcworkspace
+!default.xcworkspace
 DerivedData/
 *.xcuserstate
-*.xcworkspace/xcuserdata/
-xcuserdata/
-*.pbxuser
-*.mode1v3
-*.mode2v3
-*.perspectivev3
+*.xcworkspace
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+*.xcworkspace
+*.xcodeproj
+*.xcscheme
+
+# Build
+build/
+DerivedData/
+*.build/
 
 # CocoaPods
 Pods/
+Podfile.lock
 
 # Swift Package Manager
 .build/
-.swiftpm/
+Package.resolved
 
-# Sensitive
-GoogleService-Info.plist
+# SwiftLint
+.swiftlint
+
+# IDE
+.vscode/
+*.swp
+*.swo
+*.iml
+
+# OS
 .DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Secrets
+GoogleService-Info.plist
+*.p12
+*.pem
+*.cer
+*.mobileprovision
+*.cert
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*.png
+fastlane/test_output/
+
+# Code coverage
+*.xccoverage
+
+# Carthage
+Carthage/Build/
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/
+fastlane/test_output/
+
+# macOS
+.AppleDouble
+.LSOverride
+Icon?
+
+# Linux
+*~
+.fuse_hidden*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Shared Xcode project and scheme
+!FlamingoiOS.xcodeproj/
+!FlamingoiOS.xcodeproj/project.pbxproj
+!FlamingoiOS.xcodeproj/xcshareddata/
+!FlamingoiOS.xcodeproj/xcshareddata/xcschemes/
+!FlamingoiOS.xcodeproj/xcshareddata/xcschemes/FlamingoiOS.xcscheme

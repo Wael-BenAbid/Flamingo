@@ -13,7 +13,6 @@ import {
   TrendingUp,
   TrendingDown,
   Wallet,
-  Bell,
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -49,14 +48,11 @@ import { useAuth } from '../context/AuthContext';
 import { db } from '../lib/firebase';
 import { logAudit } from '../lib/auditLogger';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { toast } from '@/components/ui/feedback';
+import { KpiCard } from '@/components/ui/page';
 
-interface Worker extends WorkerType {}
+type Worker = WorkerType;
 
-interface Toast {
-  id: string;
-  message: string;
-  type: 'success' | 'error' | 'info' | 'warning';
-}
 
 interface MoneyDialogState {
   isOpen: boolean;
@@ -97,7 +93,6 @@ export default function Workers() {
   const [selectedWorker, setSelectedWorker] = useState<Worker | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [toasts, setToasts] = useState<Toast[]>([]);
   const [dayPicker, setDayPicker] = useState<DayPickerState | null>(null);
   const [accountPassword, setAccountPassword] = useState('');
   const [createdAccount, setCreatedAccount] = useState<{
@@ -127,11 +122,7 @@ export default function Workers() {
   });
 
   const addToast = (message: string, type: 'success' | 'info' | 'warning' | 'error' = 'info') => {
-    const id = Math.random().toString();
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3000);
+    toast[type](message);
   };
 
   useEffect(() => {
@@ -252,7 +243,7 @@ export default function Workers() {
 
   if (!loading && user && !canManageWorkers && !canViewOwnWorker) {
     return (
-      <div className="rounded-sm border border-black/5 bg-white p-6 text-sm text-slate-700">
+      <div className="rounded-lg border border-border bg-white p-6 text-sm text-slate-700">
         Cette section est réservée aux administrateurs et responsables.
       </div>
     );
@@ -727,35 +718,35 @@ export default function Workers() {
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div>
-          <h1 className="text-3xl font-bold text-navy font-serif tracking-tight">Gestion des Travailleurs</h1>
-          <p className="text-slate-500 text-sm mt-1">Calendrier mensuel intelligent • Système salarial automatisé</p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">Gestion des travailleurs</h1>
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">Présences du mois, avances, pénalités et salaires de l'équipe.</p>
           {canViewOwnWorker && !canManageWorkers && (
-            <p className="mt-2 text-xs uppercase tracking-[0.25em] text-slate-500">Vue personnelle du serveur</p>
+            <p className="mt-2 text-xs text-slate-500">Vue personnelle du serveur</p>
           )}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1">
           <Button
             variant="outline"
-            size="sm"
+            size="icon"
+            aria-label="Mois précédent"
             onClick={() => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1))}
-            className="rounded-lg border-slate-200 hover:bg-slate-50"
           >
             <ChevronLeft className="w-4 h-4" />
           </Button>
 
-          <div className="px-6 py-2 bg-white border border-slate-200 rounded-lg min-w-max">
-            <p className="text-navy font-semibold capitalize">{monthName}</p>
-          </div>
+          <p className="min-w-[140px] px-2 text-center text-sm font-semibold capitalize text-foreground" aria-live="polite">{monthName}</p>
 
           <Button
             variant="outline"
-            size="sm"
+            size="icon"
+            aria-label="Mois suivant"
             onClick={() => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1))}
-            className="rounded-lg border-slate-200 hover:bg-slate-50"
           >
             <ChevronRight className="w-4 h-4" />
           </Button>
+          </div>
 
           {canManageWorkers && (
             <>
@@ -780,7 +771,7 @@ export default function Workers() {
                         startDate: format(startOfMonth(new Date()), 'yyyy-MM-dd')
                       });
                     }}
-                    className="bg-green-500 hover:bg-green-600 text-white px-6 py-2 rounded-lg font-semibold flex items-center gap-2"
+                    className="gap-2"
                   >
                     <Plus className="w-4 h-4" />
                     Ajouter un employé
@@ -790,7 +781,7 @@ export default function Workers() {
 
               <DialogContent className="max-w-md">
               <DialogHeader>
-                <DialogTitle className="text-2xl font-serif">Nouveau Travailleur</DialogTitle>
+                <DialogTitle className="text-2xl">Nouveau Travailleur</DialogTitle>
               </DialogHeader>
 
               <div className="grid gap-6 py-4">
@@ -894,7 +885,7 @@ export default function Workers() {
                       });
                       setLinkUid('');
                     }}
-                    className="border-indigo-300 text-indigo-700 hover:bg-indigo-50 px-4 py-2 rounded-lg font-semibold"
+                   
                   >
                     Lier compte existant
                   </Button>
@@ -902,7 +893,7 @@ export default function Workers() {
               />
               <DialogContent className="max-w-md">
                 <DialogHeader>
-                  <DialogTitle className="text-xl font-serif">Lier un compte Auth existant</DialogTitle>
+                  <DialogTitle className="text-xl">Lier un compte Auth existant</DialogTitle>
                 </DialogHeader>
                 <p className="text-xs text-slate-500">
                   Utilisez ce formulaire si le compte Firebase Auth existe déjà (email déjà enregistré) mais qu'il n'a pas encore de profil dans la collection <code>workers</code>.
@@ -915,7 +906,7 @@ export default function Workers() {
                       value={linkUid}
                       onChange={(e) => setLinkUid(e.target.value)}
                       placeholder="ex: RIBYDvFirXgFvhXArDtsZlK1gMs2"
-                      className="font-mono text-xs"
+                      className="tabular-nums text-xs"
                     />
                   </div>
                   <div className="space-y-1">
@@ -957,7 +948,7 @@ export default function Workers() {
             <div className="flex flex-wrap gap-2">
               <Button
                 onClick={() => (window.location.href = '/place-order')}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-semibold flex items-center gap-2"
+                className="bg-blue-600 hover:bg-blue-700 text-white py-2 font-semibold flex items-center gap-2"
               >
                 <UtensilsCrossed className="w-4 h-4" />
                 Prendre commande
@@ -965,7 +956,7 @@ export default function Workers() {
               <Button
                 onClick={() => (window.location.href = '/menu-tables')}
                 variant="outline"
-                className="px-6 py-2 rounded-lg font-semibold flex items-center gap-2"
+                className="py-2 font-semibold flex items-center gap-2"
               >
                 <UtensilsCrossed className="w-4 h-4" />
                 Menus & Tables
@@ -975,11 +966,18 @@ export default function Workers() {
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 p-2 rounded-xl flex items-center">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <KpiCard label="Employés" value={totalStats.staffCount} icon={Users} />
+        <KpiCard label="Présents aujourd'hui" value={totalStats.presentToday} icon={TrendingUp} tone="success" />
+        <KpiCard label="Absences du mois" value={totalStats.totalAbsences} icon={TrendingDown} tone={totalStats.totalAbsences > 0 ? 'warning' : 'neutral'} />
+        <KpiCard label="Salaires nets du mois" value={totalStats.totalSalaries.toFixed(0)} unit="DT" icon={Wallet} tone="brand" />
+      </div>
+
+      <div className="flex items-center rounded-xl border border-border bg-card px-1">
         <Search className="ml-3 w-4 h-4 opacity-40" />
         <Input
-          placeholder="RECHERCHER UN EMPLOYÉ..."
-          className="border-none bg-transparent focus-visible:ring-0 uppercase text-[11px] font-bold tracking-wider placeholder:italic placeholder:opacity-30 h-10"
+          placeholder="Rechercher un employé…"
+          className="h-10 border-none bg-transparent text-sm shadow-none focus-visible:ring-0 rounded-lg"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -989,12 +987,12 @@ export default function Workers() {
         <div className="flex-1 overflow-x-auto min-h-[400px]">
           <div className="bg-white border border-slate-200 rounded-2xl overflow-visible min-w-[800px]">
             <div className="flex bg-slate-50 border-b border-slate-200">
-              <div className="w-48 px-6 py-4 border-r border-slate-200 font-bold text-xs uppercase tracking-widest text-slate-400">
-                Nom / Jour
+              <div className="sticky left-0 z-10 w-52 shrink-0 border-r border-slate-200 bg-slate-50 px-5 py-3 text-xs font-semibold text-muted-foreground">
+                Employé / jour
               </div>
               {daysArray.map((day) => (
-                <div key={day.getTime()} className="w-10 px-1 py-4 border-r border-slate-100 text-center">
-                  <p className="text-navy font-bold text-xs">{day.getDate()}</p>
+                <div key={day.getTime()} className={cn("w-9 shrink-0 border-r border-slate-100 py-3 text-center", format(day, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd') && "bg-navy-soft")}>
+                  <p className="text-xs font-semibold text-navy tabular-nums">{day.getDate()}</p>
                 </div>
               ))}
               <div className="flex-1"></div>
@@ -1002,20 +1000,20 @@ export default function Workers() {
 
             <div className="divide-y divide-slate-100">
               {visibleWorkers.map((worker) => (
-                <div key={worker.id} className="flex hover:bg-slate-50 transition-colors">
+                <div key={worker.id} className="group/row flex transition-colors hover:bg-slate-50">
                   <button
                     onClick={() => {
                       setSelectedWorker(worker);
                       setIsDetailOpen(true);
                     }}
-                    className="w-48 px-6 py-4 border-r border-slate-200 text-left flex items-center gap-3"
+                    className="sticky left-0 z-10 flex w-52 shrink-0 items-center gap-3 border-r border-slate-200 bg-white px-5 py-3 text-left transition-colors group-hover/row:bg-slate-50"
                   >
-                    <div className="w-8 h-8 rounded-full bg-sand flex items-center justify-center font-bold text-navy text-xs border border-black/5">
+                    <div className="w-8 h-8 rounded-full bg-sand flex items-center justify-center font-bold text-navy text-xs border border-border">
                       {worker.fullName.split(' ').map(n => n[0]).join('')}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-navy font-bold truncate text-[13px] uppercase">{worker.fullName}</p>
-                      <p className="text-slate-400 text-[9px] uppercase font-bold tracking-tighter">{worker.category}</p>
+                      <p className="truncate text-sm font-semibold text-navy">{worker.fullName}</p>
+                      <p className="text-xs text-muted-foreground">{worker.category}</p>
                     </div>
                   </button>
 
@@ -1029,20 +1027,24 @@ export default function Workers() {
 
                     let dotColor = 'bg-slate-200';
                     if (effectiveStatus) {
-                      if (effectiveStatus === 'present') dotColor = 'bg-green-500';
-                      else if (effectiveStatus === 'half') dotColor = 'bg-orange-500';
-                      else if (effectiveStatus === 'absent') dotColor = 'bg-red-500';
+                      if (effectiveStatus === 'present') dotColor = 'bg-success';
+                      else if (effectiveStatus === 'half') dotColor = 'bg-warning';
+                      else if (effectiveStatus === 'absent') dotColor = 'bg-error';
                       else if (effectiveStatus === 'off') dotColor = 'bg-slate-400';
                     }
 
                     return (
-                      <div key={day.getTime()} className="w-10 border-r border-slate-50 flex items-center justify-center relative">
+                      <div key={day.getTime()} className={cn('relative w-9 shrink-0 border-r border-slate-50', dateStr === todayStr && 'bg-navy-soft/60')}>
                         <button
+                          type="button"
                           onClick={() => {
                             setDayPicker({ workerId: worker.id, dateStr });
                           }}
-                          className={cn('w-2.5 h-2.5 rounded-full transition-transform cursor-pointer hover:scale-150', dotColor)}
-                        />
+                          aria-label={`${worker.fullName}, ${format(day, 'd MMMM', { locale: fr })} : ${effectiveStatus === 'present' ? 'présent' : effectiveStatus === 'half' ? 'mi-journée' : effectiveStatus === 'absent' ? 'absent' : effectiveStatus === 'off' ? 'repos' : 'non renseigné'}`}
+                          className="group/dot flex h-full w-full items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        >
+                          <span className={cn('h-2.5 w-2.5 rounded-full transition-transform group-hover/dot:scale-150', dotColor)} />
+                        </button>
                       </div>
                     );
                   })}
@@ -1059,9 +1061,9 @@ export default function Workers() {
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 20 }}
-              className="w-full lg:w-96 bg-sand-dark border border-black/5 rounded-2xl overflow-hidden shadow-sm flex flex-col h-fit sticky top-24"
+              className="w-full lg:w-96 bg-sand-dark border border-border rounded-2xl overflow-hidden shadow-sm flex flex-col h-fit sticky top-24"
             >
-              <div className="p-8 border-b border-black/5 relative">
+              <div className="p-8 border-b border-border relative">
                 <button
                   onClick={() => setIsDetailOpen(false)}
                   className="absolute top-4 right-4 text-slate-400 hover:text-navy"
@@ -1069,25 +1071,25 @@ export default function Workers() {
                   <X className="w-5 h-5" />
                 </button>
                 <div className="flex items-center gap-4 mb-6">
-                  <div className="w-16 h-16 rounded-full bg-white flex items-center justify-center font-serif text-2xl font-bold text-navy border border-black/5">
+                  <div className="w-16 h-16 rounded-full bg-white flex items-center justify-center text-2xl font-bold text-navy border border-border">
                     {selectedWorker.fullName.split(' ').map(n => n[0]).join('')}
                   </div>
                   <div>
-                    <h2 className="text-2xl font-serif uppercase tracking-tighter">{selectedWorker.fullName}</h2>
-                    <p className="text-[10px] font-bold text-flamingo uppercase tracking-widest">{selectedWorker.category}</p>
+                    <h2 className="text-2xl tracking-tight">{selectedWorker.fullName}</h2>
+                    <p className="text-xs font-bold text-coral-ink">{selectedWorker.category}</p>
                   </div>
                 </div>
 
                 <div className="space-y-4">
-                  <div className="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider">
+                  <div className="flex justify-between items-center text-xs font-bold">
                     <span className="opacity-40">Date d'entrée</span>
                     <span>{selectedWorker.startDate ? format(new Date(selectedWorker.startDate), 'dd MMMM yyyy', { locale: fr }) : 'Non définie'}</span>
                   </div>
-                  <div className="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider">
+                  <div className="flex justify-between items-center text-xs font-bold">
                     <span className="opacity-40">Salaire / jour</span>
                     <span>{selectedWorker.dailyWage} DT</span>
                   </div>
-                  <div className="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider">
+                  <div className="flex justify-between items-center text-xs font-bold">
                     <span className="opacity-40">Jours travaillés</span>
                     <span>{selectedWorker.attendanceCount || 0}</span>
                   </div>
@@ -1096,7 +1098,7 @@ export default function Workers() {
 
               <div className="p-8 space-y-8">
                 <div>
-                  <p className="text-[10px] uppercase font-bold opacity-40 mb-4 tracking-widest">Finances</p>
+                  <p className="text-xs font-bold text-muted-foreground mb-4">Finances</p>
                   <div className="space-y-3">
                     <div className="flex justify-between font-bold text-[13px]">
                       <span className="opacity-60">Brut total</span>
@@ -1110,45 +1112,45 @@ export default function Workers() {
                       <span className="opacity-60">Avances</span>
                       <span>-{selectedWorker.totalAdvances || 0} DT</span>
                     </div>
-                    <div className="flex justify-between font-bold text-[13px] text-flamingo">
+                    <div className="flex justify-between font-bold text-[13px] text-coral-ink">
                       <span className="opacity-60">Déjà payé</span>
                       <span>-{selectedWorker.totalPaid || 0} DT</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="pt-6 border-t border-black/5">
+                <div className="pt-6 border-t border-border">
                   <div className="flex justify-between items-end">
-                    <p className="text-[11px] uppercase font-bold text-flamingo tracking-widest">À payer</p>
-                    <p className="text-4xl font-serif text-flamingo">{getRemainingSalary(selectedWorker)} <span className="text-sm">DT</span></p>
+                    <p className="text-xs font-bold text-coral-ink">À payer</p>
+                    <p className="text-4xl text-coral-ink">{getRemainingSalary(selectedWorker)} <span className="text-sm">DT</span></p>
                   </div>
                 </div>
 
                 <div className="pt-6 space-y-3">
-                  <p className="text-[10px] uppercase font-bold opacity-40 mb-2 tracking-widest">Actions rapides</p>
+                  <p className="text-xs font-bold text-muted-foreground mb-2">Actions rapides</p>
                   <div className="grid grid-cols-2 gap-2">
                     <button
-                      className="btn-success text-white border-none rounded-lg h-10 uppercase text-[10px] font-bold tracking-widest transition-all"
+                      className="btn-success text-white border-none rounded-lg h-10 text-xs font-bold transition-all"
                       onClick={() => setMoneyDialog({ isOpen: true, type: 'advance', selectedWorker })}
                     >
                       + Avance
                     </button>
                     <button
-                      className="btn-warning text-white border-none rounded-lg h-10 uppercase text-[10px] font-bold tracking-widest transition-all"
+                      className="btn-warning text-white border-none rounded-lg h-10 text-xs font-bold transition-all"
                       onClick={() => setMoneyDialog({ isOpen: true, type: 'penalty', selectedWorker })}
                     >
                       + Pénalité
                     </button>
                   </div>
                   <button
-                    className="btn-primary w-full h-11 text-white rounded-lg uppercase text-[10px] font-bold tracking-widest transition-all"
+                    className="btn-primary w-full h-11 text-white rounded-lg text-xs font-bold transition-all"
                     onClick={() => setMoneyDialog({ isOpen: true, type: 'payment', selectedWorker })}
                   >
                     Effectuer Paiement
                   </button>
                   <div className="mt-4 space-y-2">
                     <button
-                      className="w-full bg-blue-600 text-white rounded-lg h-10 uppercase text-[10px] font-bold"
+                      className="w-full bg-blue-600 text-white rounded-lg h-10 text-xs font-bold"
                       onClick={() => {
                         // open edit dialog prefilled
                         if (!selectedWorker) return;
@@ -1176,7 +1178,7 @@ export default function Workers() {
 
                     {!selectedWorker?.uid && (
                       <button
-                        className="w-full bg-indigo-600 text-white rounded-lg h-10 uppercase text-[10px] font-bold"
+                        className="w-full bg-indigo-600 text-white rounded-lg h-10 text-xs font-bold"
                         onClick={() => selectedWorker && createAccountForWorker(selectedWorker)}
                       >
                         Créer un compte
@@ -1184,7 +1186,7 @@ export default function Workers() {
                     )}
 
                     <button
-                      className="w-full bg-red-600 text-white rounded-lg h-10 uppercase text-[10px] font-bold"
+                      className="w-full bg-red-600 text-white rounded-lg h-10 text-xs font-bold"
                       onClick={() => selectedWorker && confirmDeleteWorker(selectedWorker)}
                     >
                       Supprimer
@@ -1194,67 +1196,6 @@ export default function Workers() {
               </div>
             </motion.div>
           )}
-        </AnimatePresence>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-12">
-        <div className="bg-white p-6 border border-slate-200 rounded-2xl flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
-            <Users className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-[10px] uppercase font-bold opacity-40 tracking-widest leading-none mb-1">Travailleurs</p>
-            <p className="text-2xl font-serif">{totalStats.staffCount}</p>
-          </div>
-        </div>
-        <div className="bg-white p-6 border border-slate-200 rounded-2xl flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-green-50 flex items-center justify-center text-green-600">
-            <TrendingUp className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-[10px] uppercase font-bold opacity-40 tracking-widest leading-none mb-1">Présents aujourd'hui</p>
-            <p className="text-2xl font-serif">{totalStats.presentToday}</p>
-          </div>
-        </div>
-        <div className="bg-white p-6 border border-slate-200 rounded-2xl flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-red-50 flex items-center justify-center text-red-600">
-            <TrendingDown className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-[10px] uppercase font-bold opacity-40 tracking-widest leading-none mb-1">Absences</p>
-            <p className="text-2xl font-serif">{totalStats.totalAbsences}</p>
-          </div>
-        </div>
-        <div className="grow bg-sand p-6 border border-black/5 rounded-2xl flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center text-navy">
-            <Wallet className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-[10px] uppercase font-bold opacity-40 tracking-widest leading-none mb-1">Nets Total</p>
-            <p className="text-2xl font-serif">{totalStats.totalSalaries.toFixed(0)} DT</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2">
-        <AnimatePresence>
-          {toasts.map((toast) => (
-            <motion.div
-              key={toast.id}
-              initial={{ opacity: 0, y: 50, scale: 0.9 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.2 } }}
-              className={cn(
-                'px-6 py-4 rounded-xl shadow-2xl border text-white font-bold text-xs uppercase tracking-widest flex items-center gap-3 backdrop-blur-md',
-                toast.type === 'success' ? 'bg-green-600/90 border-green-400' :
-                toast.type === 'warning' ? 'bg-amber-600/90 border-amber-400' :
-                'bg-slate-800/90 border-slate-600'
-              )}
-            >
-              <Bell className="w-4 h-4" />
-              {toast.message}
-            </motion.div>
-          ))}
         </AnimatePresence>
       </div>
 
@@ -1299,13 +1240,20 @@ export default function Workers() {
       <Dialog open={!!dayPicker} onOpenChange={(open) => !open && setDayPicker(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-xl font-serif">Choisir l'état du jour</DialogTitle>
+            <DialogTitle>État du jour</DialogTitle>
           </DialogHeader>
           <div className="grid gap-2 py-2">
-            <Button onClick={() => handleDaySelect('present')} className="justify-start bg-green-600 hover:bg-green-700 text-white">Présent</Button>
-            <Button onClick={() => handleDaySelect('half')} className="justify-start bg-orange-500 hover:bg-orange-600 text-white">Semi</Button>
-            <Button onClick={() => handleDaySelect('absent')} className="justify-start bg-red-600 hover:bg-red-700 text-white">Absent</Button>
-            <Button onClick={() => handleDaySelect('off')} variant="secondary" className="justify-start">Off</Button>
+            {([
+              { key: 'present', label: 'Présent', dot: 'bg-success' },
+              { key: 'half', label: 'Mi-journée', dot: 'bg-warning' },
+              { key: 'absent', label: 'Absent', dot: 'bg-error' },
+              { key: 'off', label: 'Repos', dot: 'bg-muted-foreground/60' },
+            ] as const).map((opt) => (
+              <Button key={opt.key} variant="outline" size="lg" onClick={() => handleDaySelect(opt.key)} className="justify-start gap-3">
+                <span className={cn('h-2.5 w-2.5 rounded-full', opt.dot)} aria-hidden />
+                {opt.label}
+              </Button>
+            ))}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDayPicker(null)}>Annuler</Button>
@@ -1316,7 +1264,7 @@ export default function Workers() {
       {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div className="absolute inset-0 bg-black/40" onClick={() => setDeleteTarget(null)} />
-          <div className="bg-white rounded-xl p-6 z-50 max-w-md w-full shadow-2xl">
+          <div className="bg-white rounded-xl p-6 z-50 max-w-md w-full shadow-level-4">
             <h3 className="text-xl font-semibold">Confirmer la suppression</h3>
             <p className="text-sm text-slate-600 mt-2">Supprimer {deleteTarget.fullName} ? Cette action est irréversible.</p>
             <div className="mt-4 flex justify-end gap-2">
@@ -1330,7 +1278,7 @@ export default function Workers() {
       {createdAccount && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div className="absolute inset-0 bg-black/40" onClick={() => setCreatedAccount(null)} />
-          <div className="bg-white rounded-xl p-6 z-50 max-w-md w-full shadow-2xl">
+          <div className="bg-white rounded-xl p-6 z-50 max-w-md w-full shadow-level-4">
             <h3 className="text-xl font-semibold">Compte créé pour {createdAccount.fullName}</h3>
             <p className="text-sm text-slate-600 mt-1">Email: {createdAccount.email}</p>
 

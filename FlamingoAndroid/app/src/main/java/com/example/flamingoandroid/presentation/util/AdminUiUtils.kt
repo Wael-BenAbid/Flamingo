@@ -54,8 +54,8 @@ fun TextView.bindPresenceStatus(context: Context, status: String) {
 fun TextView.bindInventoryLevel(context: Context, quantity: Int, minStock: Int) {
     text = quantity.toString()
     val lowStock = quantity <= minStock
-    val bg = if (lowStock) R.color.error else R.color.ocean_light
-    val fg = if (lowStock) R.color.white else R.color.ocean_dark
+    val bg = if (lowStock) R.color.error else R.color.primaryContainer
+    val fg = if (lowStock) R.color.white else R.color.navy
     ViewCompat.setBackgroundTintList(this, ColorStateList.valueOf(ContextCompat.getColor(context, bg)))
     setTextColor(ContextCompat.getColor(context, fg))
 }

@@ -42,7 +42,7 @@ struct OrderItem: Identifiable, Equatable {
     let name:   String
     let qty:    Int
     let note:   String?
-    let itemId: String? // For role filtering — defaults to nil
+    var itemId: String? = nil // For role filtering — `var` + default so the memberwise init can omit it
 }
 
 // MARK: – Ticket list row (collapsed)

@@ -1,0 +1,15 @@
+project:
+    id: 9dbb2ff2-723c-4f5a-a13d-6f1636af55b4
+session:
+    idle_timeout_seconds: 1800
+build:
+    framework: ios
+    profiles:
+        preview:
+            ios:
+                app_id: 32292fff-3b6c-4bc1-9bc7-91aba7ee2c3c
+                setup_commands:
+                    - cp Revyl/GoogleService-Info.preview.plist GoogleService-Info.plist
+                build_commands:
+                    - xcodebuild -project FlamingoiOS.xcodeproj -scheme FlamingoiOS -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath build
+                output_path: build/Build/Products/Debug-iphonesimulator/FlamingoiOS.app

@@ -1,12 +1,29 @@
 import * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { collection, doc, getDocs, query, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocs, query, Timestamp, where, writeBatch } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { format, startOfToday } from 'date-fns';
 import { CheckCircle2, ChevronDown, CreditCard, Layers, Loader2, Printer, UserPlus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useFirestore } from '../hooks/useFirestore';
 import { db } from '../lib/firebase';
+import {
+  dtToMillimes,
+  millimesToDt,
+  formatMillimes2Dec,
+  addMillimes,
+  multiplyMillimes,
+  calculateDiscountAmount,
+  applyDiscount,
+  unitPriceToMillimes,
+  lineTotalMillimes,
+  orderTotalFromLines,
+  calculateEntryTotal,
+  millimesEqual,
+  ALLOWED_DISCOUNT_PERCENTS,
+} from '@/lib/money';
+import { DiscountChips } from '@/components/ui';
+import { confirmAction, toast } from '@/components/ui/feedback';
 
 interface PositionCategory {
   id: string;
@@ -48,6 +65,7 @@ interface TableOrder {
   adults?: number;
   children?: number;
   clientName?: string;
+  server_name?: string;
   source?: string;
   created_at?: import('firebase/firestore').Timestamp | null;
   paidAt?: unknown;
@@ -58,10 +76,15 @@ interface TableOrder {
   grandTotal?: number;
 }
 
-const norm = (v: unknown) => Math.max(0, Number(v) || 0);
-const dt = (n: number) => `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DT`;
+// 0 % n'est pas proposé comme puce : re-cliquer sur la remise active l'annule.
+const DISCOUNT_OPTIONS: number[] = ALLOWED_DISCOUNT_PERCENTS.filter((p) => p > 0);
 
-const DISCOUNT_OPTIONS = [5, 10, 15, 20] as const;
+/** Valeur DT positive ou nulle (données Firestore non fiables). */
+const norm = (v: unknown) => Math.max(0, Number(v) || 0);
+/** Formate un montant exprimé en MILLIMES. */
+const dt = (millimes: number) => formatMillimes2Dec(millimes);
+/** Formate un montant exprimé en DT. */
+const dtFromDt = (amountDt: number) => formatMillimes2Dec(dtToMillimes(amountDt));
 
 // ─── Receipt HTML generator ───────────────────────────────────────────────────
 
@@ -114,19 +137,19 @@ function buildReceiptHtml(params: {
   ${orderItems.map(item => `
     <div class="row">
       <span>${norm(item.quantity)}&times; ${item.name}</span>
-      <span class="bold">${dt(norm(item.unit_price) * norm(item.quantity))}</span>
+      <span class="bold">${dtFromDt(norm(item.unit_price) * norm(item.quantity))}</span>
     </div>
-    <div class="hint">@ ${dt(norm(item.unit_price))} / unité</div>
+    <div class="hint">@ ${dtFromDt(norm(item.unit_price))} / unité</div>
   `).join('')}
   <div class="sep thin">${THIN}</div>
-  <div class="row"><span>Sous-total</span><span>${dt(orderTotal)}</span></div>
+  <div class="row"><span>Sous-total</span><span>${dtFromDt(orderTotal)}</span></div>
   ` : `<div class="center" style="opacity:.5;font-size:9px;padding:3mm 0;">Aucune consommation</div>`}
 
   ${discountPercent > 0 ? `
   <div class="sep thin">${THIN}</div>
   <div class="row discount">
     <span>Remise ${discountPercent}%</span>
-    <span>− ${dt(discountAmount)}</span>
+    <span>− ${dtFromDt(discountAmount)}</span>
   </div>
   ` : ''}
 
@@ -134,7 +157,7 @@ function buildReceiptHtml(params: {
   <div class="total-box">
     <div class="row total-row">
       <span>TOTAL NET</span>
-      <span>${dt(finalTotal)}</span>
+      <span>${dtFromDt(finalTotal)}</span>
     </div>
   </div>
   <div class="sep" style="margin:3mm 0">${SEP}</div>
@@ -158,8 +181,8 @@ function buildReceiptHtml(params: {
 
   ${(adults > 0 || children > 0) ? `
   <div class="section-title">RÉSERVATION</div>
-  ${adults > 0 ? row(`${adults} Adulte${adults > 1 ? 's' : ''} &times; ${dt(adultUnitPrice)}`, dt(adultUnitPrice * adults)) : ''}
-  ${children > 0 ? row(`${children} Enfant${children > 1 ? 's' : ''} &times; ${dt(childUnitPrice)}`, dt(childUnitPrice * children)) : ''}
+  ${adults > 0 ? row(`${adults} Adulte${adults > 1 ? 's' : ''} &times; ${dtFromDt(adultUnitPrice)}`, dtFromDt(adultUnitPrice * adults)) : ''}
+  ${children > 0 ? row(`${children} Enfant${children > 1 ? 's' : ''} &times; ${dtFromDt(childUnitPrice)}`, dtFromDt(childUnitPrice * children)) : ''}
   <div class="sep thin">${THIN}</div>
   ` : ''}
 
@@ -168,26 +191,26 @@ function buildReceiptHtml(params: {
   ${orderItems.map(item => `
     <div class="row">
       <span>${norm(item.quantity)}&times; ${item.name}</span>
-      <span class="bold">${dt(norm(item.unit_price) * norm(item.quantity))}</span>
+      <span class="bold">${dtFromDt(norm(item.unit_price) * norm(item.quantity))}</span>
     </div>
-    <div class="hint">@ ${dt(norm(item.unit_price))} / unité</div>
+    <div class="hint">@ ${dtFromDt(norm(item.unit_price))} / unité</div>
   `).join('')}
   <div class="sep thin">${THIN}</div>
   ` : ''}
 
   <div class="sep" style="margin:2mm 0">${SEP}</div>
   <div class="total-box">
-    ${reservationTotal > 0 ? `<div class="row"><span>Réservation</span><span>${dt(reservationTotal)}</span></div>` : ''}
-    ${orderTotal > 0 ? `<div class="row"><span>Consommation</span><span>${dt(orderTotal)}</span></div>` : ''}
+    ${reservationTotal > 0 ? `<div class="row"><span>Réservation</span><span>${dtFromDt(reservationTotal)}</span></div>` : ''}
+    ${orderTotal > 0 ? `<div class="row"><span>Consommation</span><span>${dtFromDt(orderTotal)}</span></div>` : ''}
     ${discountPercent > 0 ? `
     <div class="sep thin" style="margin:1mm 0">${THIN}</div>
-    <div class="row"><span>Sous-total</span><span>${dt(subtotal)}</span></div>
-    <div class="row discount"><span>Remise ${discountPercent}%</span><span>− ${dt(discountAmount)}</span></div>
+    <div class="row"><span>Sous-total</span><span>${dtFromDt(subtotal)}</span></div>
+    <div class="row discount"><span>Remise ${discountPercent}%</span><span>− ${dtFromDt(discountAmount)}</span></div>
     ` : ''}
     <div class="sep thin" style="margin:1mm 0">${THIN}</div>
     <div class="row total-row">
       <span>TOTAL NET</span>
-      <span>${dt(finalTotal)}</span>
+      <span>${dtFromDt(finalTotal)}</span>
     </div>
   </div>
 
@@ -263,7 +286,7 @@ function buildReceiptHtml(params: {
 <body>
 ${clientTicket}
 ${restoTicket}
-<script>window.onload = () => { window.print(); setTimeout(() => window.close(), 1200); }<\/script>
+<script>window.onload = () => { window.print(); setTimeout(() => window.close(), 1200); }</script>
 </body>
 </html>`;
 }
@@ -302,26 +325,25 @@ function WalkInDialog({
   const [isPaying, setIsPaying] = useState(false);
   const [paid, setPaid]         = useState(false);
 
-  // Derived prices
-  const selPos           = availablePositions.find((p) => p.type === posType);
-  const availableNums    = selPos ? Array.from({ length: Math.max(1, selPos.count) }, (_, i) => String(i + 1)) : ['1'];
-  const adultUnitPrice   = norm(selPos?.price);
-  const childUnitPrice   = norm(selPos?.childPrice);
-  const reservationTotal = adultUnitPrice * adults + childUnitPrice * children;
+  // Derived prices (en millimes)
+  const selPos              = availablePositions.find((p) => p.type === posType);
+  const availableNums       = selPos ? Array.from({ length: Math.max(1, selPos.count) }, (_, i) => String(i + 1)) : ['1'];
+  const adultUnitPriceM     = unitPriceToMillimes(selPos?.price ?? 0);
+  const childUnitPriceM     = unitPriceToMillimes(selPos?.childPrice ?? 0);
+  const reservationTotalM   = calculateEntryTotal(adults, children, adultUnitPriceM, childUnitPriceM);
 
   const cartLines = Object.entries(cart)
     .filter(([, qty]) => qty > 0)
     .map(([itemId, qty]) => {
       const item = menuItems.find((m) => m.id === itemId);
-      return item ? { item_id: itemId, name: item.name, quantity: qty, unit_price: norm(item.price) } : null;
+      return item ? { item_id: itemId, name: item.name, quantity: qty, unit_price_m: unitPriceToMillimes(item.price) } : null;
     })
-    .filter(Boolean) as OrderItem[];
+    .filter(Boolean) as Array<OrderItem & { unit_price_m: number }>;
 
-  const orderTotal     = cartLines.reduce((s, l) => s + l.unit_price * l.quantity, 0);
-  const subtotal       = reservationTotal + orderTotal;
-  const discountAmount = Math.round(subtotal * discountPercent) / 100;
-  const finalTotal     = subtotal - discountAmount;
-  const tableLabel     = posType && posNum ? `${posType} ${posNum}` : 'Walk-in';
+  const orderTotalM         = orderTotalFromLines(cartLines.map(l => ({ unitPriceMillimes: l.unit_price_m, quantity: l.quantity })));
+  const subtotalM           = addMillimes(reservationTotalM, orderTotalM);
+  const { discountAmount: discountAmountM, finalTotal: finalTotalM } = applyDiscount(subtotalM, discountPercent);
+  const tableLabel          = posType && posNum ? `${posType} ${posNum}` : 'Walk-in';
 
   // Load menu when moving to step 2
   useEffect(() => {
@@ -334,13 +356,13 @@ function WalkInDialog({
       .then(([catSnap, itemSnap]) => {
         setCategories(
           catSnap.docs
-            .map((d) => ({ id: d.id, ...(d.data() as WalkInMenuCategory) }))
+            .map((d) => ({ ...(d.data() as WalkInMenuCategory), id: d.id }))
             .filter((c) => c.available !== false)
             .sort((a, b) => (a.display_order ?? 99) - (b.display_order ?? 99)),
         );
         setMenuItems(
           itemSnap.docs
-            .map((d) => ({ id: d.id, ...(d.data() as WalkInMenuItem) }))
+            .map((d) => ({ ...(d.data() as WalkInMenuItem), id: d.id }))
             .filter((m) => m.is_available !== false && m.available !== false),
         );
       })
@@ -354,14 +376,21 @@ function WalkInDialog({
       tableLabel,
       clientName: clientName.trim() || '—',
       serverName: '',
-      adults, children, adultUnitPrice, childUnitPrice, reservationTotal,
-      orderItems: cartLines, orderTotal, subtotal,
-      discountPercent, discountAmount, finalTotal, remarque,
+      adults, children, 
+      adultUnitPrice: millimesToDt(adultUnitPriceM), 
+      childUnitPrice: millimesToDt(childUnitPriceM), 
+      reservationTotal: millimesToDt(reservationTotalM),
+      orderItems: cartLines.map(l => ({ ...l, unit_price: millimesToDt(l.unit_price_m) })), 
+      orderTotal: millimesToDt(orderTotalM), 
+      subtotal: millimesToDt(subtotalM),
+      discountPercent, discountAmount: millimesToDt(discountAmountM), 
+      finalTotal: millimesToDt(finalTotalM), 
+      remarque,
       dateStr: format(now, 'dd/MM/yyyy'),
       timeStr: format(now, 'HH:mm'),
     });
     const win = window.open('', '_blank', 'width=420,height=700');
-    if (!win) { window.alert('Autorisez les popups pour imprimer.'); return; }
+    if (!win) { toast.error('Impression bloquée', 'Autorisez les fenêtres pop-up pour ce site, puis réessayez.'); return; }
     win.document.write(html);
     win.document.close();
   };
@@ -374,32 +403,34 @@ function WalkInDialog({
       const now      = Timestamp.now();
       const batch    = writeBatch(db);
 
-      // Menu item sales (original prices for product tracking)
+      // Menu item sales (prices in millimes for accuracy)
       for (const line of cartLines) {
+        const unitPriceM = line.unit_price_m;
+        const totalPriceM = lineTotalMillimes(unitPriceM, line.quantity);
         batch.set(doc(collection(db, 'sales')), {
           productName: line.name, productId: line.item_id,
-          quantity: line.quantity, unitSellPrice: line.unit_price, unitBuyPrice: 0,
-          totalPrice: line.unit_price * line.quantity, totalCost: 0,
+          quantity: line.quantity, unitSellPrice: millimesToDt(unitPriceM), unitBuyPrice: 0,
+          totalPrice: millimesToDt(totalPriceM), totalCost: 0,
           date: todayStr, source: 'walkin_payment', tableLabel, createdAt: now,
         });
       }
       // Entry fee — stored at UNDISCOUNTED amount; adjustment written separately
-      if (reservationTotal > 0) {
+      if (reservationTotalM > 0) {
         batch.set(doc(collection(db, 'sales')), {
           productName: `Entrée (${tableLabel})`, productId: 'walkin-entry',
-          quantity: 1, unitSellPrice: reservationTotal, unitBuyPrice: 0,
-          totalPrice: reservationTotal, totalCost: 0,
+          quantity: 1, unitSellPrice: millimesToDt(reservationTotalM), unitBuyPrice: 0,
+          totalPrice: millimesToDt(reservationTotalM), totalCost: 0,
           date: todayStr, source: 'walkin_entry', tableLabel,
           adults, children, clientName: clientName.trim() || '—', createdAt: now,
         });
       }
       // Discount adjustment record — makes bilan deduct the walk-in discount correctly
-      if (discountAmount > 0.009) {
+      if (discountAmountM > 0) {
         batch.set(doc(collection(db, 'sales')), {
           productName: `Remise ${discountPercent}% — ${tableLabel}`,
           productId: 'table-adjustment',
-          quantity: 1, unitSellPrice: -discountAmount, unitBuyPrice: 0,
-          totalPrice: -discountAmount, totalCost: 0,
+          quantity: 1, unitSellPrice: millimesToDt(-discountAmountM), unitBuyPrice: 0,
+          totalPrice: millimesToDt(-discountAmountM), totalCost: 0,
           date: todayStr, source: 'table_adjustment', tableLabel, createdAt: now,
         });
       }
@@ -409,10 +440,10 @@ function WalkInDialog({
         server_name: clientName.trim() || 'Walk-in', status: 'paid',
         items: cartLines.map((l) => ({
           item_id: l.item_id, name: l.name,
-          quantity: l.quantity, unit_price: l.unit_price, notes: '',
+          quantity: l.quantity, unit_price: millimesToDt(l.unit_price_m), notes: '',
         })),
-        total_price: finalTotal, created_at: now, updated_at: now, paidAt: now,
-        grandTotal: finalTotal, discountPercent, discountAmount,
+        total_price: millimesToDt(finalTotalM), created_at: now, updated_at: now, paidAt: now,
+        grandTotal: millimesToDt(finalTotalM), discountPercent, discountAmount: millimesToDt(discountAmountM),
         remarque: remarque.trim(), clientName: clientName.trim() || '—',
         adults, children, source: 'walkin',
       });
@@ -421,7 +452,7 @@ function WalkInDialog({
       setPaid(true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erreur inconnue';
-      window.alert(`Erreur lors de l'enregistrement du paiement : ${msg}`);
+      toast.error("Le paiement n'a pas été enregistré", `${msg}. Vérifiez la connexion puis réessayez.`);
       console.error('WalkIn handlePay error:', err);
     } finally {
       setIsPaying(false);
@@ -436,26 +467,26 @@ function WalkInDialog({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
       onClick={(e) => { if (e.target === e.currentTarget && !isPaying) onClose(); }}
     >
-      <div className="w-full max-w-lg bg-white rounded-sm shadow-2xl flex flex-col max-h-[92vh]">
+      <div className="w-full max-w-lg bg-white rounded-lg shadow-level-4 flex flex-col max-h-[92vh]">
 
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-black/5 shrink-0">
+        <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
           <div>
-            <h3 className="text-lg font-serif flex items-center gap-2">
-              <UserPlus className="h-4 w-4 text-flamingo" />
+            <h3 className="text-lg flex items-center gap-2">
+              <UserPlus className="h-4 w-4 text-coral-ink" />
               Client sans réservation
             </h3>
-            <p className="text-[10px] uppercase tracking-[0.3em] opacity-40 font-bold mt-0.5">
+            <p className="text-xs text-muted-foreground font-bold mt-0.5">
               Étape {step}/2 — {stepLabel}
             </p>
           </div>
           <div className="flex items-center gap-3">
             <div className="flex gap-1.5">
-              <div className={cn('h-1.5 w-8 rounded-full transition-colors', 'bg-flamingo')} />
-              <div className={cn('h-1.5 w-8 rounded-full transition-colors', step === 2 ? 'bg-flamingo' : 'bg-slate-200')} />
+              <div className={cn('h-1.5 w-8 rounded-full transition-colors', 'bg-navy')} />
+              <div className={cn('h-1.5 w-8 rounded-full transition-colors', step === 2 ? 'bg-navy' : 'bg-slate-200')} />
             </div>
             {!paid && (
-              <button type="button" onClick={onClose} className="p-1.5 hover:bg-slate-100 rounded-sm transition-colors">
+              <button type="button" onClick={onClose} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors">
                 <X className="h-4 w-4 text-slate-500" />
               </button>
             )}
@@ -469,25 +500,25 @@ function WalkInDialog({
 
               {/* Name */}
               <div className="space-y-1.5">
-                <label className="text-[10px] uppercase tracking-widest font-bold text-slate-500">Nom du client</label>
+                <label className="text-xs font-bold text-slate-500">Nom du client</label>
                 <input
                   type="text"
                   value={clientName}
                   onChange={(e) => setClientName(e.target.value)}
                   placeholder="Nom (optionnel)"
-                  className="w-full border border-black/10 bg-white px-3 py-2 text-sm outline-none focus:border-flamingo"
+                  className="w-full border border-border bg-white px-3 py-2 text-sm outline-none focus:border-navy/40"
                 />
               </div>
 
               {/* Zone + N° */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] uppercase tracking-widest font-bold text-slate-500">Zone</label>
+                  <label className="text-xs font-bold text-slate-500">Zone</label>
                   <div className="relative">
                     <select
                       value={posType}
                       onChange={(e) => { setPosType(e.target.value); setPosNum('1'); }}
-                      className="w-full appearance-none border border-black/10 bg-white px-3 py-2 pr-7 text-sm outline-none focus:border-flamingo"
+                      className="w-full appearance-none border border-border bg-white px-3 py-2 pr-7 text-sm outline-none focus:border-navy/40"
                     >
                       {availablePositions.map((p) => (
                         <option key={p.id} value={p.type}>{p.type}</option>
@@ -497,12 +528,12 @@ function WalkInDialog({
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] uppercase tracking-widest font-bold text-slate-500">N° Position</label>
+                  <label className="text-xs font-bold text-slate-500">N° Position</label>
                   <div className="relative">
                     <select
                       value={posNum}
                       onChange={(e) => setPosNum(e.target.value)}
-                      className="w-full appearance-none border border-black/10 bg-white px-3 py-2 pr-7 text-sm outline-none focus:border-flamingo"
+                      className="w-full appearance-none border border-border bg-white px-3 py-2 pr-7 text-sm outline-none focus:border-navy/40"
                     >
                       {availableNums.map((n) => (
                         <option key={n} value={n}>N° {n}</option>
@@ -516,22 +547,22 @@ function WalkInDialog({
               {/* Adults + Children */}
               <div className="grid grid-cols-2 gap-3">
                 {([
-                  { label: 'Adultes', unitPrice: adultUnitPrice, value: adults, set: setAdults, accent: 'text-flamingo' },
-                  { label: 'Enfants', unitPrice: childUnitPrice, value: children, set: setChildren, accent: 'text-amber-600' },
+                  { label: 'Adultes', unitPrice: adultUnitPriceM, value: adults, set: setAdults, accent: 'text-coral-ink' },
+                  { label: 'Enfants', unitPrice: childUnitPriceM, value: children, set: setChildren, accent: 'text-amber-600' },
                 ] as const).map(({ label, unitPrice, value, set, accent }) => (
                   <div key={label} className="space-y-1.5">
-                    <label className="text-[10px] uppercase tracking-widest font-bold text-slate-500">
+                    <label className="text-xs font-bold text-slate-500">
                       {label}
                       {unitPrice > 0 && (
-                        <span className={cn('ml-1 font-mono', accent)}>
-                          {unitPrice.toLocaleString('fr-FR')} DT
+                        <span className={cn('ml-1 tabular-nums', accent)}>
+                          {dt(unitPrice)}
                         </span>
                       )}
                     </label>
-                    <div className="flex items-center border border-black/10 bg-white">
+                    <div className="flex items-center border border-border bg-white">
                       <button type="button" onClick={() => set((v) => Math.max(0, v - 1))}
                         className="px-3 py-2 text-slate-500 hover:bg-slate-50 text-lg font-bold leading-none">−</button>
-                      <span className="flex-1 text-center font-mono text-sm font-bold">{value}</span>
+                      <span className="flex-1 text-center tabular-nums text-sm font-bold">{value}</span>
                       <button type="button" onClick={() => set((v) => v + 1)}
                         className="px-3 py-2 text-slate-500 hover:bg-slate-50 text-lg font-bold leading-none">+</button>
                     </div>
@@ -540,81 +571,70 @@ function WalkInDialog({
               </div>
 
               {/* Entry price preview */}
-              {(adults > 0 || children > 0) && (adultUnitPrice > 0 || childUnitPrice > 0) && (
-                <div className="rounded-sm bg-flamingo/5 border border-flamingo/20 p-3 space-y-1">
-                  {adults > 0 && adultUnitPrice > 0 && (
+              {(adults > 0 || children > 0) && (adultUnitPriceM > 0 || childUnitPriceM > 0) && (
+                <div className="rounded-lg bg-navy-soft/50 border border-navy/20 p-3 space-y-1">
+                  {adults > 0 && adultUnitPriceM > 0 && (
                     <div className="flex justify-between text-sm">
-                      <span className="text-slate-500">{adults} Adulte{adults > 1 ? 's' : ''} × {dt(adultUnitPrice)}</span>
-                      <span className="font-mono font-medium">{dt(adultUnitPrice * adults)}</span>
+                      <span className="text-slate-500">{adults} Adulte{adults > 1 ? 's' : ''} × {dt(adultUnitPriceM)}</span>
+                      <span className="tabular-nums font-medium">{dt(multiplyMillimes(adultUnitPriceM, adults))}</span>
                     </div>
                   )}
-                  {children > 0 && childUnitPrice > 0 && (
+                  {children > 0 && childUnitPriceM > 0 && (
                     <div className="flex justify-between text-sm">
-                      <span className="text-slate-500">{children} Enfant{children > 1 ? 's' : ''} × {dt(childUnitPrice)}</span>
-                      <span className="font-mono font-medium text-amber-600">{dt(childUnitPrice * children)}</span>
+                      <span className="text-slate-500">{children} Enfant{children > 1 ? 's' : ''} × {dt(childUnitPriceM)}</span>
+                      <span className="tabular-nums font-medium text-amber-600">{dt(multiplyMillimes(childUnitPriceM, children))}</span>
                     </div>
                   )}
-                  <div className="flex justify-between font-semibold text-sm border-t border-flamingo/10 pt-1.5 mt-1.5">
-                    <span className="text-flamingo uppercase text-[10px] tracking-wider font-bold">Total entrée</span>
-                    <span className="font-mono text-flamingo">{dt(reservationTotal)}</span>
+                  <div className="flex justify-between font-semibold text-sm border-t border-navy/10 pt-1.5 mt-1.5">
+                    <span className="text-coral-ink text-xs font-bold">Total entrée</span>
+                    <span className="tabular-nums text-coral-ink">{dt(reservationTotalM)}</span>
                   </div>
                 </div>
               )}
 
               {/* Discount */}
               <div className="space-y-2">
-                <label className="text-[10px] uppercase tracking-widest font-bold text-slate-500">Remise</label>
-                <div className="flex gap-2">
-                  {DISCOUNT_OPTIONS.map((pct) => (
-                    <button key={pct} type="button"
-                      onClick={() => setDiscount((prev) => (prev === pct ? 0 : pct))}
-                      className={cn(
-                        'flex-1 h-10 border text-sm font-bold transition-all',
-                        discountPercent === pct
-                          ? 'border-red-500 bg-red-500 text-white'
-                          : 'border-black/10 bg-white text-slate-600 hover:border-red-300 hover:text-red-600',
-                      )}
-                    >
-                      {pct}%
-                    </button>
-                  ))}
-                </div>
+                <label className="text-xs font-bold text-muted-foreground">Remise</label>
+                <DiscountChips
+                  value={discountPercent}
+                  onChange={setDiscount}
+                  options={DISCOUNT_OPTIONS}
+                  size="md"
+                />
               </div>
 
               {/* Remarque */}
               <div className="space-y-1.5">
-                <label className="text-[10px] uppercase tracking-widest font-bold text-slate-500">Remarque</label>
+                <label className="text-xs font-bold text-slate-500">Remarque</label>
                 <textarea
                   value={remarque}
                   onChange={(e) => setRemarque(e.target.value)}
                   placeholder="Note interne (optionnel)…"
                   rows={2}
-                  className="w-full resize-none border border-black/10 px-3 py-2 text-sm outline-none focus:border-flamingo"
+                  className="w-full resize-none border border-border px-3 py-2 text-sm outline-none focus:border-navy/40"
                 />
               </div>
 
               {/* Mini-total */}
-              <div className="flex justify-between items-center rounded-sm border border-black/5 bg-slate-50 px-4 py-3">
-                <span className="text-[10px] uppercase tracking-widest font-bold text-slate-500">
+              <div className="flex justify-between items-center rounded-lg border border-border bg-slate-50 px-4 py-3">
+                <span className="text-xs font-bold text-slate-500">
                   Entrée{discountPercent > 0 ? ` (−${discountPercent}%)` : ''}
                 </span>
-                <span className="font-mono font-bold text-amber-600">
-                  {dt(reservationTotal > 0
-                    ? reservationTotal - Math.round(reservationTotal * discountPercent) / 100
-                    : 0)}
+                <span className="tabular-nums font-bold text-amber-600">
+                  {dt(reservationTotalM - calculateDiscountAmount(reservationTotalM, discountPercent))}
                 </span>
               </div>
             </div>
 
             {/* Footer step 1 */}
-            <div className="flex gap-3 p-4 border-t border-black/5 bg-slate-50/40 shrink-0">
+            <div className="flex gap-3 p-4 border-t border-border bg-slate-50/40 shrink-0">
               <button type="button" onClick={onClose}
-                className="px-5 h-11 border border-black/15 bg-white hover:bg-slate-50 text-slate-700 text-[10px] uppercase font-bold tracking-[0.2em] transition-colors">
+                className="px-5 h-11 border border-black/15 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors rounded-xl">
                 Annuler
               </button>
               <button type="button" onClick={() => setStep(2)}
                 disabled={availablePositions.length === 0}
-                className="flex-1 h-11 bg-flamingo text-white text-[10px] uppercase font-bold tracking-[0.2em] hover:bg-flamingo/90 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors">
+                className="flex-1 h-11 bg-navy text-white text-xs font-bold hover:bg-navy-light disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors">
                 Consommation →
               </button>
             </div>
@@ -625,24 +645,24 @@ function WalkInDialog({
         {step === 2 && (
           <>
             {/* Running total bar */}
-            <div className="p-4 border-b border-black/5 bg-slate-50/60 space-y-1 shrink-0">
+            <div className="p-4 border-b border-border bg-slate-50/60 space-y-1 shrink-0">
               <div className="flex justify-between text-sm text-slate-500">
                 <span>Entrée ({adults}A + {children}ENF)</span>
-                <span className="font-mono">{dt(reservationTotal)}</span>
+                <span className="tabular-nums">{dt(reservationTotalM)}</span>
               </div>
               <div className="flex justify-between text-sm text-slate-500">
                 <span>Consommation ({cartLines.length} article{cartLines.length !== 1 ? 's' : ''})</span>
-                <span className="font-mono">{dt(orderTotal)}</span>
+                <span className="tabular-nums">{dt(orderTotalM)}</span>
               </div>
               {discountPercent > 0 && (
                 <div className="flex justify-between text-sm text-red-500 font-medium">
                   <span>Remise {discountPercent}%</span>
-                  <span className="font-mono">− {dt(discountAmount)}</span>
+                  <span className="tabular-nums">− {dt(discountAmountM)}</span>
                 </div>
               )}
-              <div className="flex justify-between font-bold border-t border-black/10 pt-1.5 mt-1.5">
-                <span className="text-[10px] uppercase tracking-widest">Total net</span>
-                <span className="font-mono text-lg" style={{ color: '#F59B35' }}>{dt(finalTotal)}</span>
+              <div className="flex justify-between font-bold border-t border-border pt-1.5 mt-1.5">
+                <span className="text-xs">Total net</span>
+                <span className="tabular-nums text-lg" style={{ color: '#F59B35' }}>{dt(finalTotalM)}</span>
               </div>
             </div>
 
@@ -650,10 +670,10 @@ function WalkInDialog({
             <div className="overflow-y-auto flex-1 p-5 space-y-5">
               {menuLoading ? (
                 <div className="flex justify-center py-10">
-                  <Loader2 className="h-6 w-6 animate-spin text-flamingo" />
+                  <Loader2 className="h-6 w-6 animate-spin text-coral-ink" />
                 </div>
               ) : categories.length === 0 ? (
-                <p className="text-center text-sm opacity-50 py-8">
+                <p className="text-center text-sm text-muted-foreground py-8">
                   Aucun article de menu configuré.<br />
                   <span className="text-xs">Vous pouvez passer directement au paiement.</span>
                 </p>
@@ -665,7 +685,7 @@ function WalkInDialog({
                   if (catItems.length === 0) return null;
                   return (
                     <div key={cat.id} className="space-y-2">
-                      <div className="text-[10px] uppercase tracking-[0.25em] font-black border-l-2 border-flamingo pl-2 text-slate-700">
+                      <div className="text-xs font-bold border-l-2 border-navy pl-2 text-slate-700">
                         {cat.name}
                       </div>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -673,14 +693,14 @@ function WalkInDialog({
                           const qty = cart[item.id] ?? 0;
                           return (
                             <div key={item.id}
-                              className="flex items-center justify-between gap-3 rounded-sm border border-black/5 bg-slate-50/50 p-3">
+                              className="flex items-center justify-between gap-3 rounded-lg border border-border bg-slate-50/50 p-3">
                               <div className="min-w-0 flex-1">
                                 <div className="text-sm font-medium text-slate-900 truncate">{item.name}</div>
-                                <div className="text-[10px] text-flamingo font-mono font-bold">
+                                <div className="text-xs text-coral-ink tabular-nums font-bold">
                                   {norm(item.price).toLocaleString('fr-FR')} DT
                                 </div>
                               </div>
-                              <div className="flex items-center overflow-hidden border border-black/10 bg-white shrink-0">
+                              <div className="flex items-center overflow-hidden border border-border bg-white shrink-0">
                                 <button type="button"
                                   onClick={() => setCart((c) => {
                                     const next = { ...c };
@@ -689,10 +709,10 @@ function WalkInDialog({
                                     return next;
                                   })}
                                   className="px-3 py-2 text-sm font-bold hover:bg-slate-100 transition-colors">−</button>
-                                <span className="min-w-[2rem] text-center font-mono text-sm font-bold">{qty}</span>
+                                <span className="min-w-[2rem] text-center tabular-nums text-sm font-bold">{qty}</span>
                                 <button type="button"
                                   onClick={() => setCart((c) => ({ ...c, [item.id]: (c[item.id] ?? 0) + 1 }))}
-                                  className="px-3 py-2 text-sm font-bold text-white bg-flamingo hover:bg-flamingo/90 transition-colors">+</button>
+                                  className="px-3 py-2 text-sm font-bold text-white bg-navy hover:bg-navy-light transition-colors">+</button>
                               </div>
                             </div>
                           );
@@ -705,22 +725,22 @@ function WalkInDialog({
             </div>
 
             {/* Footer step 2 */}
-            <div className="flex gap-2 p-4 border-t border-black/5 bg-slate-50/40 shrink-0">
+            <div className="flex gap-2 p-4 border-t border-border bg-slate-50/40 shrink-0">
               <button type="button" onClick={() => setStep(1)} disabled={paid}
-                className="h-11 px-4 border border-black/15 bg-white hover:bg-slate-50 text-slate-700 text-[10px] uppercase font-bold tracking-[0.2em] transition-colors disabled:opacity-30">
+                className="h-11 px-4 border border-black/15 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors disabled:opacity-30">
                 ← Retour
               </button>
               <button type="button" onClick={handlePrint}
-                className="flex-1 flex items-center justify-center gap-2 h-11 border border-black/15 bg-white hover:bg-slate-50 text-slate-700 text-[10px] uppercase font-bold tracking-[0.2em] transition-colors">
+                className="flex-1 flex items-center justify-center gap-2 h-11 border border-black/15 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors">
                 <Printer className="h-4 w-4" />
                 Imprimer ×2
               </button>
               <button type="button" onClick={handlePay} disabled={isPaying || paid}
                 className={cn(
-                  'flex-1 flex items-center justify-center gap-2 h-11 text-[10px] uppercase font-bold tracking-[0.2em] transition-colors',
+                  'flex-1 flex items-center justify-center gap-2 h-11 text-xs font-bold transition-colors',
                   paid
                     ? 'bg-green-100 text-green-700 border border-green-300 cursor-default'
-                    : 'bg-flamingo text-white hover:bg-flamingo/90 disabled:opacity-60 disabled:cursor-not-allowed',
+                    : 'bg-navy text-white hover:bg-navy-light disabled:opacity-60 disabled:cursor-not-allowed',
                 )}>
                 {isPaying ? <Loader2 className="h-4 w-4 animate-spin" /> :
                  paid      ? <CheckCircle2 className="h-4 w-4" /> :
@@ -750,10 +770,10 @@ function InvoiceDialog({
   positionPrices: { price: number; childPrice: number } | null;
   onClose: () => void;
 }) {
-  // Compute initial order total before hooks (used to initialise per-item custom prices)
+  // Compute initial order total before hooks (used to initialise per-item custom prices) — in MILLIMES
   const orderItems: OrderItem[] = order?.items || [];
-  const computedOrderTotal = orderItems.reduce(
-    (sum, item) => sum + norm(item.unit_price) * norm(item.quantity),
+  const computedOrderTotalM = orderItems.reduce(
+    (sum, item) => sum + lineTotalMillimes(unitPriceToMillimes(item.unit_price), item.quantity),
     0,
   );
 
@@ -765,11 +785,16 @@ function InvoiceDialog({
   const [paid, setPaid]               = useState(!!reservation?.paidAt || order?.status === 'paid');
   const [remarque, setRemarque]       = useState(order?.remarque ?? '');
   const [discountPercent, setDiscountPercent] = useState(order?.discountPercent ?? 0);
-  const [customAdultPrice, setCustomAdultPrice] = useState(order?.customAdultPrice ?? positionPrices?.price ?? 0);
-  const [customChildPrice, setCustomChildPrice] = useState(order?.customChildPrice ?? positionPrices?.childPrice ?? 0);
-  // Prix éditable PAR ARTICLE — un prix unitaire par ligne de commande
-  const [customItemPrices, setCustomItemPrices] = useState<number[]>(
-    () => orderItems.map((i) => norm(i.unit_price)),
+  // Prix en MILLIMES (entiers) — plus de float
+  const [customAdultPriceM, setCustomAdultPriceM] = useState(
+    order?.customAdultPrice != null ? dtToMillimes(order.customAdultPrice) : dtToMillimes(positionPrices?.price ?? 0)
+  );
+  const [customChildPriceM, setCustomChildPriceM] = useState(
+    order?.customChildPrice != null ? dtToMillimes(order.customChildPrice) : dtToMillimes(positionPrices?.childPrice ?? 0)
+  );
+  // Prix éditable PAR ARTICLE — un prix unitaire par ligne de commande (en MILLIMES)
+  const [customItemPricesM, setCustomItemPricesM] = useState<number[]>(
+    () => orderItems.map((i) => unitPriceToMillimes(i.unit_price)),
   );
 
   const isWalkIn = !reservation && order?.source === 'walkin';
@@ -778,20 +803,19 @@ function InvoiceDialog({
     ? `${reservation.firstName ?? ''} ${reservation.lastName ?? ''}`.trim() || '—'
     : isWalkIn ? (order?.clientName?.trim() || '—')
     : '—';
-  const adults   = reservation ? norm(reservation.adults)   : isWalkIn ? norm(order?.adults)   : 0;
-  const children = reservation ? norm(reservation.children) : isWalkIn ? norm(order?.children) : 0;
+  const adults   = reservation ? Math.max(0, Math.trunc(reservation.adults ?? 0))   : isWalkIn ? Math.max(0, Math.trunc(order?.adults ?? 0))   : 0;
+  const children = reservation ? Math.max(0, Math.trunc(reservation.children ?? 0)) : isWalkIn ? Math.max(0, Math.trunc(order?.children ?? 0)) : 0;
 
-  const adultUnitPrice   = customAdultPrice;
-  const childUnitPrice   = customChildPrice;
-  const reservationTotal = adultUnitPrice * adults + childUnitPrice * children;
-  const orderTotal = orderItems.reduce(
-    (sum, item, i) => sum + (customItemPrices[i] ?? norm(item.unit_price)) * norm(item.quantity),
+  const adultUnitPriceM   = customAdultPriceM;
+  const childUnitPriceM   = customChildPriceM;
+  const reservationTotalM = calculateEntryTotal(adults, children, adultUnitPriceM, childUnitPriceM);
+  const orderTotalM = orderItems.reduce(
+    (sum, item, i) => sum + lineTotalMillimes(customItemPricesM[i] ?? unitPriceToMillimes(item.unit_price), item.quantity),
     0,
   );
 
-  const subtotal       = reservationTotal + orderTotal;
-  const discountAmount = Math.round(subtotal * discountPercent) / 100;
-  const finalTotal     = subtotal - discountAmount;
+  const subtotalM       = addMillimes(reservationTotalM, orderTotalM);
+  const { discountAmount: discountAmountM, finalTotal: finalTotalM } = applyDiscount(subtotalM, discountPercent);
 
   const toggleDiscount = (pct: number) =>
     setDiscountPercent((prev) => (prev === pct ? 0 : pct));
@@ -800,20 +824,20 @@ function InvoiceDialog({
     const now = new Date();
     const adjustedItemsForPrint = orderItems.map((item, i) => ({
       ...item,
-      unit_price: customItemPrices[i] ?? norm(item.unit_price),
+      unit_price: millimesToDt(customItemPricesM[i] ?? unitPriceToMillimes(item.unit_price)),
     }));
     const html = buildReceiptHtml({
       tableLabel, clientName, adults, children,
       serverName: order?.server_name || '',
-      adultUnitPrice, childUnitPrice, reservationTotal,
-      orderItems: adjustedItemsForPrint, orderTotal, subtotal,
-      discountPercent, discountAmount, finalTotal,
+      adultUnitPrice: millimesToDt(adultUnitPriceM), childUnitPrice: millimesToDt(childUnitPriceM), reservationTotal: millimesToDt(reservationTotalM),
+      orderItems: adjustedItemsForPrint, orderTotal: millimesToDt(orderTotalM), subtotal: millimesToDt(subtotalM),
+      discountPercent, discountAmount: millimesToDt(discountAmountM), finalTotal: millimesToDt(finalTotalM),
       remarque,
       dateStr: format(now, 'dd/MM/yyyy'),
       timeStr: format(now, 'HH:mm'),
     });
     const win = window.open('', '_blank', 'width=420,height=700');
-    if (!win) { window.alert('Autorisez les popups pour imprimer.'); return; }
+    if (!win) { toast.error('Impression bloquée', 'Autorisez les fenêtres pop-up pour ce site, puis réessayez.'); return; }
     win.document.write(html);
     win.document.close();
   };
@@ -826,20 +850,22 @@ function InvoiceDialog({
       const now = Timestamp.now();
       const batch = writeBatch(db);
 
-      // Sales records per item — using the ACTUAL price charged at payment time
+      // Sales records per item — using the ACTUAL price charged at payment time (MILLIMES)
       const adjustedItems = orderItems.map((item, i) => ({
         ...item,
-        unit_price: customItemPrices[i] ?? norm(item.unit_price),
+        unit_price: millimesToDt(customItemPricesM[i] ?? unitPriceToMillimes(item.unit_price)),
       }));
       for (const item of adjustedItems) {
-        if (norm(item.quantity) > 0) {
+        if (Math.trunc(item.quantity) > 0) {
+          const unitPriceM = unitPriceToMillimes(item.unit_price);
+          const totalPriceM = lineTotalMillimes(unitPriceM, item.quantity);
           batch.set(doc(collection(db, 'sales')), {
             productName:   item.name,
             productId:     item.item_id || '',
-            quantity:      norm(item.quantity),
-            unitSellPrice: norm(item.unit_price),
+            quantity:      Math.trunc(item.quantity),
+            unitSellPrice: millimesToDt(unitPriceM),
             unitBuyPrice:  0,
-            totalPrice:    norm(item.unit_price) * norm(item.quantity),
+            totalPrice:    millimesToDt(totalPriceM),
             totalCost:     0,
             date:          todayStr,
             source:        'table_payment',
@@ -851,16 +877,16 @@ function InvoiceDialog({
       }
 
       // Residual adjustment record — covers any gap between UI total and sold items (rounding)
-      const soldTotal = adjustedItems.reduce((s, i) => s + norm(i.unit_price) * norm(i.quantity), 0);
-      const orderAdjustment = orderTotal - soldTotal;
-      if (Math.abs(orderAdjustment) > 0.009) {
+      const soldTotalM = adjustedItems.reduce((s, i) => s + lineTotalMillimes(unitPriceToMillimes(i.unit_price), i.quantity), 0);
+      const orderAdjustmentM = orderTotalM - soldTotalM;
+      if (!millimesEqual(0, orderAdjustmentM, 1)) {
         batch.set(doc(collection(db, 'sales')), {
           productName:   `Ajustement commande — ${tableLabel}`,
           productId:     'table-adjustment',
           quantity:      1,
-          unitSellPrice: orderAdjustment,
+          unitSellPrice: millimesToDt(orderAdjustmentM),
           unitBuyPrice:  0,
-          totalPrice:    orderAdjustment,
+          totalPrice:    millimesToDt(orderAdjustmentM),
           totalCost:     0,
           date:          todayStr,
           source:        'table_adjustment',
@@ -875,13 +901,13 @@ function InvoiceDialog({
         status:             'paid',
         paidAt:             now,
         updated_at:         now,
-        grandTotal:         finalTotal,
+        grandTotal:         millimesToDt(finalTotalM),
         discountPercent,
-        discountAmount,
+        discountAmount:     millimesToDt(discountAmountM),
         remarque:           remarque.trim(),
-        customAdultPrice,
-        customChildPrice,
-        adjustedOrderTotal: orderTotal,
+        customAdultPrice:   millimesToDt(customAdultPriceM),
+        customChildPrice:   millimesToDt(customChildPriceM),
+        adjustedOrderTotal: millimesToDt(orderTotalM),
         items:              adjustedItems,
         adults,
         children,
@@ -896,7 +922,7 @@ function InvoiceDialog({
           table_number: tableLabel,
           server_id:   '',
           server_name: '',
-          total_price: finalTotal,
+          total_price: millimesToDt(finalTotalM),
           created_at:  now,
           source:      'reservation_payment',
         });
@@ -906,7 +932,7 @@ function InvoiceDialog({
       if (reservation?.id) {
         batch.update(doc(db, 'reservations', reservation.id), {
           paidAt:     now,
-          grandTotal: finalTotal,
+          grandTotal: millimesToDt(finalTotalM),
         });
       }
 
@@ -915,7 +941,7 @@ function InvoiceDialog({
       setPaid(true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erreur inconnue';
-      window.alert(`Erreur lors de l'enregistrement du paiement : ${msg}`);
+      toast.error("Le paiement n'a pas été enregistré", `${msg}. Vérifiez la connexion puis réessayez.`);
       console.error('handlePay error:', err);
     } finally {
       setIsPaying(false);
@@ -924,7 +950,7 @@ function InvoiceDialog({
 
   // Annulation de paiement (admin / responsable uniquement)
   const handleVoidPayment = async () => {
-    if (!window.confirm('Annuler ce paiement ? La table repassera en statut "Prêt".')) return;
+    if (!(await confirmAction({ title: 'Annuler ce paiement ?', description: 'La table repassera en statut « Prêt » et le paiement sera retiré du bilan.', confirmLabel: 'Oui, annuler', cancelLabel: 'Garder', destructive: true }))) return;
     setIsVoiding(true);
     try {
       const now = Timestamp.now();
@@ -942,7 +968,7 @@ function InvoiceDialog({
       await voidBatch.commit();
       setPaid(false);
     } catch (err) {
-      window.alert('Erreur lors de l\'annulation du paiement.');
+      toast.error("Le paiement n'a pas été annulé", 'Vérifiez la connexion puis réessayez.');
       console.error(err);
     } finally {
       setIsVoiding(false);
@@ -954,24 +980,24 @@ function InvoiceDialog({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="w-full max-w-lg bg-white rounded-sm shadow-2xl flex flex-col max-h-[92vh]">
+      <div className="w-full max-w-lg bg-white rounded-lg shadow-level-4 flex flex-col max-h-[92vh]">
 
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-black/5 shrink-0">
+        <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
           <div>
-            <h3 className="text-lg font-serif">Facture — {tableLabel}</h3>
-            <p className="text-[10px] uppercase tracking-[0.3em] opacity-40 font-bold mt-0.5">
+            <h3 className="text-lg">Facture — {tableLabel}</h3>
+            <p className="text-xs text-muted-foreground font-bold mt-0.5">
               Détail de la table
             </p>
           </div>
           <div className="flex items-center gap-2">
             {paid && (
-              <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-green-700 bg-green-50 border border-green-200 px-2 py-1 rounded-sm">
+              <span className="flex items-center gap-1 text-xs font-bold text-green-700 bg-green-50 border border-green-200 px-2 py-1 rounded-lg">
                 <CheckCircle2 className="h-3 w-3" /> Payé
               </span>
             )}
             <button type="button" onClick={onClose}
-              className="p-1.5 rounded-sm hover:bg-slate-100 transition-colors">
+              className="p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
               <X className="h-4 w-4 text-slate-500" />
             </button>
           </div>
@@ -981,8 +1007,8 @@ function InvoiceDialog({
         <div className="overflow-y-auto flex-1 p-5 space-y-4">
 
           {/* Client section */}
-          <div className="rounded-sm border border-black/5 bg-slate-50/60 p-4 space-y-2">
-            <div className="text-[10px] uppercase tracking-[0.3em] font-bold text-slate-500 border-b border-black/5 pb-2 mb-3">
+          <div className="rounded-lg border border-border bg-slate-50/60 p-4 space-y-2">
+            <div className="text-xs font-bold text-slate-500 border-b border-border pb-2 mb-3">
               Client
             </div>
             {(reservation || isWalkIn) ? (
@@ -994,12 +1020,12 @@ function InvoiceDialog({
                 {order?.server_name && !isWalkIn && (
                   <div className="flex justify-between text-sm">
                     <span className="text-slate-500">Serveur</span>
-                    <span className="font-medium text-flamingo">{order.server_name}</span>
+                    <span className="font-medium text-coral-ink">{order.server_name}</span>
                   </div>
                 )}
                 {isWalkIn && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-slate-500 text-[10px] italic">Sans réservation</span>
+                    <span className="text-slate-500 text-xs italic">Sans réservation</span>
                   </div>
                 )}
                 {adults > 0 && (
@@ -1010,15 +1036,15 @@ function InvoiceDialog({
                     <div className="flex items-center gap-1">
                       <input
                         type="number" min={0} step="0.5"
-                        value={customAdultPrice}
-                        onChange={(e) => setCustomAdultPrice(Math.max(0, Number(e.target.value) || 0))}
+                        value={millimesToDt(customAdultPriceM)}
+                        onChange={(e) => setCustomAdultPriceM(dtToMillimes(Number(e.target.value) || 0))}
                         disabled={paid}
-                        className="w-20 border-b border-flamingo/40 bg-transparent text-center font-mono text-sm outline-none focus:border-flamingo disabled:opacity-50"
+                        className="w-20 border-b border-navy/40 bg-transparent text-center tabular-nums text-sm outline-none focus:border-navy/40 disabled:opacity-50"
                       />
-                      <span className="text-[10px] text-slate-400">DT</span>
+                      <span className="text-xs text-slate-400">DT</span>
                     </div>
-                    <span className="font-mono font-semibold text-flamingo shrink-0">
-                      {dt(adultUnitPrice * adults)}
+                    <span className="tabular-nums font-semibold text-coral-ink shrink-0">
+                      {dt(multiplyMillimes(customAdultPriceM, adults))}
                     </span>
                   </div>
                 )}
@@ -1030,99 +1056,99 @@ function InvoiceDialog({
                     <div className="flex items-center gap-1">
                       <input
                         type="number" min={0} step="0.5"
-                        value={customChildPrice}
-                        onChange={(e) => setCustomChildPrice(Math.max(0, Number(e.target.value) || 0))}
+                        value={millimesToDt(customChildPriceM)}
+                        onChange={(e) => setCustomChildPriceM(dtToMillimes(Number(e.target.value) || 0))}
                         disabled={paid}
-                        className="w-20 border-b border-amber-400/50 bg-transparent text-center font-mono text-sm outline-none focus:border-amber-500 disabled:opacity-50"
+                        className="w-20 border-b border-amber-400/50 bg-transparent text-center tabular-nums text-sm outline-none focus:border-amber-500 disabled:opacity-50"
                       />
-                      <span className="text-[10px] text-slate-400">DT</span>
+                      <span className="text-xs text-slate-400">DT</span>
                     </div>
-                    <span className="font-mono font-semibold text-amber-600 shrink-0">
-                      {dt(childUnitPrice * children)}
+                    <span className="tabular-nums font-semibold text-amber-600 shrink-0">
+                      {dt(multiplyMillimes(customChildPriceM, children))}
                     </span>
                   </div>
                 )}
               </>
             ) : (
-              <p className="text-sm opacity-50 text-center py-1">Aucune réservation pour cette table.</p>
+              <p className="text-sm text-muted-foreground text-center py-1">Aucune réservation pour cette table.</p>
             )}
           </div>
 
           {/* Consommation — prix éditable PAR ARTICLE */}
-          <div className="rounded-sm border border-black/5 bg-slate-50/60 p-4 space-y-2">
-            <div className="text-[10px] uppercase tracking-[0.3em] font-bold text-slate-500 border-b border-black/5 pb-2 mb-3">
+          <div className="rounded-lg border border-border bg-slate-50/60 p-4 space-y-2">
+            <div className="text-xs font-bold text-slate-500 border-b border-border pb-2 mb-3">
               Consommation — Extra / Boissons
             </div>
             {orderItems.length > 0 ? (
               <>
                 {orderItems.map((item, idx) => {
-                  const currentPrice = customItemPrices[idx] ?? norm(item.unit_price);
-                  const isModified = Math.abs(currentPrice - norm(item.unit_price)) > 0.001;
-                  const setPrice = (v: number) => {
-                    setCustomItemPrices((prev) => {
+                  const currentPriceM = customItemPricesM[idx] ?? unitPriceToMillimes(item.unit_price);
+                  const isModified = currentPriceM !== unitPriceToMillimes(item.unit_price);
+                  const setPriceM = (v: number) => {
+                    setCustomItemPricesM((prev) => {
                       const next = [...prev];
-                      while (next.length <= idx) next.push(norm(item.unit_price));
-                      next[idx] = Math.max(0, v);
+                      while (next.length <= idx) next.push(unitPriceToMillimes(item.unit_price));
+                      next[idx] = Math.max(0, Math.trunc(v));
                       return next;
                     });
                   };
                   return (
-                    <div key={idx} className="rounded-sm bg-white border border-black/5 p-2.5 space-y-1.5">
+                    <div key={idx} className="rounded-lg bg-white border border-border p-2.5 space-y-1.5">
                       <div className="flex justify-between text-sm">
                         <span className="text-slate-700 flex-1 min-w-0 truncate pr-2 font-medium">
                           {item.name}
                         </span>
-                        <span className="text-slate-400 shrink-0">×{norm(item.quantity)}</span>
+                        <span className="text-slate-400 shrink-0">×{item.quantity}</span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setPrice(currentPrice - 0.5)}
+                            onClick={() => setPriceM(currentPriceM - 500)}
                             disabled={paid}
-                            className="w-6 h-6 flex items-center justify-center text-amber-600 border border-black/10 rounded-sm hover:bg-amber-50 disabled:opacity-40"
+                            className="w-6 h-6 flex items-center justify-center text-amber-600 border border-border rounded-lg hover:bg-amber-50 disabled:opacity-40"
                           >−</button>
                           <input
                             type="number" min={0} step="0.5"
-                            value={currentPrice}
-                            onChange={(e) => setPrice(Number(e.target.value) || 0)}
+                            value={millimesToDt(currentPriceM)}
+                            onChange={(e) => setPriceM(dtToMillimes(Number(e.target.value) || 0))}
                             disabled={paid}
                             className={cn(
-                              'w-16 border-b bg-transparent text-center font-mono text-sm outline-none disabled:opacity-50',
-                              isModified ? 'border-red-400 text-red-600 font-bold' : 'border-flamingo/40 focus:border-flamingo',
+                              'w-16 border-b bg-transparent text-center tabular-nums text-sm outline-none disabled:opacity-50',
+                              isModified ? 'border-red-400 text-red-600 font-bold' : 'border-navy/40 focus:border-navy/40',
                             )}
                           />
                           <button
                             type="button"
-                            onClick={() => setPrice(currentPrice + 0.5)}
+                            onClick={() => setPriceM(currentPriceM + 500)}
                             disabled={paid}
-                            className="w-6 h-6 flex items-center justify-center text-amber-600 border border-black/10 rounded-sm hover:bg-amber-50 disabled:opacity-40"
+                            className="w-6 h-6 flex items-center justify-center text-amber-600 border border-border rounded-lg hover:bg-amber-50 disabled:opacity-40"
                           >+</button>
                           {isModified && !paid && (
                             <button
                               type="button"
-                              onClick={() => setPrice(norm(item.unit_price))}
+                              onClick={() => setPriceM(unitPriceToMillimes(item.unit_price))}
                               title="Réinitialiser au prix initial"
                               className="text-xs text-blue-500 hover:text-blue-700"
                             >↺</button>
                           )}
                         </div>
-                        <span className={cn('font-mono font-semibold shrink-0', isModified ? 'text-red-600' : 'text-slate-700')}>
-                          {dt(currentPrice * norm(item.quantity))}
+                        <span className={cn('tabular-nums font-semibold shrink-0', isModified ? 'text-red-600' : 'text-slate-700')}>
+                          {dt(lineTotalMillimes(currentPriceM, item.quantity))}
                         </span>
                       </div>
                       {isModified && (
-                        <div className="text-[10px] text-slate-400">
-                          Prix initial : {dt(norm(item.unit_price))} / unité
+                        <div className="text-xs text-slate-400">
+                          Prix initial : {dt(unitPriceToMillimes(item.unit_price))} / unité
                         </div>
                       )}
                     </div>
                   );
                 })}
-                <div className="flex items-center justify-between pt-2 border-t border-black/5">
+                <div className="flex items-center justify-between pt-2 border-t border-border">
                   <span className="text-sm text-slate-500 font-medium">Total consommation</span>
-                  <span className={cn('font-mono font-bold', orderTotal !== computedOrderTotal ? 'text-red-600' : 'text-slate-900')}>
-                    {dt(orderTotal)}
+                  <span className={cn('tabular-nums font-bold', orderTotalM !== computedOrderTotalM ? 'text-red-600' : 'text-slate-900')}>
+                    {dt(orderTotalM)}
                   </span>
                 </div>
               </>
@@ -1134,38 +1160,27 @@ function InvoiceDialog({
           </div>
 
           {/* Remise */}
-          <div className="rounded-sm border border-black/5 bg-slate-50/60 p-4 space-y-3">
-            <div className="text-[10px] uppercase tracking-[0.3em] font-bold text-slate-500 border-b border-black/5 pb-2">
+          <div className="rounded-lg border border-border bg-slate-50/60 p-4 space-y-3">
+            <div className="text-xs font-bold text-muted-foreground border-b border-border pb-2">
               Remise
             </div>
-            <div className="flex gap-2">
-              {DISCOUNT_OPTIONS.map((pct) => (
-                <button
-                  key={pct}
-                  type="button"
-                  onClick={() => toggleDiscount(pct)}
-                  className={cn(
-                    'flex-1 h-10 rounded-sm border text-sm font-bold transition-all',
-                    discountPercent === pct
-                      ? 'border-red-500 bg-red-500 text-white shadow-sm'
-                      : 'border-black/10 bg-white text-slate-700 hover:border-red-300 hover:text-red-600'
-                  )}
-                >
-                  {pct}%
-                </button>
-              ))}
-            </div>
+            <DiscountChips
+              value={discountPercent}
+              onChange={(pct) => toggleDiscount(pct)}
+              options={DISCOUNT_OPTIONS}
+              size="md"
+            />
             {discountPercent > 0 && (
-              <div className="flex justify-between text-sm text-red-600 font-medium">
+              <div className="flex justify-between text-sm text-error font-medium">
                 <span>Remise {discountPercent}% appliquée</span>
-                <span className="font-mono">− {discountAmount.toLocaleString('fr-FR')} DT</span>
+                <span className="tabular-nums">− {dt(discountAmountM)}</span>
               </div>
             )}
           </div>
 
           {/* Remarque */}
-          <div className="rounded-sm border border-black/5 bg-slate-50/60 p-4 space-y-2">
-            <div className="text-[10px] uppercase tracking-[0.3em] font-bold text-slate-500 border-b border-black/5 pb-2">
+          <div className="rounded-lg border border-border bg-slate-50/60 p-4 space-y-2">
+            <div className="text-xs font-bold text-slate-500 border-b border-border pb-2">
               Remarque
             </div>
             <textarea
@@ -1174,53 +1189,53 @@ function InvoiceDialog({
               placeholder="Note interne (ex: VIP, offert par l'établissement, problème signalé…)"
               rows={3}
               disabled={paid}
-              className="w-full resize-none border border-black/10 px-3 py-2 text-sm outline-none focus:border-flamingo bg-white disabled:opacity-50 disabled:bg-slate-50"
+              className="w-full resize-none border border-border px-3 py-2 text-sm outline-none focus:border-navy/40 bg-white disabled:opacity-50 disabled:bg-slate-50"
             />
           </div>
 
           {/* Total */}
-          <div className="rounded-sm border border-black/5 bg-slate-50/60 p-4 space-y-2">
-            <div className="text-[10px] uppercase tracking-[0.3em] font-bold text-slate-500 border-b border-black/5 pb-2 mb-3">
+          <div className="rounded-lg border border-border bg-slate-50/60 p-4 space-y-2">
+            <div className="text-xs font-bold text-slate-500 border-b border-border pb-2 mb-3">
               Récapitulatif
             </div>
             {adults > 0 && (
               <div className="flex justify-between text-sm">
                 <span className="text-slate-500">
-                  {adults}A × {dt(adultUnitPrice)}
+                  {adults}A × {dt(adultUnitPriceM)}
                 </span>
-                <span className="font-mono">{dt(adultUnitPrice * adults)}</span>
+                <span className="tabular-nums">{dt(multiplyMillimes(adultUnitPriceM, adults))}</span>
               </div>
             )}
             {children > 0 && (
               <div className="flex justify-between text-sm">
                 <span className="text-slate-500">
-                  {children}ENF × {dt(childUnitPrice)}
+                  {children}ENF × {dt(childUnitPriceM)}
                 </span>
-                <span className="font-mono text-amber-600">{dt(childUnitPrice * children)}</span>
+                <span className="tabular-nums text-amber-600">{dt(multiplyMillimes(childUnitPriceM, children))}</span>
               </div>
             )}
-            {orderTotal > 0 && (
+            {orderTotalM > 0 && (
               <div className="flex justify-between text-sm">
                 <span className="text-slate-500">Consommation</span>
-                <span className="font-mono">{dt(orderTotal)}</span>
+                <span className="tabular-nums">{dt(orderTotalM)}</span>
               </div>
             )}
             {discountPercent > 0 && (
               <>
-                <div className="flex justify-between text-sm text-slate-400 border-t border-black/5 pt-1.5">
+                <div className="flex justify-between text-sm text-slate-400 border-t border-border pt-1.5">
                   <span>Sous-total</span>
-                  <span className="font-mono">{dt(subtotal)}</span>
+                  <span className="tabular-nums">{dt(subtotalM)}</span>
                 </div>
                 <div className="flex justify-between text-sm text-red-500 font-medium">
                   <span>Remise {discountPercent}%</span>
-                  <span className="font-mono">− {dt(discountAmount)}</span>
+                  <span className="tabular-nums">− {dt(discountAmountM)}</span>
                 </div>
               </>
             )}
-            <div className="flex justify-between font-bold pt-2 border-t border-black/10">
-              <span className="uppercase tracking-wider text-[11px]">Total net</span>
-              <span className="font-mono text-xl" style={{ color: '#F59B35' }}>
-                {dt(finalTotal)}
+            <div className="flex justify-between font-bold pt-2 border-t border-border">
+              <span className="text-xs">Total net</span>
+              <span className="tabular-nums text-xl" style={{ color: '#F59B35' }}>
+                {dt(finalTotalM)}
               </span>
             </div>
           </div>
@@ -1233,7 +1248,7 @@ function InvoiceDialog({
               type="button"
               onClick={handleVoidPayment}
               disabled={isVoiding}
-              className="w-full h-9 text-[10px] uppercase font-bold tracking-[0.2em] text-red-600 border border-red-200 hover:bg-red-50 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              className="w-full h-9 text-xs font-bold text-red-600 border border-red-200 hover:bg-red-50 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {isVoiding ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
               ⚠ Annuler le paiement
@@ -1242,11 +1257,11 @@ function InvoiceDialog({
         )}
 
         {/* Footer buttons */}
-        <div className="flex gap-3 p-4 border-t border-black/5 bg-slate-50/40 shrink-0">
+        <div className="flex gap-3 p-4 border-t border-border bg-slate-50/40 shrink-0">
           <button
             type="button"
             onClick={handlePrint}
-            className="flex-1 flex items-center justify-center gap-2 h-11 border border-black/15 bg-white hover:bg-slate-50 text-slate-700 text-[10px] uppercase font-bold tracking-[0.2em] transition-colors"
+            className="flex-1 flex items-center justify-center gap-2 h-11 border border-black/15 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors"
           >
             <Printer className="h-4 w-4" />
             Imprimer (×2)
@@ -1257,10 +1272,10 @@ function InvoiceDialog({
             onClick={handlePay}
             disabled={isPaying || paid}
             className={cn(
-              'flex-1 flex items-center justify-center gap-2 h-11 text-[10px] uppercase font-bold tracking-[0.2em] transition-colors',
+              'flex-1 flex items-center justify-center gap-2 h-11 text-xs font-bold transition-colors',
               paid
                 ? 'bg-green-100 text-green-700 border border-green-300 cursor-default'
-                : 'bg-flamingo text-white hover:bg-flamingo/90 disabled:opacity-60 disabled:cursor-not-allowed'
+                : 'bg-navy text-white hover:bg-navy-light disabled:opacity-60 disabled:cursor-not-allowed'
             )}
           >
             {isPaying ? <Loader2 className="h-4 w-4 animate-spin" /> :
@@ -1389,15 +1404,15 @@ export default function Payment() {
     <div className="space-y-6 text-navy">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-3xl font-serif tracking-tight">Paiement</h2>
-          <p className="text-[11px] uppercase tracking-[0.35em] opacity-50 font-bold">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">Paiement</h1>
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
             Factures et règlement par table
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowWalkIn(true)}
-          className="inline-flex items-center gap-2 h-11 px-5 bg-flamingo text-white text-[10px] uppercase font-bold tracking-[0.2em] hover:bg-flamingo/90 transition-colors shrink-0 mt-2 sm:mt-0"
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-navy px-4 text-sm font-medium text-white transition-colors hover:bg-navy-light"
         >
           <UserPlus className="h-4 w-4" />
           Sans réservation
@@ -1405,15 +1420,15 @@ export default function Payment() {
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap gap-3 text-[10px] uppercase tracking-[0.2em] font-bold">
+      <div className="flex flex-wrap gap-3 text-xs font-bold">
         {[
           { color: 'border-yellow-400 bg-yellow-50', label: 'Réservation' },
-          { color: 'border-flamingo/40 bg-flamingo/5',     label: 'Commande' },
+          { color: 'border-navy/40 bg-navy-soft/50',     label: 'Commande' },
           { color: 'border-green-400 bg-green-50',   label: 'Les deux' },
           { color: 'border-slate-300 bg-slate-100',  label: 'Payé' },
         ].map(({ color, label }) => (
           <div key={label} className="flex items-center gap-1.5">
-            <div className={cn('h-3 w-3 rounded-sm border-2', color)} />
+            <div className={cn('h-3 w-3 rounded-lg border-2', color)} />
             <span className="text-slate-500">{label}</span>
           </div>
         ))}
@@ -1423,10 +1438,10 @@ export default function Payment() {
       {positions.filter((p) => p.available !== false).length > 0 && (
         <div className="flex flex-wrap gap-2">
           {positions.filter((p) => p.available !== false).map((pos) => (
-            <div key={pos.id} className="text-[10px] border border-black/5 bg-white px-3 py-1.5 rounded-sm">
+            <div key={pos.id} className="text-xs border border-border bg-white px-3 py-1.5 rounded-lg">
               <span className="font-semibold text-slate-700">{pos.type}</span>
-              <span className="text-flamingo ml-2 font-mono font-bold">{norm(pos.price).toLocaleString('fr-FR')} DT/A</span>
-              <span className="text-amber-600 ml-1.5 font-mono font-bold">{norm(pos.childPrice).toLocaleString('fr-FR')} DT/ENF</span>
+              <span className="text-coral-ink ml-2 tabular-nums font-bold">{norm(pos.price).toLocaleString('fr-FR')} DT/A</span>
+              <span className="text-amber-600 ml-1.5 tabular-nums font-bold">{norm(pos.childPrice).toLocaleString('fr-FR')} DT/ENF</span>
             </div>
           ))}
         </div>
@@ -1437,14 +1452,14 @@ export default function Payment() {
         {visiblePositions.map((position) => {
           const zoneName = position.type.trim();
           return (
-            <section key={position.id} className="rounded-sm border border-black/5 bg-white p-5 space-y-4">
-              <div className="flex items-center gap-3 border-b border-black/5 pb-3">
-                <Layers className="h-4 w-4 text-flamingo" />
+            <section key={position.id} className="rounded-lg border border-border bg-white p-5 space-y-4">
+              <div className="flex items-center gap-3 border-b border-border pb-3">
+                <Layers className="h-4 w-4 text-coral-ink" />
                 <span className="text-sm font-semibold text-slate-900">{zoneName}</span>
-                <div className="ml-auto flex items-center gap-3 text-[10px] font-mono font-bold">
-                  <span className="text-flamingo">{norm(position.price).toLocaleString('fr-FR')} DT/A</span>
+                <div className="ml-auto flex items-center gap-3 text-xs tabular-nums font-bold">
+                  <span className="text-coral-ink">{norm(position.price).toLocaleString('fr-FR')} DT/A</span>
                   <span className="text-amber-600">{norm(position.childPrice).toLocaleString('fr-FR')} DT/ENF</span>
-                  <span className="text-slate-400 font-normal uppercase tracking-widest">{position.count} tables</span>
+                  <span className="text-slate-400 font-normal">{position.count} tables</span>
                 </div>
               </div>
 
@@ -1462,7 +1477,7 @@ export default function Payment() {
                       paid:        'border-slate-300 bg-slate-100 text-slate-400 cursor-default',
                       both:        'border-green-400 bg-green-50 hover:bg-green-100 text-green-900',
                       reservation: 'border-yellow-400 bg-yellow-50 hover:bg-yellow-100 text-yellow-900',
-                      order:       'border-flamingo/40 bg-flamingo/5 hover:bg-flamingo/10 text-slate-800',
+                      order:       'border-navy/40 bg-navy-soft/50 hover:bg-navy-soft/60 text-slate-800',
                       empty:       'border-black/8 bg-white hover:border-black/15 hover:bg-slate-50 text-slate-400',
                     }[variant];
 
@@ -1472,13 +1487,13 @@ export default function Payment() {
                         type="button"
                         onClick={() => setSelectedTable(tableLabel)}
                         className={cn(
-                          'flex flex-col items-center justify-center gap-0.5 rounded-sm border p-2 transition-all duration-150 min-h-[60px]',
+                          'flex flex-col items-center justify-center gap-0.5 rounded-lg border p-2 transition-all duration-150 min-h-[60px]',
                           colorClass,
                         )}
                       >
                         <span className="text-sm font-bold">{idx + 1}</span>
                         {adultCount !== null && (
-                          <span className="text-[9px] font-semibold leading-none opacity-80">
+                          <span className="text-xs font-semibold leading-none opacity-80">
                             {adultCount}A·{childCount}E
                           </span>
                         )}
@@ -1491,14 +1506,14 @@ export default function Payment() {
                   })}
                 </div>
               ) : (
-                <p className="text-sm opacity-40 text-center py-2">Aucune table configurée.</p>
+                <p className="text-sm text-muted-foreground text-center py-2">Aucune table configurée.</p>
               )}
             </section>
           );
         })}
 
         {visiblePositions.length === 0 && (
-          <div className="rounded-sm border border-dashed border-black/10 p-10 text-center text-sm opacity-50">
+          <div className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
             Aucune position configurée dans Menus &amp; Tables.
           </div>
         )}
