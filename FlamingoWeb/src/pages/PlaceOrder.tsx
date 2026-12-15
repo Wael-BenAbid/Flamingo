@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, ConciergeBell, Loader2, Search, SendHorizona
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PriceText } from '@/components/ui/price-text';
-import { EmptyState } from '@/components/ui/page';
+import { EmptyState, Segmented } from '@/components/ui/page';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -14,6 +14,9 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { MenuItemCard, PalmLeaf, TableTile } from '@/components/orders/OrderPieces';
+import { FloorPlan } from '@/components/orders/FloorPlan';
+import { TABLE_STATUS } from '@/components/orders/table-status';
+import { resolveLayout } from '@/lib/floor-plan';
 import { cn } from '@/lib/utils';
 import { useAuth } from '../context/AuthContext';
 import { useFirestore } from '../hooks/useFirestore';
@@ -27,6 +30,8 @@ interface PositionCategory {
   price?: number;
   display_order?: number;
   available?: boolean;
+  /** Saved floor plan, see lib/floor-plan. */
+  layout?: unknown;
 }
 
 interface ConfirmedReservation {
@@ -140,6 +145,7 @@ export default function PlaceOrder() {
   const [confirmedReservations, setConfirmedReservations] = useState<ConfirmedReservation[]>([]);
   const [exceedWarning, setExceedWarning] = useState<string | null>(null);
   const [tableSearch, setTableSearch] = useState('');
+  const [tableView, setTableView] = useState<'list' | 'plan'>('list');
   const [activeCategory, setActiveCategory] = useState('all');
   const [collapsedZones, setCollapsedZones] = useState<Set<string>>(() => new Set());
 
@@ -580,6 +586,7 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
           return {
             id: position.id,
             name: zone,
+            layout: resolveLayout(normalizeNumber(position.count), position.layout),
             tables: Array.from({ length: normalizeNumber(position.count) }, (_, i) => ({
               label: `${zone} ${i + 1}`,
               number: String(i + 1),
@@ -590,6 +597,7 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
         ? [{
             id: 'fallback',
             name: 'Tables',
+            layout: null,
             tables: fallbackTableLabels.map((label) => ({ label, number: label.replace('Table ', '') })),
           }]
         : []
@@ -637,8 +645,20 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
         {/* ── Tables ── */}
         <section aria-labelledby="tables-title" className="rounded-2xl border border-border bg-card p-4 sm:p-5 lg:col-span-5 xl:col-span-4">
-          <h2 id="tables-title" className="text-lg font-bold">Tables</h2>
-          <p className="text-sm text-muted-foreground">Choisissez la table à servir</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="tables-title" className="text-lg font-bold">Tables</h2>
+              <p className="text-sm text-muted-foreground">Choisissez la table à servir</p>
+            </div>
+            {visiblePositions.length > 0 && (
+              <Segmented
+                label="Affichage des tables"
+                value={tableView}
+                onChange={setTableView}
+                options={[{ value: 'list', label: 'Liste' }, { value: 'plan', label: 'Plan' }]}
+              />
+            )}
+          </div>
 
           <div className="relative mt-4">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -651,6 +671,17 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
               className="h-11 pl-10"
             />
           </div>
+
+          {tableView === 'plan' && (
+            <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground" aria-label="Légende du plan">
+              {(['free', 'reserved', 'occupied'] as const).map((status) => (
+                <li key={status} className="flex items-center gap-1.5">
+                  <span className={cn('h-3.5 w-3.5 rounded border', TABLE_STATUS[status].tile)} aria-hidden="true" />
+                  {TABLE_STATUS[status].label}
+                </li>
+              ))}
+            </ul>
+          )}
 
           <div className="mt-2 divide-y divide-border/70">
             {shownGroups.map((group) => {
@@ -670,7 +701,17 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
                     </span>
                   </button>
                   {open && (
-                    group.shown.length > 0 ? (
+                    group.shown.length > 0 && tableView === 'plan' && group.layout ? (
+                      <div className="pb-2 pt-1">
+                        <FloorPlan
+                          area={group.name}
+                          layout={Object.fromEntries(Object.entries(group.layout).filter(([n]) => group.shown.some((t) => t.number === n)))}
+                          selected={selectedTable}
+                          statusOf={getTableStatus}
+                          onSelect={handleTableSelect}
+                        />
+                      </div>
+                    ) : group.shown.length > 0 ? (
                       <div className="grid grid-cols-3 gap-2 pb-2 pt-1 sm:grid-cols-5 lg:grid-cols-3">
                         {group.shown.map((table) => (
                           <TableTile

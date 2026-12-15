@@ -156,6 +156,58 @@ async function login(context, email = 'admin@flamingo.test') {
     await expect(page.getByText(/Commande (envoyée en cuisine|mise à jour)/)).toBeVisible({ timeout: 15000 });
   });
 
+  await check('Plan de salle: glisser, toucher, clavier, enregistrer, puis relu dans la commande', async () => {
+    await page.goto(`${baseUrl}/menu-tables`);
+    const plan = page.getByRole('group', { name: 'Modifier le plan Transat' });
+    const table = (n) => plan.getByRole('button', { name: new RegExp(`^Transat ${n},`) });
+    const save = page.getByRole('button', { name: 'Enregistrer le plan' });
+    await expect(table(1)).toBeVisible();
+    await page.getByRole('button', { name: 'Disposition par défaut' }).click();
+
+    // Drag table 1 onto an empty cell.
+    const target = plan.getByRole('button', { name: 'Placer ici : rangée 2, colonne 6' });
+    await table(1).scrollIntoViewIfNeeded();
+    const from = await table(1).boundingBox();
+    const to = await target.boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect(table(1)).toHaveAccessibleName('Transat 1, rangée 2, colonne 6');
+
+    // Tap table 2, then tap a cell.
+    await table(2).click();
+    await plan.getByRole('button', { name: 'Placer ici : rangée 1, colonne 1' }).click();
+    await expect(table(2)).toHaveAccessibleName('Transat 2, rangée 1, colonne 1');
+
+    // Keyboard: table 3 one cell to the right.
+    const before = await table(3).getAttribute('aria-label');
+    await table(3).focus();
+    await page.keyboard.press('ArrowRight');
+    const col = Number(before.match(/colonne (\d+)/)[1]);
+    await expect(table(3)).toHaveAccessibleName(before.replace(/colonne \d+/, `colonne ${col + 1}`));
+
+    await save.click();
+    await expect(page.getByText('Plan enregistré')).toBeVisible();
+    await expect(save).toBeDisabled();
+    await page.reload();
+    await expect(table(1)).toHaveAccessibleName('Transat 1, rangée 2, colonne 6');
+
+    // Another area keeps its own numbers and plan.
+    await page.getByRole('group', { name: 'Espace à modifier' }).getByRole('button', { name: 'Cabane' }).click();
+    await expect(page.getByRole('group', { name: 'Modifier le plan Cabane' }).getByRole('button', { name: /^Cabane \d/ })).toHaveCount(6);
+
+    // The order screen shows the same plan and can pick a table from it.
+    await page.goto(`${baseUrl}/place-order`);
+    await page.getByRole('radio', { name: 'Plan' }).click();
+    const readOnly = page.getByRole('group', { name: 'Plan Transat' });
+    const one = readOnly.getByRole('button', { name: /^Transat 1,/ });
+    await expect(one).toBeVisible();
+    expect(await one.evaluate((el) => `${el.style.gridColumnStart}/${el.style.gridRowStart}`)).toBe('6/2');
+    await one.click();
+    await expect(page.getByRole('region', { name: 'Commande en cours' })).toContainText('Transat 1');
+  });
+
   await check('Paiement: titre et légende', async () => {
     await page.goto(`${baseUrl}/payment`);
     await expect(page.getByRole('heading', { name: 'Paiement' })).toBeVisible();

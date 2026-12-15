@@ -7,6 +7,8 @@ import { useFirestore } from '../hooks/useFirestore';
 import { db } from '../lib/firebase';
 import { USER_ROLES } from '../../shared/constants';
 import { confirmAction, toast } from '@/components/ui/feedback';
+import { FloorPlanManager } from '@/components/orders/FloorPlanManager';
+import type { PlanLayout } from '@/lib/floor-plan';
 
 interface MenuCategory {
   id: string;
@@ -31,6 +33,8 @@ interface Position {
   childPrice: number;
   display_order?: number;
   available?: boolean;
+  /** Saved floor plan, see lib/floor-plan. */
+  layout?: PlanLayout;
 }
 
 interface AppConfigDoc {
@@ -335,6 +339,14 @@ export default function MenuAndTablesManagement() {
         <div className="border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">
           {firestoreError}
         </div>
+      )}
+
+      {/* Firestore rules let only admins write areas. */}
+      {role === USER_ROLES.ADMIN && positions.length > 0 && (
+        <FloorPlanManager
+          areas={positions}
+          onSave={(id, layout) => update<Position>('positions', id, { layout })}
+        />
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">

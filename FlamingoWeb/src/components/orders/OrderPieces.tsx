@@ -1,16 +1,7 @@
 import { CakeSlice, CupSoda, Minus, Plus, Salad, Sparkles, Utensils, type LucideIcon } from 'lucide-react';
 import { PriceText } from '@/components/ui/price-text';
 import { cn } from '@/lib/utils';
-
-export type OrderTableStatus = 'free' | 'occupied' | 'to-pay' | 'reserved' | 'cleaning';
-
-const TABLE_STATUS: Record<OrderTableStatus, { label: string; tile: string; text: string }> = {
-  free: { label: 'Libre', tile: 'border-success/25 bg-success-soft hover:border-success', text: 'text-success-ink' },
-  occupied: { label: 'Occupée', tile: 'border-navy/15 bg-navy-soft hover:border-navy/50', text: 'text-navy' },
-  reserved: { label: 'Réservée', tile: 'border-coral/40 bg-coral-soft hover:border-coral', text: 'text-coral-ink' },
-  'to-pay': { label: 'À payer', tile: 'border-warning/30 bg-warning-soft hover:border-warning', text: 'text-warning-ink' },
-  cleaning: { label: 'Nettoyage', tile: 'border-border bg-muted hover:border-foreground/30', text: 'text-muted-foreground' },
-};
+import { TABLE_STATUS, type OrderTableStatus } from './table-status';
 
 /** Table with two chairs; drawn here because the icon set has no equivalent. */
 function TableGlyph({ className }: { className?: string }) {
