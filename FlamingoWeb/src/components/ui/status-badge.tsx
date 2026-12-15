@@ -7,116 +7,39 @@ export type InventoryStatus = "ok" | "low" | "critical"
 export type StatusType = TableStatus | KitchenStatus | InventoryStatus
 
 interface StatusConfig {
-  bg: string
-  text: string
-  darkBg: string
-  darkText: string
-  icon?: string
+  label: string
+  /** Soft background + ink text, from the theme's status palette. */
+  badge: string
+  /** Solid dot colour. */
+  dot: string
 }
 
 const tableStatusConfig: Record<TableStatus, StatusConfig> = {
-  free: {
-    bg: "bg-success-light",
-    text: "text-success",
-    darkBg: "bg-success-dark",
-    darkText: "text-success",
-    icon: "✓",
-  },
-  occupied: {
-    bg: "bg-primary-container",
-    text: "text-primary",
-    darkBg: "bg-[var(--color-primary-container)]",
-    darkText: "text-primary",
-    icon: "👥",
-  },
-  "to-pay": {
-    bg: "bg-warning-light",
-    text: "text-warning",
-    darkBg: "bg-warning-dark",
-    darkText: "text-warning",
-    icon: "💰",
-  },
-  reserved: {
-    bg: "bg-secondary-container",
-    text: "text-secondary",
-    darkBg: "bg-secondary",
-    darkText: "text-secondary-container",
-    icon: "📅",
-  },
-  cleaning: {
-    bg: "bg-surface-variant",
-    text: "text-on-surface-variant",
-    darkBg: "bg-surface-variant",
-    darkText: "text-on-surface-variant",
-    icon: "🧹",
-  },
+  free: { label: "Libre", badge: "bg-success-soft text-success-ink", dot: "bg-success" },
+  occupied: { label: "Occupée", badge: "bg-navy-soft text-navy", dot: "bg-navy" },
+  "to-pay": { label: "À payer", badge: "bg-warning-soft text-warning-ink", dot: "bg-warning" },
+  reserved: { label: "Réservée", badge: "bg-coral-soft text-coral-ink", dot: "bg-coral" },
+  cleaning: { label: "Nettoyage", badge: "bg-muted text-muted-foreground", dot: "bg-muted-foreground/60" },
 }
 
 const kitchenStatusConfig: Record<KitchenStatus, StatusConfig> = {
-  pending: {
-    bg: "bg-warning-light",
-    text: "text-warning",
-    darkBg: "bg-warning-dark",
-    darkText: "text-warning",
-    icon: "⏳",
-  },
-  preparing: {
-    bg: "bg-primary-container",
-    text: "text-primary",
-    darkBg: "bg-[var(--color-primary-container)]",
-    darkText: "text-primary",
-    icon: "🍳",
-  },
-  ready: {
-    bg: "bg-success-light",
-    text: "text-success",
-    darkBg: "bg-success-dark",
-    darkText: "text-success",
-    icon: "✅",
-  },
-  served: {
-    bg: "bg-secondary-container",
-    text: "text-secondary",
-    darkBg: "bg-secondary",
-    darkText: "text-secondary-container",
-    icon: "🍽️",
-  },
-  cancelled: {
-    bg: "bg-error-light",
-    text: "text-error",
-    darkBg: "bg-error-dark",
-    darkText: "text-error",
-    icon: "❌",
-  },
+  pending: { label: "En attente", badge: "bg-warning-soft text-warning-ink", dot: "bg-warning" },
+  preparing: { label: "En préparation", badge: "bg-navy-soft text-navy", dot: "bg-navy" },
+  ready: { label: "Prête", badge: "bg-success-soft text-success-ink", dot: "bg-success" },
+  served: { label: "Servie", badge: "bg-muted text-muted-foreground", dot: "bg-muted-foreground/60" },
+  cancelled: { label: "Annulée", badge: "bg-error-soft text-error-ink", dot: "bg-error" },
 }
 
 const inventoryStatusConfig: Record<InventoryStatus, StatusConfig> = {
-  ok: {
-    bg: "bg-success-light",
-    text: "text-success",
-    darkBg: "bg-success-dark",
-    darkText: "text-success",
-    icon: "✓",
-  },
-  low: {
-    bg: "bg-warning-light",
-    text: "text-warning",
-    darkBg: "bg-warning-dark",
-    darkText: "text-warning",
-    icon: "⚠",
-  },
-  critical: {
-    bg: "bg-error-light",
-    text: "text-error",
-    darkBg: "bg-error-dark",
-    darkText: "text-error",
-    icon: "🚨",
-  },
+  ok: { label: "En stock", badge: "bg-success-soft text-success-ink", dot: "bg-success" },
+  low: { label: "Stock bas", badge: "bg-warning-soft text-warning-ink", dot: "bg-warning" },
+  critical: { label: "Critique", badge: "bg-error-soft text-error-ink", dot: "bg-error" },
 }
 
-export interface StatusBadgeProps {
+interface StatusBadgeProps {
   status: StatusType
   size?: "sm" | "md" | "lg"
+  /** Shows a coloured dot before the label. */
   showIcon?: boolean
   dotOnly?: boolean
   className?: string
@@ -129,51 +52,22 @@ export function StatusBadge({
   dotOnly = false,
   className,
 }: StatusBadgeProps) {
-  let config: StatusConfig
-
-  if (["free", "occupied", "to-pay", "reserved", "cleaning"].includes(status)) {
-    config = tableStatusConfig[status as TableStatus]
-  } else if (["pending", "preparing", "ready", "served", "cancelled"].includes(status)) {
-    config = kitchenStatusConfig[status as KitchenStatus]
-  } else {
-    config = inventoryStatusConfig[status as InventoryStatus]
-  }
+  const config: StatusConfig =
+    (tableStatusConfig as Record<string, StatusConfig>)[status] ??
+    (kitchenStatusConfig as Record<string, StatusConfig>)[status] ??
+    (inventoryStatusConfig as Record<string, StatusConfig>)[status]
 
   const sizeClasses = {
-    sm: "px-2 py-0.5 text-xs gap-1",
-    md: "px-3 py-1 text-sm gap-1.5",
-    lg: "px-4 py-1.5 text-base gap-2",
-  }
-
-  const dotSize = {
-    sm: "w-1.5 h-1.5",
-    md: "w-2 h-2",
-    lg: "w-2.5 h-2.5",
+    sm: "h-6 px-2 text-xs gap-1.5",
+    md: "h-7 px-2.5 text-sm gap-1.5",
+    lg: "h-8 px-3 text-sm gap-2",
   }
 
   if (dotOnly) {
     return (
-      <span
-        className={cn(
-          "inline-flex items-center",
-          sizeClasses[size],
-          className
-        )}
-        style={{
-          "--dot-bg": `var(--status-${status}-bg)`,
-          "--dot-text": `var(--status-${status}-text)`,
-        } as React.CSSProperties}
-      >
-        <span
-          className={cn(
-            "rounded-full",
-            dotSize[size],
-            "bg-[var(--dot-bg)] dark:bg-[var(--dot-bg-dark)]"
-          )}
-          style={{
-            backgroundColor: `var(--status-${status}-bg)`,
-          } as React.CSSProperties}
-        />
+      <span className={cn("inline-flex items-center", className)} title={config.label}>
+        <span className={cn("h-2.5 w-2.5 rounded-full", config.dot)} aria-hidden="true" />
+        <span className="sr-only">{config.label}</span>
       </span>
     )
   }
@@ -181,29 +75,14 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center font-medium rounded-full border",
+        "inline-flex items-center whitespace-nowrap rounded-full font-semibold",
         sizeClasses[size],
+        config.badge,
         className
       )}
-      style={{
-        "--status-bg": `var(--status-${status}-bg)`,
-        "--status-text": `var(--status-${status}-text)`,
-        "--status-bg-dark": `var(--status-${status}-bg-dark)`,
-        "--status-text-dark": `var(--status-${status}-text-dark)`,
-      } as React.CSSProperties}
     >
-      {showIcon && config.icon && (
-        <span className="text-base" aria-hidden="true">{config.icon}</span>
-      )}
-      <span
-        className="dark:bg-[var(--status-bg-dark)] dark:text-[var(--status-text-dark)]"
-        style={{
-          backgroundColor: `var(--status-${status}-bg)`,
-          color: `var(--status-${status}-text)`,
-        } as React.CSSProperties}
-      >
-        {status.charAt(0).toUpperCase() + status.slice(1).replace("-", " ")}
-      </span>
+      {showIcon && <span className={cn("h-1.5 w-1.5 rounded-full", config.dot)} aria-hidden="true" />}
+      {config.label}
     </span>
   )
 }

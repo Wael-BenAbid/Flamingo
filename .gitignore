@@ -5,6 +5,7 @@ coverage/
 *.log
 .env*
 !.env.example
+!FlamingoWeb/.env.emulators
 
 # ── Secrets Firebase (NE JAMAIS COMMITER) ────────────────────
 firebase-applet-config.json

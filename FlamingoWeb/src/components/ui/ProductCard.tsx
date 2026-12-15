@@ -185,7 +185,7 @@ export function ProductCard({
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
             <p
-              className="text-xs font-semibold uppercase tracking-[0.12em] mb-1"
+              className="text-xs font-semibold mb-1"
               style={{ color: T.mist }}
             >
               {category}
@@ -200,7 +200,7 @@ export function ProductCard({
 
           {/* Status badge */}
           <span
-            className="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full"
+            className="shrink-0 text-xs font-bold px-2.5 py-1 rounded-full"
             style={{
               background: `${statusColor}1A`,  /* 10% opacity */
               color: statusColor,
@@ -214,7 +214,7 @@ export function ProductCard({
         {/* Stock quantity */}
         <div className="mt-4 flex items-end justify-between">
           <div>
-            <span className="text-3xl font-black" style={{ color: T.pearl }}>
+            <span className="text-3xl font-bold" style={{ color: T.pearl }}>
               {stock}
             </span>
             <span className="ml-1.5 text-sm" style={{ color: T.mist }}>

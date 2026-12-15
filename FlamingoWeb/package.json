@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "dev:custom": "node dev-server.mjs",
+    "emulators": "firebase --config ../firebase.json emulators:start --only auth,firestore --project demo-flamingo",
+    "seed:emulators": "node scripts/seed-emulator.mjs",
+    "dev:emulators": "vite --mode emulators",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
@@ -15,6 +18,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",
+    "@fontsource-variable/manrope": "^5.3.2",
     "@radix-ui/react-alert-dialog": "^1.0.5",
     "@radix-ui/react-checkbox": "^1.0.4",
     "@radix-ui/react-dialog": "^1.1.1",

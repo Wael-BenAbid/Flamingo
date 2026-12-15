@@ -210,20 +210,22 @@ export default function Reservations() {
       {/* ── Page header ───────────────────────────────────────────── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-bold text-foreground">
-            Gestion des Réservations
-          </h2>
-          <p className="text-foreground/60 text-sm mt-1">
-            {format(selectedMonth, 'MMMM yyyy', { locale: fr })}
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">
+            Réservations
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground first-letter:uppercase sm:text-base">
+            {selectedDay
+              ? format(new Date(`${selectedDay}T00:00:00`), 'EEEE d MMMM yyyy', { locale: fr })
+              : format(selectedMonth, 'MMMM yyyy', { locale: fr })}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Day / Month picker */}
           {selectedDay && (
             <button
               onClick={clearDayFilter}
-              className="h-10 px-4 rounded-xl text-[11px] font-bold uppercase tracking-widest border border-border text-foreground/50 hover:text-foreground flex items-center gap-1.5 transition-colors"
+              className="flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               <X className="w-3.5 h-3.5" />
               Tout le mois
@@ -234,7 +236,7 @@ export default function Reservations() {
               render={
                 <Button
                   variant="outline"
-                  className="h-10 px-4 rounded-xl text-[11px] font-bold uppercase tracking-widest border-border text-foreground/60 hover:text-foreground flex items-center gap-2"
+                  className="gap-2"
                 >
                   <CalendarIcon className="w-3.5 h-3.5" />
                   {selectedDay
@@ -257,7 +259,7 @@ export default function Reservations() {
               <div className="p-2 border-t flex gap-2">
                 <Button
                   size="sm"
-                  className="flex-1 text-[10px] uppercase tracking-widest"
+                  className="flex-1"
                   onClick={() => { setSelectedDay(format(startOfToday(), 'yyyy-MM-dd')); setSelectedMonth(startOfToday()); }}
                 >
                   Aujourd'hui
@@ -266,7 +268,7 @@ export default function Reservations() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="flex-1 text-[10px] uppercase tracking-widest"
+                    className="flex-1"
                     onClick={clearDayFilter}
                   >
                     Tout le mois
@@ -280,22 +282,17 @@ export default function Reservations() {
           <Dialog open={isDialogOpen} onOpenChange={(o) => { if (!o) closeDialog(); }}>
             <DialogTrigger
               render={
-                <motion.button
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.96 }}
-                  onClick={openCreate}
-                  className="h-10 px-6 rounded-xl text-[11px] font-bold uppercase tracking-widest flex items-center gap-2 bg-primary text-white shadow-sm hover:bg-primary/90 transition-colors"
-                >
+                <Button onClick={openCreate} className="gap-2">
                   <Plus className="w-4 h-4" />
-                  Réservation
-                </motion.button>
+                  Nouvelle réservation
+                </Button>
               }
             />
 
             {/* ── Dialog content (form) ──────────────────────────── */}
-            <DialogContent className="max-w-lg rounded-2xl p-6 bg-card border border-border">
+            <DialogContent className="sm:max-w-lg">
               <DialogHeader>
-                <DialogTitle className="text-xl font-bold text-foreground">
+                <DialogTitle>
                   {editingId ? 'Modifier la réservation' : 'Nouvelle réservation'}
                 </DialogTitle>
               </DialogHeader>
@@ -346,14 +343,14 @@ export default function Reservations() {
 
                 {/* Occupied positions panel */}
                 <div className="col-span-3 rounded-xl px-4 py-3 bg-muted border border-border">
-                  <p className="text-[10px] uppercase tracking-widest font-bold mb-2 text-muted-foreground">
+                  <p className="text-xs font-bold mb-2 text-muted-foreground">
                     Positions occupées ce jour
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {occupiedNumbers.length > 0 ? occupiedNumbers.map((n) => (
                       <span
                         key={n}
-                        className="rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider bg-red-50 text-red-600 border border-red-200"
+                        className="rounded-full px-3 py-1 text-xs font-bold bg-red-50 text-red-600 border border-red-200"
                       >
                         N°{n} occupé
                       </span>
@@ -364,7 +361,7 @@ export default function Reservations() {
                     )}
                   </div>
                   {selectedPositionType && availableNumbers.length === 0 && (
-                    <p className="mt-2 text-[11px] font-bold uppercase tracking-widest text-destructive">
+                    <p className="mt-2 text-xs font-bold text-destructive">
                       Liste d'attente — toutes les positions sont réservées
                     </p>
                   )}
@@ -390,14 +387,14 @@ export default function Reservations() {
                       </SelectContent>
                     </Select>
                   ) : (
-                    <div className="rounded-lg px-3 py-2 text-[11px] font-bold bg-accent/10 border border-accent/20 text-foreground/60">
+                    <div className="rounded-lg px-3 py-2 text-xs font-bold bg-accent/10 border border-accent/20 text-foreground/60">
                       Aucun N° disponible
                     </div>
                   )}
                 </FormField>
 
                 <div className="col-span-2 space-y-1">
-                  <Label className="text-[10px] uppercase font-bold text-muted-foreground">Notes</Label>
+                  <Label className="text-xs font-bold text-muted-foreground">Notes</Label>
                   <Textarea
                     value={formData.notes ?? ''}
                     onChange={(e) => patch({ notes: e.target.value })}
@@ -405,7 +402,7 @@ export default function Reservations() {
                   />
                 </div>
                 <div className="flex flex-col justify-end rounded-xl px-3 py-2 bg-muted border border-border">
-                  <p className="text-[9px] uppercase tracking-widest font-bold text-muted-foreground">Groupe</p>
+                  <p className="text-xs font-bold text-muted-foreground">Groupe</p>
                   <p className="text-sm font-bold text-foreground">
                     {formData.adults ?? 0} AD • {formData.children ?? 0} ENF
                   </p>
@@ -416,7 +413,7 @@ export default function Reservations() {
                 <Button
                   variant="outline"
                   onClick={closeDialog}
-                  className="rounded-xl uppercase text-[10px] font-bold h-11 px-8"
+                 
                 >
                   Annuler
                 </Button>
@@ -424,7 +421,7 @@ export default function Reservations() {
                   whileTap={{ scale: 0.96 }}
                   onClick={handleSubmit}
                   disabled={isSubmitting}
-                  className="h-11 px-8 rounded-xl uppercase text-[10px] font-bold disabled:opacity-50 bg-primary text-white hover:bg-primary/90 transition-colors"
+                  className="h-11 px-8 rounded-xl text-xs font-bold disabled:opacity-50 bg-primary text-white hover:bg-primary/90 transition-colors"
                 >
                   {isSubmitting ? '…' : editingId ? 'Enregistrer' : 'Confirmer'}
                 </motion.button>
@@ -438,11 +435,11 @@ export default function Reservations() {
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="flex items-center gap-1.5 font-semibold text-foreground">
           <Users className="w-4 h-4 text-primary" />
-          {monthTotalAdults} Adultes
+          {monthTotalAdults} adulte{monthTotalAdults !== 1 ? 's' : ''}
         </span>
         <span className="text-foreground/30">·</span>
         <span className="flex items-center gap-1.5 font-semibold text-foreground">
-          {monthTotalChildren} Enfants
+          {monthTotalChildren} enfant{monthTotalChildren !== 1 ? 's' : ''}
         </span>
         <span className="text-foreground/30">·</span>
         <span className="text-foreground/50 text-xs">
@@ -452,11 +449,13 @@ export default function Reservations() {
       </div>
 
       {/* ── Search bar ────────────────────────────────────────────── */}
-      <div className="bg-white p-2 rounded-xl shadow-sm border border-border relative">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+      <div className="relative w-full lg:max-w-md">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input
-          placeholder="Rechercher nom ou téléphone..."
-          className="pl-11 border-none bg-transparent focus-visible:ring-0"
+          type="search"
+          placeholder="Rechercher nom ou téléphone…"
+          aria-label="Rechercher nom ou téléphone"
+          className="pl-9"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -522,7 +521,7 @@ export default function Reservations() {
               <div className="w-20 h-20 rounded-full bg-primary/5 flex items-center justify-center">
                 <CalendarIcon className="w-9 h-9 text-primary/30" />
               </div>
-              <p className="font-bold uppercase tracking-widest text-[10px] text-muted-foreground">
+              <p className="font-bold text-xs text-muted-foreground">
                 {selectedDay ? 'Aucune réservation ce jour' : 'Aucune réservation ce mois'}
               </p>
             </motion.div>
@@ -535,7 +534,7 @@ export default function Reservations() {
                 <p className="font-bold text-sm text-slate-600">
                   Historique des réservations passées
                 </p>
-                <p className="text-[10px] font-bold uppercase tracking-wider mt-0.5 text-slate-400">
+                <p className="text-xs font-bold mt-0.5 text-slate-400">
                   {displayedPast.reduce((s, g) => s + g.items.length, 0)} réservation(s)
                 </p>
               </div>
@@ -572,7 +571,7 @@ export default function Reservations() {
 function FormField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <Label className="text-[10px] uppercase font-bold text-muted-foreground">
+      <Label className="text-xs font-bold text-muted-foreground">
         {label}
       </Label>
       {children}

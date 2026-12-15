@@ -1,0 +1,248 @@
+[
+  {
+    "page": "dashboard",
+    "size": "desktop",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "reservations",
+    "size": "desktop",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "arrivees",
+    "size": "desktop",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "cuisine",
+    "size": "desktop",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "prendre-commande",
+    "size": "desktop",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "paiement",
+    "size": "desktop",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "travailleurs",
+    "size": "desktop",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "stock",
+    "size": "desktop",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "menus-tables",
+    "size": "desktop",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "bilan",
+    "size": "desktop",
+    "overflowPx": 0,
+    "consoleErrors": [
+      "Firestore onSnapshot error: {\"error\":\"\\nfalse for 'list' @ L6\",\"path\":\"daily_charges\",\"authInfo\":{\"userId\":\"QDq2s8hHZ0SeUTQ97OoE6bYVk7N0\",\"email\":\"admin@flamingo.test\",\"emailVerified\":false,\"isAnonymous\":false}}",
+      "Firestore onSnapshot error: {\"error\":\"\\nfalse for 'list' @ L6\",\"path\":\"audit_logs\",\"authInfo\":{\"userId\":\"QDq2s8hHZ0SeUTQ97OoE6bYVk7N0\",\"email\":\"admin@flamingo.test\",\"emailVerified\":false,\"isAnonymous\":false}}",
+      "[2026-12-15T12:16:42.071Z]  @firebase/firestore: Firestore (10.14.1): FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state",
+      "[2026-12-15T12:16:42.072Z]  @firebase/firestore: Firestore (10.14.1): INTERNAL UNHANDLED ERROR:  Error: FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state\n    at fail (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:2640:32)\n    at __PRIVATE_hardAssert (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:2643:8)\n    at __PRIVATE_TargetState.Oe (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6484:19)\n    at http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6518:13\n    at Array.forEach (<anonymous>)\n    at __PRIVATE_WatchChangeAggregator.forEachTarget (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6546:42)\n    at __PRIVATE_WatchChangeAggregator.We (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6511:10)\n    at __PRIVATE_onWatchStreamChange (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12906:135)\n    at __PRIVATE_PersistentListenStream.onNext (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12561:26)\n    at http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12520:51",
+      "Error: FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state"
+    ]
+  },
+  {
+    "page": "journal",
+    "size": "desktop",
+    "overflowPx": 0,
+    "consoleErrors": [
+      "[2026-12-15T12:16:45.155Z]  @firebase/firestore: Firestore (10.14.1): FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state",
+      "[2026-12-15T12:16:45.155Z]  @firebase/firestore: Firestore (10.14.1): INTERNAL UNHANDLED ERROR:  Error: FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state\n    at fail (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:2640:32)\n    at __PRIVATE_hardAssert (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:2643:8)\n    at __PRIVATE_TargetState.Oe (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6484:19)\n    at http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6518:13\n    at Array.forEach (<anonymous>)\n    at __PRIVATE_WatchChangeAggregator.forEachTarget (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6546:42)\n    at __PRIVATE_WatchChangeAggregator.We (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6511:10)\n    at __PRIVATE_onWatchStreamChange (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12906:135)\n    at __PRIVATE_PersistentListenStream.onNext (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12561:26)\n    at http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12520:51",
+      "Error: FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state"
+    ]
+  },
+  {
+    "page": "parametres",
+    "size": "desktop",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "dashboard",
+    "size": "tablet",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "reservations",
+    "size": "tablet",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "arrivees",
+    "size": "tablet",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "cuisine",
+    "size": "tablet",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "prendre-commande",
+    "size": "tablet",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "paiement",
+    "size": "tablet",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "travailleurs",
+    "size": "tablet",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "stock",
+    "size": "tablet",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "menus-tables",
+    "size": "tablet",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "bilan",
+    "size": "tablet",
+    "overflowPx": 0,
+    "consoleErrors": [
+      "Firestore onSnapshot error: {\"error\":\"\\nfalse for 'list' @ L6\",\"path\":\"daily_charges\",\"authInfo\":{\"userId\":\"QDq2s8hHZ0SeUTQ97OoE6bYVk7N0\",\"email\":\"admin@flamingo.test\",\"emailVerified\":false,\"isAnonymous\":false}}",
+      "Firestore onSnapshot error: {\"error\":\"\\nfalse for 'list' @ L6\",\"path\":\"audit_logs\",\"authInfo\":{\"userId\":\"QDq2s8hHZ0SeUTQ97OoE6bYVk7N0\",\"email\":\"admin@flamingo.test\",\"emailVerified\":false,\"isAnonymous\":false}}",
+      "[2026-12-15T12:17:22.995Z]  @firebase/firestore: Firestore (10.14.1): FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state",
+      "[2026-12-15T12:17:22.995Z]  @firebase/firestore: Firestore (10.14.1): INTERNAL UNHANDLED ERROR:  Error: FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state\n    at fail (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:2640:32)\n    at __PRIVATE_hardAssert (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:2643:8)\n    at __PRIVATE_TargetState.Oe (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6484:19)\n    at http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6518:13\n    at Array.forEach (<anonymous>)\n    at __PRIVATE_WatchChangeAggregator.forEachTarget (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6546:42)\n    at __PRIVATE_WatchChangeAggregator.We (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6511:10)\n    at __PRIVATE_onWatchStreamChange (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12906:135)\n    at __PRIVATE_PersistentListenStream.onNext (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12561:26)\n    at http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12520:51",
+      "Error: FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state"
+    ]
+  },
+  {
+    "page": "journal",
+    "size": "tablet",
+    "overflowPx": 0,
+    "consoleErrors": [
+      "[2026-12-15T12:17:26.103Z]  @firebase/firestore: Firestore (10.14.1): FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state",
+      "[2026-12-15T12:17:26.103Z]  @firebase/firestore: Firestore (10.14.1): INTERNAL UNHANDLED ERROR:  Error: FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state\n    at fail (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:2640:32)\n    at __PRIVATE_hardAssert (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:2643:8)\n    at __PRIVATE_TargetState.Oe (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6484:19)\n    at http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6518:13\n    at Array.forEach (<anonymous>)\n    at __PRIVATE_WatchChangeAggregator.forEachTarget (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6546:42)\n    at __PRIVATE_WatchChangeAggregator.We (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6511:10)\n    at __PRIVATE_onWatchStreamChange (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12906:135)\n    at __PRIVATE_PersistentListenStream.onNext (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12561:26)\n    at http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12520:51",
+      "Error: FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state"
+    ]
+  },
+  {
+    "page": "parametres",
+    "size": "tablet",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "dashboard",
+    "size": "mobile",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "reservations",
+    "size": "mobile",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "arrivees",
+    "size": "mobile",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "cuisine",
+    "size": "mobile",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "prendre-commande",
+    "size": "mobile",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "paiement",
+    "size": "mobile",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "travailleurs",
+    "size": "mobile",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "stock",
+    "size": "mobile",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "menus-tables",
+    "size": "mobile",
+    "overflowPx": 0,
+    "consoleErrors": []
+  },
+  {
+    "page": "bilan",
+    "size": "mobile",
+    "overflowPx": 0,
+    "consoleErrors": [
+      "Firestore onSnapshot error: {\"error\":\"\\nfalse for 'list' @ L6\",\"path\":\"daily_charges\",\"authInfo\":{\"userId\":\"QDq2s8hHZ0SeUTQ97OoE6bYVk7N0\",\"email\":\"admin@flamingo.test\",\"emailVerified\":false,\"isAnonymous\":false}}",
+      "Firestore onSnapshot error: {\"error\":\"\\nfalse for 'list' @ L6\",\"path\":\"audit_logs\",\"authInfo\":{\"userId\":\"QDq2s8hHZ0SeUTQ97OoE6bYVk7N0\",\"email\":\"admin@flamingo.test\",\"emailVerified\":false,\"isAnonymous\":false}}",
+      "[2026-12-15T12:18:03.341Z]  @firebase/firestore: Firestore (10.14.1): FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state",
+      "[2026-12-15T12:18:03.342Z]  @firebase/firestore: Firestore (10.14.1): INTERNAL UNHANDLED ERROR:  Error: FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state\n    at fail (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:2640:32)\n    at __PRIVATE_hardAssert (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:2643:8)\n    at __PRIVATE_TargetState.Oe (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6484:19)\n    at http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6518:13\n    at Array.forEach (<anonymous>)\n    at __PRIVATE_WatchChangeAggregator.forEachTarget (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6546:42)\n    at __PRIVATE_WatchChangeAggregator.We (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6511:10)\n    at __PRIVATE_onWatchStreamChange (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12906:135)\n    at __PRIVATE_PersistentListenStream.onNext (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12561:26)\n    at http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12520:51",
+      "Error: FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state"
+    ]
+  },
+  {
+    "page": "journal",
+    "size": "mobile",
+    "overflowPx": 0,
+    "consoleErrors": [
+      "[2026-12-15T12:18:06.387Z]  @firebase/firestore: Firestore (10.14.1): FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state",
+      "[2026-12-15T12:18:06.387Z]  @firebase/firestore: Firestore (10.14.1): INTERNAL UNHANDLED ERROR:  Error: FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state\n    at fail (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:2640:32)\n    at __PRIVATE_hardAssert (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:2643:8)\n    at __PRIVATE_TargetState.Oe (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6484:19)\n    at http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6518:13\n    at Array.forEach (<anonymous>)\n    at __PRIVATE_WatchChangeAggregator.forEachTarget (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6546:42)\n    at __PRIVATE_WatchChangeAggregator.We (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:6511:10)\n    at __PRIVATE_onWatchStreamChange (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12906:135)\n    at __PRIVATE_PersistentListenStream.onNext (http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12561:26)\n    at http://localhost:5180/node_modules/.vite/deps/firebase_firestore.js?v=dbc76702:12520:51",
+      "Error: FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED: Unexpected state"
+    ]
+  },
+  {
+    "page": "parametres",
+    "size": "mobile",
+    "overflowPx": 0,
+    "consoleErrors": []
+  }
+]

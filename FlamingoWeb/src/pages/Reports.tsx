@@ -10,6 +10,7 @@ import {
   PlusCircle,
   Pencil,
   X,
+  CalendarDays,
 } from 'lucide-react';
 import { format, startOfToday } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -1181,13 +1182,14 @@ export default function Reports() {
       {/* ── Header ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-serif tracking-tight">Bilan Journalier</h2>
-          <p className="text-[11px] uppercase tracking-widest opacity-60 font-bold mt-1 capitalize">{dateLabel}</p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">Bilan journalier</h1>
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">{dateLabel}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Popover>
             <PopoverTrigger render={
-              <Button variant="outline" className="h-9 px-4 rounded-lg border-black/10 uppercase text-[11px] font-bold tracking-widest bg-white">
+              <Button variant="outline" className="gap-2">
+                <CalendarDays className="w-4 h-4" aria-hidden />
                 {format(date, 'dd/MM/yyyy')}
               </Button>
             } />
@@ -1195,24 +1197,24 @@ export default function Reports() {
               <Calendar mode="single" selected={date} onSelect={(d) => d && setDate(d)} />
             </PopoverContent>
           </Popover>
-          <Button onClick={exportPdf} className="h-9 px-4 bg-flamingo hover:bg-flamingo/90 text-white rounded-lg uppercase text-[11px] font-bold tracking-widest gap-2">
-            <Download className="w-3.5 h-3.5" /> Bilan PDF
+          <Button onClick={exportPdf} variant="outline" className="gap-2">
+            <Download className="w-4 h-4" /> Bilan PDF
           </Button>
-          <Button onClick={exportCommandesDuJour} className="h-9 px-4 bg-navy hover:bg-navy/90 text-white rounded-lg uppercase text-[11px] font-bold tracking-widest gap-2">
-            <ClipboardList className="w-3.5 h-3.5" /> Bilan Tables
+          <Button onClick={exportCommandesDuJour} variant="outline" className="gap-2">
+            <ClipboardList className="w-4 h-4" /> Bilan tables
           </Button>
-          <Button onClick={exportStockPdf} className="h-9 px-4 bg-slate-600 hover:bg-slate-700 text-white rounded-lg uppercase text-[11px] font-bold tracking-widest gap-2">
-            <Package className="w-3.5 h-3.5" /> Stock PDF
+          <Button onClick={exportStockPdf} variant="outline" className="gap-2">
+            <Package className="w-4 h-4" /> Stock PDF
           </Button>
-          <Button onClick={exportExcel} variant="outline" className="h-9 px-4 rounded-lg border-black/10 uppercase text-[11px] font-bold tracking-widest gap-2">
-            <FileSpreadsheet className="w-3.5 h-3.5" /> Excel
+          <Button onClick={exportExcel} variant="outline" className="gap-2">
+            <FileSpreadsheet className="w-4 h-4" /> Excel
           </Button>
           {canAddCharge && (
             <Button
               onClick={() => setChargeModalOpen(true)}
-              className="h-9 px-4 bg-red-600 hover:bg-red-700 text-white rounded-lg uppercase text-[11px] font-bold tracking-widest gap-2"
+              className="gap-2"
             >
-              <PlusCircle className="w-3.5 h-3.5" /> Charge du Jour
+              <PlusCircle className="w-4 h-4" /> Ajouter une charge
             </Button>
           )}
         </div>
@@ -1221,26 +1223,26 @@ export default function Reports() {
       {/* ── Modal Charge du Jour ── */}
       {chargeModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6">
+          <div className="bg-white rounded-2xl shadow-level-4 w-full max-w-sm mx-4 p-6">
             <div className="flex items-center justify-between mb-5">
-              <h3 className="font-bold text-base uppercase tracking-widest text-red-700">Charge du Jour</h3>
+              <h3 className="font-bold text-base text-red-700">Charge du Jour</h3>
               <button type="button" onClick={() => { setChargeModalOpen(false); setChargeObjet(''); setChargeMontant(''); }} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-[11px] uppercase tracking-widest text-slate-500 font-bold mb-1">Objet</label>
+                <label className="block text-xs text-slate-500 font-bold mb-1">Objet</label>
                 <input
                   type="text"
                   value={chargeObjet}
                   onChange={(e) => setChargeObjet(e.target.value)}
                   placeholder="ex : Supermarché, Carburant, Fournisseur…"
-                  className="w-full border border-black/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+                  className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
                 />
               </div>
               <div>
-                <label className="block text-[11px] uppercase tracking-widest text-slate-500 font-bold mb-1">Montant (DT)</label>
+                <label className="block text-xs text-slate-500 font-bold mb-1">Montant (DT)</label>
                 <input
                   type="number"
                   min="0"
@@ -1248,10 +1250,10 @@ export default function Reports() {
                   value={chargeMontant}
                   onChange={(e) => setChargeMontant(e.target.value)}
                   placeholder="0.00"
-                  className="w-full border border-black/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+                  className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
                 />
               </div>
-              <div className="text-[11px] text-slate-400 uppercase tracking-wide">
+              <div className="text-xs text-slate-400 tracking-wide">
                 Ajouté par : <span className="font-bold text-slate-600">{user?.displayName || user?.email || '—'}</span>
               </div>
             </div>
@@ -1259,7 +1261,7 @@ export default function Reports() {
               <button
                 type="button"
                 onClick={() => { setChargeModalOpen(false); setChargeObjet(''); setChargeMontant(''); }}
-                className="flex-1 border border-black/10 rounded-lg py-2 text-sm font-bold uppercase tracking-widest text-slate-600 hover:bg-slate-50"
+                className="flex-1 border border-border rounded-lg py-2 text-sm font-bold text-slate-600 hover:bg-slate-50"
               >
                 Annuler
               </button>
@@ -1267,7 +1269,7 @@ export default function Reports() {
                 type="button"
                 onClick={handleAddCharge}
                 disabled={chargeSubmitting || !chargeObjet.trim() || !chargeMontant}
-                className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg py-2 text-sm font-bold uppercase tracking-widest"
+                className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg py-2 text-sm font-bold"
               >
                 {chargeSubmitting ? 'Enregistrement…' : 'Enregistrer'}
               </button>
@@ -1279,12 +1281,12 @@ export default function Reports() {
       {/* ── Modal Modifier Charge ── */}
       {editingCharge && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6">
+          <div className="bg-white rounded-2xl shadow-level-4 w-full max-w-sm mx-4 p-6">
             <div className="flex items-center justify-between mb-5">
               <div>
-                <h3 className="font-bold text-base uppercase tracking-widest text-red-700">Modifier la charge</h3>
+                <h3 className="font-bold text-base text-red-700">Modifier la charge</h3>
                 {editingCharge.createdAt && (
-                  <p className="text-[11px] text-slate-400 mt-0.5">{fmtChargeDate(editingCharge.createdAt)}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">{fmtChargeDate(editingCharge.createdAt)}</p>
                 )}
               </div>
               <button type="button" onClick={() => setEditingCharge(null)} className="text-slate-400 hover:text-slate-600">
@@ -1293,24 +1295,24 @@ export default function Reports() {
             </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-[11px] uppercase tracking-widest text-slate-500 font-bold mb-1">Objet</label>
+                <label className="block text-xs text-slate-500 font-bold mb-1">Objet</label>
                 <input
                   type="text"
                   value={editObjet}
                   onChange={(e) => setEditObjet(e.target.value)}
-                  className="w-full border border-black/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+                  className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
                   autoFocus
                 />
               </div>
               <div>
-                <label className="block text-[11px] uppercase tracking-widest text-slate-500 font-bold mb-1">Montant (DT)</label>
+                <label className="block text-xs text-slate-500 font-bold mb-1">Montant (DT)</label>
                 <input
                   type="number"
                   min="0"
                   step="0.01"
                   value={editMontant}
                   onChange={(e) => setEditMontant(e.target.value)}
-                  className="w-full border border-black/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+                  className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
                 />
               </div>
             </div>
@@ -1318,7 +1320,7 @@ export default function Reports() {
               <button
                 type="button"
                 onClick={() => setEditingCharge(null)}
-                className="flex-1 border border-black/10 rounded-lg py-2 text-sm font-bold uppercase tracking-widest text-slate-600 hover:bg-slate-50"
+                className="flex-1 border border-border rounded-lg py-2 text-sm font-bold text-slate-600 hover:bg-slate-50"
               >
                 Annuler
               </button>
@@ -1326,7 +1328,7 @@ export default function Reports() {
                 type="button"
                 onClick={handleEditCharge}
                 disabled={editSubmitting || !editObjet.trim() || !editMontant}
-                className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg py-2 text-sm font-bold uppercase tracking-widest"
+                className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg py-2 text-sm font-bold"
               >
                 {editSubmitting ? 'Enregistrement…' : 'Modifier'}
               </button>
@@ -1344,7 +1346,7 @@ export default function Reports() {
       </div>
       {report.totalDailyCharges > 0 && (
         <div className="bg-red-50 border border-red-200 rounded-xl px-5 py-3 flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-red-700">Charges du jour (déduites du bilan)</span>
+          <span className="text-xs font-bold text-red-700">Charges du jour (déduites du bilan)</span>
           <span className="text-lg font-bold text-red-700">− {fmtDt(report.totalDailyCharges)}</span>
         </div>
       )}
@@ -1356,11 +1358,11 @@ export default function Reports() {
       </div>
 
       {/* ── Poissons sortis ── */}
-      <div className="bg-white border border-black/5 rounded-xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-black/5 bg-blue-50/40">
+      <div className="bg-white border border-border rounded-xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-blue-50/40">
           <div className="flex items-center gap-2">
             <span className="text-xl">🐟</span>
-            <h3 className="font-bold text-sm uppercase tracking-widest text-blue-700">
+            <h3 className="font-bold text-sm text-blue-700">
               Poissons sortis aujourd'hui
             </h3>
           </div>
@@ -1369,7 +1371,7 @@ export default function Reports() {
         {report.fishBreakdown.length === 0 ? (
           <div className="py-6 text-center text-sm text-slate-400">Aucun poisson commandé ce jour</div>
         ) : (
-          <div className="divide-y divide-black/5">
+          <div className="divide-y divide-border/70">
             {report.fishBreakdown.map(([name, qty]) => (
               <div key={name} className="flex items-center justify-between px-5 py-3">
                 <span className="text-sm text-slate-700">{name}</span>
@@ -1394,13 +1396,13 @@ export default function Reports() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-black/5 bg-slate-50 text-[10px] uppercase tracking-widest text-slate-500">
+                <tr className="border-b border-border bg-slate-50 text-xs text-slate-500">
                   {['Client', 'Heure', 'Position', 'Pers.', 'Statut', 'Montant'].map((h) => (
                     <th key={h} className="text-left px-3 py-2 font-bold">{h}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-black/5">
+              <tbody className="divide-y divide-border/70">
                 {report.dayReservations.map((r) => {
                   const name = `${r.firstName} ${r.lastName}`.trim();
                   const statusColor =
@@ -1412,7 +1414,7 @@ export default function Reports() {
                     <tr key={r.id} className="hover:bg-slate-50/50">
                       <td className="px-3 py-2">
                         <div className="font-medium text-slate-800">{name}</div>
-                        {r.phone && <div className="text-[10px] text-slate-400">{r.phone}</div>}
+                        {r.phone && <div className="text-xs text-slate-400">{r.phone}</div>}
                       </td>
                       <td className="px-3 py-2 text-xs text-slate-500">{r.time || '—'}</td>
                       <td className="px-3 py-2 text-xs">
@@ -1420,8 +1422,8 @@ export default function Reports() {
                       </td>
                       <td className="px-3 py-2 text-xs text-center">{r.adults}A {r.children}ENF</td>
                       <td className="px-3 py-2">
-                        <span className={cn('inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border', statusColor)}>
-                          {r.status}
+                        <span className={cn('inline-flex px-2 py-0.5 rounded-full text-xs font-bold border', statusColor)}>
+                          {({ confirmed: 'Arrivé', 'checked-in': 'Arrivé', pending: 'En attente', cancelled: 'Annulé', absent: 'Absent' } as Record<string, string>)[r.status] ?? r.status}
                         </span>
                       </td>
                       <td className="px-3 py-2 text-xs font-medium">
@@ -1463,23 +1465,23 @@ export default function Reports() {
             {report.dayTableOrders.map((order) => {
               const total = order.grandTotal ?? order.total_price ?? 0;
               return (
-                <div key={order.id} className="border border-black/5 rounded-lg overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-b border-black/5">
+                <div key={order.id} className="border border-border rounded-lg overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-b border-border">
                     <div className="flex items-center gap-3">
-                      <span className="font-bold text-sm">Table {order.table_number}</span>
-                      {order.server_name && <span className="text-[11px] text-slate-400">{order.server_name}</span>}
-                      {order.clientName && <span className="text-[11px] text-slate-500">— {order.clientName}</span>}
+                      <span className="font-bold text-sm">{/^table\b/i.test(String(order.table_number)) ? order.table_number : `Table ${order.table_number}`}</span>
+                      {order.server_name && <span className="text-xs text-slate-400">{order.server_name}</span>}
+                      {order.clientName && <span className="text-xs text-slate-500">— {order.clientName}</span>}
                     </div>
                     <div className="flex items-center gap-2">
                       {order.discountPercent ? (
-                        <span className="text-[10px] text-orange-600 font-bold bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-full">
+                        <span className="text-xs text-orange-600 font-bold bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-full">
                           Remise {order.discountPercent}%
                         </span>
                       ) : null}
-                      <span className="font-bold text-sm text-flamingo">{fmtDt(total)}</span>
+                      <span className="font-bold text-sm text-coral-ink">{fmtDt(total)}</span>
                     </div>
                   </div>
-                  <div className="divide-y divide-black/5">
+                  <div className="divide-y divide-border/70">
                     {(order.items || []).map((item, i) => (
                       <div key={i} className="flex items-center justify-between px-4 py-1.5 text-sm">
                         <span className="text-slate-700">{item.quantity}× {item.name}</span>
@@ -1506,16 +1508,16 @@ export default function Reports() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-black/5 bg-slate-50 text-[10px] uppercase tracking-widest text-slate-500">
+                <tr className="border-b border-border bg-slate-50 text-xs text-slate-500">
                   {['Type', 'Travailleur', 'Montant', 'Motif / Méthode'].map((h) => (
                     <th key={h} className="text-left px-3 py-2 font-bold">{h}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-black/5">
+              <tbody className="divide-y divide-border/70">
                 {report.dayAdvances.map((a) => (
                   <tr key={a.id} className="hover:bg-slate-50/50">
-                    <td className="px-3 py-2"><span className="text-[10px] font-bold bg-yellow-50 text-yellow-700 border border-yellow-200 px-2 py-0.5 rounded-full">Avance</span></td>
+                    <td className="px-3 py-2"><span className="text-xs font-bold bg-yellow-50 text-yellow-700 border border-yellow-200 px-2 py-0.5 rounded-full">Avance</span></td>
                     <td className="px-3 py-2 font-medium">{workerMap.get(a.workerId) || a.workerId}</td>
                     <td className="px-3 py-2 text-orange-600 font-bold">{fmtDt(a.amount)}</td>
                     <td className="px-3 py-2 text-slate-400 text-xs">{a.reason || '—'}</td>
@@ -1523,7 +1525,7 @@ export default function Reports() {
                 ))}
                 {report.dayPayments.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50/50">
-                    <td className="px-3 py-2"><span className="text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 rounded-full">Paiement</span></td>
+                    <td className="px-3 py-2"><span className="text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 rounded-full">Paiement</span></td>
                     <td className="px-3 py-2 font-medium">{workerMap.get(p.workerId) || p.workerId}</td>
                     <td className="px-3 py-2 text-red-600 font-bold">{fmtDt(p.amount)}</td>
                     <td className="px-3 py-2 text-slate-400 text-xs">{p.method || '—'}</td>
@@ -1531,7 +1533,7 @@ export default function Reports() {
                 ))}
                 {report.dayPenalties.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50/50">
-                    <td className="px-3 py-2"><span className="text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-200 px-2 py-0.5 rounded-full">Pénalité</span></td>
+                    <td className="px-3 py-2"><span className="text-xs font-bold bg-pink-50 text-pink-700 border border-pink-200 px-2 py-0.5 rounded-full">Pénalité</span></td>
                     <td className="px-3 py-2 font-medium">{workerMap.get(p.workerId) || p.workerId}</td>
                     <td className="px-3 py-2 text-pink-700 font-bold">{fmtDt(p.amount)}</td>
                     <td className="px-3 py-2 text-slate-400 text-xs">{p.reason || '—'}</td>
@@ -1549,20 +1551,20 @@ export default function Reports() {
         open={showCharges}
         onToggle={() => setShowCharges(!showCharges)}
       >
-        <div className="border-b border-black/5 px-5 py-3 flex items-center justify-between bg-red-50/40">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-red-600">Total charges</span>
+        <div className="border-b border-border px-5 py-3 flex items-center justify-between bg-red-50/40">
+          <span className="text-xs font-bold text-red-600">Total charges</span>
           <span className="font-bold text-red-700">{fmtDt(report.totalDailyCharges)}</span>
         </div>
         {report.dayCharges.length === 0 ? (
           <EmptyState text="Aucune charge enregistrée ce jour" />
         ) : (
-          <div className="divide-y divide-black/5">
+          <div className="divide-y divide-border/70">
             {report.dayCharges.map((c) => (
               <div key={c.id} className="flex items-center px-5 py-3 hover:bg-red-50/30 group gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-slate-800">{c.objet}</div>
                   {c.createdAt && (
-                    <div className="text-[11px] text-slate-400 mt-0.5">{fmtChargeDate(c.createdAt)}</div>
+                    <div className="text-xs text-slate-400 mt-0.5">{fmtChargeDate(c.createdAt)}</div>
                   )}
                 </div>
                 <div className="font-bold text-red-700 shrink-0">{fmtDt(c.montant)}</div>
@@ -1595,28 +1597,28 @@ export default function Reports() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-black/5 bg-slate-50 text-[10px] uppercase tracking-widest text-slate-500">
+                <tr className="border-b border-border bg-slate-50 text-xs text-slate-500">
                   {['Heure', 'Utilisateur', 'Action', 'Collection', 'Détails'].map((h) => (
                     <th key={h} className="text-left px-3 py-2 font-bold">{h}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-black/5">
+              <tbody className="divide-y divide-border/70">
                 {auditLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50/50">
-                    <td className="px-3 py-2 text-xs text-slate-500 whitespace-nowrap font-mono">
+                    <td className="px-3 py-2 text-xs text-slate-500 whitespace-nowrap tabular-nums">
                       {fmtTs(log.timestamp)}
                     </td>
                     <td className="px-3 py-2">
                       <div className="font-medium text-slate-800 text-xs">{log.userName}</div>
-                      <div className="text-[10px] text-slate-400 uppercase tracking-wider">{log.userRole}</div>
+                      <div className="text-xs text-slate-400">{log.userRole}</div>
                     </td>
                     <td className="px-3 py-2">
-                      <span className={cn('inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border', badgeClass(log.action))}>
+                      <span className={cn('inline-flex px-2 py-0.5 rounded-full text-xs font-bold border', badgeClass(log.action))}>
                         {log.action}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-xs text-slate-500 font-mono">
+                    <td className="px-3 py-2 text-xs text-slate-500 tabular-nums">
                       {log.collection}
                       {log.documentId && <span className="text-slate-300 ml-1">/{log.documentId.slice(0, 6)}…</span>}
                     </td>
@@ -1641,9 +1643,9 @@ function KpiCard({ label, value, positive, negative, big }: {
 }) {
   const valueColor = positive ? 'text-emerald-600' : negative ? 'text-red-500' : 'text-navy';
   return (
-    <div className="bg-white border border-black/5 rounded-xl p-4">
-      <p className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">{label}</p>
-      <p className={cn('font-serif mt-1', big ? 'text-2xl' : 'text-lg', valueColor)}>{value}</p>
+    <div className="bg-white border border-border rounded-xl p-4">
+      <p className="text-xs text-slate-400 font-bold">{label}</p>
+      <p className={cn('mt-1', big ? 'text-2xl' : 'text-lg', valueColor)}>{value}</p>
     </div>
   );
 }
@@ -1656,7 +1658,7 @@ function Section({ title, children, open, onToggle, icon }: {
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="bg-white border border-black/5 rounded-xl overflow-hidden">
+    <div className="bg-white border border-border rounded-xl overflow-hidden">
       <button
         type="button"
         onClick={onToggle}
@@ -1664,11 +1666,11 @@ function Section({ title, children, open, onToggle, icon }: {
       >
         <div className="flex items-center gap-2">
           {icon}
-          <h3 className="font-bold text-sm uppercase tracking-widest text-slate-700">{title}</h3>
+          <h3 className="font-bold text-sm text-slate-700">{title}</h3>
         </div>
         {open ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
       </button>
-      {open && <div className="border-t border-black/5">{children}</div>}
+      {open && <div className="border-t border-border">{children}</div>}
     </div>
   );
 }

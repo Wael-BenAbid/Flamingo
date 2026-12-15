@@ -130,8 +130,8 @@ export default function Settings() {
   return (
     <div className="space-y-8 max-w-5xl">
       <div>
-        <h2 className="text-3xl font-bold text-navy">Paramètres</h2>
-        <p className="text-slate-500 mt-1">Configurez les options de l'application et de votre club.</p>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">Paramètres</h1>
+        <p className="mt-1 text-sm text-muted-foreground sm:text-base">Configurez les options de l'application et de votre club.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -152,7 +152,7 @@ export default function Settings() {
 
         {/* Content Area */}
         <div className="lg:col-span-2 space-y-6">
-          <Card className="border-none shadow-xl bg-white rounded-3xl overflow-hidden p-6">
+          <Card className="border-none shadow-level-3 bg-white rounded-2xl overflow-hidden p-6">
             <CardHeader className="p-0 mb-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -168,53 +168,53 @@ export default function Settings() {
                       </Button>
                     }
                   />
-                  <DialogContent className="max-w-sm rounded-none border-black/5 p-6">
+                  <DialogContent className="max-w-sm rounded-lg border-border p-6">
                     <DialogHeader>
-                      <DialogTitle className="font-serif text-xl uppercase tracking-tighter">Ajouter Type Position</DialogTitle>
+                      <DialogTitle className="text-xl tracking-tight">Ajouter Type Position</DialogTitle>
                     </DialogHeader>
                     <div className="space-y-4 py-4">
                       <div className="space-y-1">
-                        <Label className="text-[10px] uppercase font-bold opacity-40">Désignation *</Label>
+                        <Label className="text-xs font-bold text-muted-foreground">Désignation *</Label>
                         <Input 
                           placeholder="ex: Plage Premium" 
                           value={newType.type} 
                           onChange={(e) => setNewType({...newType, type: e.target.value})} 
-                          className="rounded-lg border-black/10 focus-visible:ring-flamingo h-10" 
+                          className="rounded-lg border-border focus-visible:ring-navy/15 h-10" 
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-[10px] uppercase font-bold opacity-40">Quantité</Label>
+                        <Label className="text-xs font-bold text-muted-foreground">Quantité</Label>
                         <Input 
                           type="number" 
                           value={newType.count} 
                           onChange={(e) => setNewType({...newType, count: parseInt(e.target.value) || 0})} 
-                          className="rounded-lg border-black/10 focus-visible:ring-flamingo h-10" 
+                          className="rounded-lg border-border focus-visible:ring-navy/15 h-10" 
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-[10px] uppercase font-bold opacity-40">Prix Adulte (DT)</Label>
+                        <Label className="text-xs font-bold text-muted-foreground">Prix Adulte (DT)</Label>
                         <Input 
                           type="number" 
                           step="0.01"
                           value={newType.price} 
                           onChange={(e) => setNewType({...newType, price: parseFloat(e.target.value) || 0})} 
-                          className="rounded-lg border-black/10 focus-visible:ring-flamingo h-10" 
+                          className="rounded-lg border-border focus-visible:ring-navy/15 h-10" 
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-[10px] uppercase font-bold opacity-40">Prix Enfant (DT)</Label>
+                        <Label className="text-xs font-bold text-muted-foreground">Prix Enfant (DT)</Label>
                         <Input
                           type="number"
                           step="0.01"
                           value={newType.childPrice}
                           onChange={(e) => setNewType({...newType, childPrice: parseFloat(e.target.value) || 0})}
-                          className="rounded-lg border-black/10 focus-visible:ring-flamingo h-10"
+                          className="rounded-lg border-border focus-visible:ring-navy/15 h-10"
                         />
                       </div>
                     </div>
                     <DialogFooter>
-                      <Button variant="outline" onClick={() => setIsAddDialogOpen(false)} className="rounded-none uppercase text-[10px] font-bold tracking-widest border-black/10 h-11 px-8">Annuler</Button>
-                      <Button onClick={handleAddPosition} className="bg-flamingo text-white rounded-none uppercase text-[10px] font-bold tracking-widest h-11 px-8">Ajouter</Button>
+                      <Button variant="outline" onClick={() => setIsAddDialogOpen(false)} className="border-border">Annuler</Button>
+                      <Button onClick={handleAddPosition} className="bg-navy text-white">Ajouter</Button>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
@@ -225,22 +225,22 @@ export default function Settings() {
               {positions.map((pos, i) => (
                 <div key={i} className="flex flex-col md:flex-row md:items-end gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-100 group">
                   <div className="flex-1 space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Désignation</Label>
-                    <Input value={pos.type} className="border-none bg-white font-bold h-11" readOnly />
+                    <Label className="text-xs font-bold text-slate-400">Désignation</Label>
+                    <Input value={pos.type} className="border-none bg-white font-bold h-11 rounded-lg" readOnly />
                   </div>
                   <div className="w-24 space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Quantité</Label>
+                    <Label className="text-xs font-bold text-slate-400">Quantité</Label>
                     <Input type="number" value={pos.count} onChange={(e) => updateCount(i, e.target.value)} className="border-none bg-white font-bold h-11" />
                   </div>
                   <div className="w-32 space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Prix Adulte (DT)</Label>
-                    <Input type="number" value={pos.price} onChange={(e) => updatePrice(i, e.target.value)} className="border-none bg-white font-bold h-11 text-flamingo" />
+                    <Label className="text-xs font-bold text-slate-400">Prix Adulte (DT)</Label>
+                    <Input type="number" value={pos.price} onChange={(e) => updatePrice(i, e.target.value)} className="border-none bg-white font-bold h-11 text-coral-ink" />
                   </div>
                   <div className="w-32 space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Prix Enfant (DT)</Label>
+                    <Label className="text-xs font-bold text-slate-400">Prix Enfant (DT)</Label>
                     <Input type="number" value={pos.childPrice ?? 0} onChange={(e) => updateChildPrice(i, e.target.value)} className="border-none bg-white font-bold h-11 text-sky-700" />
                   </div>
-                  <Button variant="ghost" size="icon" className="mb-0.5 text-slate-400 hover:text-red-500 transition-colors" onClick={() => handleDelete(i)}>
+                  <Button variant="ghost" size="icon" className="mb-0.5 text-slate-400 hover:text-red-500" onClick={() => handleDelete(i)}>
                     <Trash2 className="w-4 h-4" />
                   </Button>
                 </div>
@@ -248,14 +248,14 @@ export default function Settings() {
             </div>
 
             <div className="mt-8 flex justify-end">
-              <Button onClick={handleSave} disabled={saving} className="bg-flamingo hover:bg-flamingo/90 gap-2 h-11 px-8 rounded-xl">
+              <Button onClick={handleSave} disabled={saving} className="bg-navy hover:bg-navy-light gap-2">
                 <Save className="w-4 h-4" />
                 {saving ? 'Enregistrement...' : 'Enregistrer les modifications'}
               </Button>
             </div>
           </Card>
 
-          <Card className="border-none shadow-xl bg-white rounded-3xl overflow-hidden p-6">
+          <Card className="border-none shadow-level-3 bg-white rounded-2xl overflow-hidden p-6">
             <CardHeader className="p-0 mb-6">
               <CardTitle className="text-xl font-bold">Préférences d'Affichage</CardTitle>
             </CardHeader>

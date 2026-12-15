@@ -33,7 +33,7 @@ test.describe('Payment Flow', () => {
 
     // Étape 1 — informations client
     await page.fill('input[placeholder="Nom (optionnel)"]', 'Client E2E')
-    await page.getByRole('button', { name: '10%' }).click()
+    await page.getByRole('radio', { name: '10%' }).click()
     await page.fill('textarea[placeholder^="Note interne"]', 'Test E2E paiement')
     await page.getByRole('button', { name: 'Consommation →' }).click()
 
@@ -46,11 +46,13 @@ test.describe('Payment Flow', () => {
   test('annulation d\'un paiement (admin / responsable)', async ({ page }) => {
     // Ouvre la première table déjà payée (tuile marquée d'une coche)
     const paidTile = page.locator('button.cursor-default').first()
+    // Les tuiles arrivent avec les données Firestore : on les attend avant de décider.
+    await paidTile.waitFor({ timeout: 10000 }).catch(() => {})
     test.skip((await paidTile.count()) === 0, 'Aucune table payée aujourd\'hui')
     await paidTile.click()
 
-    page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: /Annuler le paiement/ }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Oui, annuler' }).click()
 
     await expect(page.getByRole('button', { name: 'Payer' })).toBeEnabled({ timeout: 15000 })
   })

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Chrome, Loader2, LogIn, Lock, Mail, Waves, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { Loader2, LogIn, Lock, Mail, Waves, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
@@ -18,6 +18,17 @@ const ROLE_HOME_ROUTE: Record<StaffRole, string> = {
   serveur:     '/place-order',
   none:        '/login',
 };
+
+function GoogleIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.81z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.92l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.1A12 12 0 0 0 12 24z" />
+      <path fill="#FBBC05" d="M5.29 14.28a7.2 7.2 0 0 1 0-4.56v-3.1H1.28a12 12 0 0 0 0 10.76l4.01-3.1z" />
+      <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44A11.53 11.53 0 0 0 12 0 12 12 0 0 0 1.28 6.62l4.01 3.1C6.23 6.88 8.88 4.77 12 4.77z" />
+    </svg>
+  );
+}
 
 function getLoginErrorMessage(error: unknown): string {
   const code = typeof error === 'object' && error !== null && 'code' in error
@@ -73,12 +84,12 @@ export default function Login() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="flex flex-col items-center gap-6 text-slate-500">
           <div className="relative">
-            <div className="w-14 h-14 rounded-2xl bg-flamingo/10 flex items-center justify-center">
-              <Loader2 className="w-8 h-8 animate-spin text-flamingo" />
+            <div className="w-14 h-14 rounded-2xl bg-navy-soft flex items-center justify-center">
+              <Loader2 className="w-8 h-8 animate-spin text-coral-ink" />
             </div>
-            <div className="absolute inset-0 rounded-2xl border-2 border-flamingo/20 border-t-flamingo animate-spin" style={{ animationDuration: '3s' }} />
+            <div className="absolute inset-0 rounded-2xl border-2 border-navy/20 border-t-navy animate-spin" style={{ animationDuration: '3s' }} />
           </div>
-          <p className="text-[11px] uppercase tracking-[0.35em] font-bold">Chargement</p>
+          <p className="text-sm font-medium">Chargement…</p>
         </div>
       </div>
     );
@@ -87,11 +98,11 @@ export default function Login() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="flex flex-col items-center gap-6 text-slate-500">
-          <div className="w-14 h-14 rounded-2xl bg-flamingo/10 flex items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-flamingo" />
+          <div className="w-14 h-14 rounded-2xl bg-navy-soft flex items-center justify-center">
+            <Loader2 className="w-8 h-8 animate-spin text-coral-ink" />
           </div>
           <div className="text-center">
-            <p className="text-[11px] uppercase tracking-[0.35em] font-bold mb-2">Ouverture de votre espace</p>
+            <p className="text-sm font-semibold text-foreground mb-1">Ouverture de votre espace</p>
             <p className="text-sm text-slate-400">Redirection en cours...</p>
           </div>
         </div>
@@ -104,7 +115,7 @@ export default function Login() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
         <Card className="w-full max-w-[520px] border border-black/5 shadow-xl">
           <CardHeader className="space-y-3">
-            <CardTitle className="text-2xl font-serif">Profil connecté, mais rôle manquant</CardTitle>
+            <CardTitle className="text-2xl">Profil connecté, mais rôle manquant</CardTitle>
             <CardDescription>
               Votre compte est bien authentifié, mais l’application n’a trouvé aucun rôle exploitable dans le profil `workers`.
             </CardDescription>
@@ -174,41 +185,41 @@ export default function Login() {
     <div className="min-h-screen flex relative overflow-hidden">
       {/* Left panel — image décorative */}
       <div className="hidden lg:flex flex-col justify-between w-[45%] bg-navy relative overflow-hidden p-12">
-        <div className="absolute inset-0 bg-gradient-to-br from-navy via-navy/90 to-flamingo/20" />
+        <div className="absolute inset-0 bg-navy/85" />
         <img
           src="/logo-flamingo.jpeg"
           alt="Flamingo"
-          className="absolute inset-0 w-full h-full object-cover opacity-20 mix-blend-luminosity"
+          className="absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-luminosity"
         />
         <div className="relative z-10">
           <div className="flex items-center gap-3 mb-2">
             <img src="/logo-flamingo.jpeg" alt="Logo" className="w-12 h-12 rounded-xl object-cover shadow-lg" />
-            <span className="text-white text-2xl font-bold tracking-widest uppercase">Flamingo</span>
+            <span className="text-white text-2xl font-bold tracking-tight">Flamingo</span>
           </div>
-          <p className="text-white/50 text-xs uppercase tracking-widest">Beach Club & Restaurant</p>
+          <p className="text-white/70 text-sm">Beach Club & Restaurant</p>
         </div>
         <div className="relative z-10">
-          <p className="text-white/70 text-lg font-light leading-relaxed italic">
+          <p className="text-white/85 text-xl font-medium leading-relaxed">
             "L'excellence au bord de la mer, chaque jour."
           </p>
           <div className="mt-6 flex gap-2">
-            {[1,2,3].map(i => <div key={i} className={`h-1 rounded-full ${i===1 ? 'w-8 bg-flamingo' : 'w-4 bg-white/20'}`} />)}
+            {[1,2,3].map(i => <div key={i} className={`h-1 rounded-full ${i===1 ? 'w-8 bg-coral' : 'w-4 bg-white/25'}`} />)}
           </div>
         </div>
       </div>
 
       {/* Right panel — formulaire */}
       <div className="flex-1 flex items-center justify-center bg-sand px-8 py-12 relative">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-flamingo/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4" />
+        <div className="absolute top-0 right-0 w-96 h-96 bg-navy-soft/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4" />
         <div className="absolute bottom-0 left-0 w-64 h-64 bg-navy/5 rounded-full blur-3xl translate-y-1/2 -translate-x-1/4" />
 
-      <Card className="w-full max-w-[420px] relative z-10 shadow-xl border border-border/50 bg-white/80 backdrop-blur-sm">
+      <Card className="w-full max-w-[420px] relative z-10 shadow-level-3 border border-border bg-card">
         <CardHeader className="text-center space-y-4 pb-2 pt-8">
-          <div className="mx-auto w-20 h-20 rounded-2xl overflow-hidden shadow-xl shadow-flamingo/20 transition-transform duration-300 hover:scale-105 border-2 border-flamingo/20">
+          <div className="mx-auto w-20 h-20 rounded-2xl overflow-hidden shadow-xl shadow-navy/10 transition-transform duration-300 hover:scale-105 border-2 border-navy/20">
             <img src="/logo-flamingo.jpeg" alt="Flamingo Logo" className="w-full h-full object-cover" />
           </div>
           <div className="space-y-1">
-            <CardTitle className="text-3xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-flamingo to-navy">
+            <CardTitle className="text-3xl font-bold tracking-tight text-navy">
               Flamingo
             </CardTitle>
             <CardDescription className="text-slate-500 font-medium">
@@ -232,7 +243,7 @@ export default function Login() {
                   type="email"
                   autoComplete="email"
                   placeholder="exemple@flamingo.com"
-                  className="h-12 rounded-xl border-slate-200 bg-white/90 pl-11 pr-4 text-slate-900 placeholder:text-slate-400 focus-visible:border-flamingo focus-visible:ring-flamingo/20"
+                  className="h-12 rounded-xl border-slate-200 bg-white/90 pl-11 pr-4 text-slate-900 placeholder:text-slate-400 focus-visible:border-navy/40 focus-visible:ring-navy/15"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   disabled={submitting}
@@ -251,7 +262,7 @@ export default function Login() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   placeholder="••••••••"
-                  className="h-12 rounded-xl border-slate-200 bg-white/90 pl-11 pr-12 text-slate-900 placeholder:text-slate-400 focus-visible:border-flamingo focus-visible:ring-flamingo/20"
+                  className="h-12 rounded-xl border-slate-200 bg-white/90 pl-11 pr-12 text-slate-900 placeholder:text-slate-400 focus-visible:border-navy/40 focus-visible:ring-navy/15"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   disabled={submitting}
@@ -290,7 +301,7 @@ export default function Login() {
 
             <Button
               type="submit"
-              className="w-full h-12 text-base font-semibold bg-primary hover:opacity-90 transition-all rounded-xl gap-3 shadow-lg shadow-flamingo/25"
+              className="w-full h-12 text-base font-semibold bg-primary hover:opacity-90 transition-all rounded-xl gap-3 shadow-lg shadow-navy/10"
               disabled={submitting}
             >
               {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <LogIn className="w-5 h-5" />}
@@ -299,7 +310,7 @@ export default function Login() {
           </form>
         </CardContent>
 <CardFooter className="flex-col items-stretch gap-4 bg-transparent border-t border-slate-200/70 pt-5">
-          <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-slate-400">
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
             <span className="h-px flex-1 bg-slate-200" />
             <span>ou continuer avec</span>
             <span className="h-px flex-1 bg-slate-200" />
@@ -307,11 +318,11 @@ export default function Login() {
           <Button
             type="button"
             variant="outline"
-            className="w-full h-12 text-base font-semibold rounded-xl gap-3 border-slate-200 bg-white/80 hover:bg-white hover:border-flamingo/30 transition-all"
+            className="w-full h-12 text-base font-semibold rounded-xl gap-3 border-slate-200 bg-white/80 hover:bg-white hover:border-navy/30 transition-all"
             onClick={handleGoogleLogin}
             disabled={submitting}
           >
-            {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Chrome className="w-5 h-5" />}
+            {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <GoogleIcon className="w-5 h-5" />}
             Connexion avec Google
           </Button>
         </CardFooter>

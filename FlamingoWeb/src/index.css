@@ -1,306 +1,268 @@
+@import '@fontsource-variable/manrope';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ════════════════════════════════════════════════════════════════════
+   FLAMINGO — Premium hospitality theme
+   Navy #192F4D · Ivory #F7F4EF · Coral #E98C91 · Green #35B995 · White
+
+   Rules of use
+   - Navy carries text and the primary action. Coral is the brand accent
+     (active marks, highlights, charts) and is never used for text on white;
+     use coral-ink (#B4505A) when coral text is needed.
+   - Green fills status dots and bars; green-ink (#1E7A60) is for text.
+   - Surfaces are white on an ivory canvas, separated by warm hairlines.
+     Shadows are reserved for things that float (menus, dialogs, toasts).
+   ════════════════════════════════════════════════════════════════════ */
+
 @layer base {
   :root {
-    --background: 60 5% 98%;              /* #FAFAF9 sable chaud */
-    --foreground: 215 56% 23%;            /* #1A365D bleu marine */
+    --background: 38 34% 95%;             /* Ivory  #F7F4EF */
+    --foreground: 215 51% 20%;            /* Navy   #192F4D */
     --card: 0 0% 100%;
-    --card-foreground: 215 56% 23%;
+    --card-foreground: 215 51% 20%;
     --popover: 0 0% 100%;
-    --popover-foreground: 215 56% 23%;
-    --primary: 355 100% 74%;              /* #FF7A85 Flamingo rose */
+    --popover-foreground: 215 51% 20%;
+
+    --primary: 215 51% 20%;               /* Navy: primary actions */
     --primary-foreground: 0 0% 100%;
-    --secondary: 215 56% 23%;             /* #1A365D bleu marine */
-    --secondary-foreground: 0 0% 100%;
-    --muted: 355 15% 95%;
-    --muted-foreground: 215 30% 45%;
-    --accent: 46 97% 65%;                 /* #FCD34D or/soleil */
-    --accent-foreground: 215 56% 23%;
-    --destructive: 0 78% 55%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 355 15% 88%;
-    --input: 355 15% 88%;
-    --ring: 355 100% 74%;
-    --success: 132 67% 38%;
-    --success-foreground: 0 0% 98%;
-    --warning: 46 97% 65%;
-    --warning-foreground: 215 56% 23%;
-    --info: 215 56% 45%;
-    --info-foreground: 0 0% 98%;
-    --chart-1: 355 100% 74%;              /* Flamingo */
-    --chart-2: 215 56% 23%;              /* Navy */
-    --chart-3: 46 97% 65%;              /* Gold */
-    --chart-4: 355 60% 55%;              /* Rose foncé */
-    --chart-5: 215 30% 60%;             /* Bleu moyen */
-    --radius: 1rem;
+    --secondary: 38 28% 92%;              /* Soft ivory: secondary actions */
+    --secondary-foreground: 215 51% 20%;
+    --accent: 357 68% 73%;                /* Coral: brand accent */
+    --accent-foreground: 215 51% 20%;
+    --muted: 38 28% 92%;
+    --muted-foreground: 214 16% 44%;      /* #5E6E82, 5.2:1 on white */
+    --destructive: 3 52% 50%;             /* #C2453E */
+    --destructive-foreground: 0 0% 100%;
+    --success: 164 55% 47%;               /* Green #35B995 (fills) */
+    --success-foreground: 215 51% 20%;
+    --warning: 38 73% 55%;                /* #E0A33A (fills) */
+    --warning-foreground: 215 51% 20%;
+    --info: 214 33% 42%;
+    --info-foreground: 0 0% 100%;
+
+    --border: 37 24% 87%;                 /* #E6E0D6 warm hairline */
+    --input: 37 20% 84%;
+    --ring: 215 51% 20%;
+
+    --chart-1: 215 51% 20%;               /* Navy */
+    --chart-2: 357 68% 73%;               /* Coral */
+    --chart-3: 164 55% 47%;               /* Green */
+    --chart-4: 38 73% 55%;                /* Amber */
+    --chart-5: 211 20% 63%;               /* Mist */
+
+    --sidebar: 215 51% 20%;               /* Navy rail */
+    --sidebar-foreground: 38 34% 95%;
+    --sidebar-primary: 357 68% 73%;
+    --sidebar-primary-foreground: 215 51% 20%;
+    --sidebar-accent: 215 42% 26%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 215 40% 27%;
+    --sidebar-ring: 357 68% 73%;
+
+    --radius: 0.75rem;
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
-    --sidebar: 60 5% 96%;
-    --sidebar-foreground: 215 56% 23%;
-    --sidebar-primary: 355 100% 74%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 355 15% 92%;
-    --sidebar-accent-foreground: 215 56% 23%;
-    --sidebar-border: 355 15% 85%;
-    --sidebar-ring: 355 100% 74%;
-    --font-sans: 'Inter', 'Segoe UI', sans-serif;
+
+    --font-sans: 'Manrope Variable', 'Manrope', 'Segoe UI', system-ui, sans-serif;
     --font-heading: var(--font-sans);
-    --color-flamingo: #FF7A85;
-    --color-navy: #1A365D;
-    --color-sand: #FAFAF9;
-    --color-gold: #FCD34D;
-  }
+    --font-mono: var(--font-sans);
 
-  /* ──────────────────────────────────────────────────────────────
-     FLAMINGO DARK — "Nuit Rose · Bord de Mer"
-     Background  : Bleu Marine Profond  (#0E1C2E)
-     Primary CTA : Flamingo Rose        (#FF7A85)
-     Secondary   : Bleu Mer             (#1A365D)
-     Accent      : Or Soleil            (#FCD34D)
-     Text        : Blanc Chaud          (#F7F7F6)
-  ────────────────────────────────────────────────────────────── */
-  .dark {
-    --background: 215 56% 12%;            /* #0E1C2E bleu nuit */
-    --foreground: 60 5% 97%;             /* #F7F7F6 blanc chaud */
-    --card: 215 50% 18%;                  /* surface foncée */
-    --card-foreground: 60 5% 97%;
-    --popover: 215 44% 22%;
-    --popover-foreground: 60 5% 97%;
+    /* Legacy brand variables kept for existing inline styles */
+    --color-flamingo: #E98C91;
+    --color-navy: #192F4D;
+    --color-sand: #F7F4EF;
+    --color-gold: #E0A33A;
 
-    /* Primary: Flamingo Rose */
-    --primary: 355 100% 74%;             /* #FF7A85 */
-    --primary-foreground: 0 0% 100%;
-
-    /* Secondary: Bleu Mer éclairci */
-    --secondary: 215 56% 35%;
-    --secondary-foreground: 60 5% 97%;
-
-    --muted: 215 44% 22%;
-    --muted-foreground: 355 20% 72%;     /* rose atténué */
-
-    /* Accent = Or Soleil */
-    --accent: 46 97% 65%;                /* #FCD34D */
-    --accent-foreground: 215 56% 12%;
-
-    --destructive: 0 79% 56%;
-    --destructive-foreground: 0 0% 98%;
-
-    --border: 215 36% 28%;
-    --input: 215 44% 22%;
-    --ring: 355 100% 74%;                /* Flamingo focus ring */
-
-    --success: 132 67% 45%;
-    --success-foreground: 0 0% 98%;
-
-    --warning: 46 97% 65%;
-    --warning-foreground: 215 56% 12%;
-
-    --info: 215 70% 55%;
-    --info-foreground: 0 0% 98%;
-
-    /* Charts — palette Flamingo */
-    --chart-1: 355 100% 74%;             /* Flamingo rose */
-    --chart-2: 46 97% 65%;              /* Or soleil */
-    --chart-3: 132 67% 45%;             /* Vert succès */
-    --chart-4: 215 56% 45%;             /* Bleu mer */
-    --chart-5: 60 5% 70%;              /* Neutre */
-
-    /* Sidebar */
-    --sidebar: 215 56% 9%;
-    --sidebar-foreground: 60 5% 97%;
-    --sidebar-primary: 355 100% 74%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 215 44% 22%;
-    --sidebar-accent-foreground: 60 5% 97%;
-    --sidebar-border: 215 36% 22%;
-    --sidebar-ring: 355 100% 74%;
-
-    /* Flamingo custom tokens */
-    --color-flamingo: #FF7A85;
-    --color-flamingo-surface: #1A2E42;
-    --color-navy: #1A365D;
-    --color-gold: #FCD34D;
-    --color-pearl: #F7F7F6;
-    --color-mist: #8FA3B5;
+    /* Role tokens used by StatusBadge, DiscountChips and status styles */
+    --color-foreground: #192F4D;
+    --color-primary: #B4505A;
+    --color-primary-container: #FBE9EA;
+    --color-on-primary-container: #6E2A31;
+    --color-secondary: #192F4D;
+    --color-secondary-container: #E4E9F0;
+    --color-on-secondary-container: #192F4D;
+    --color-tertiary: #192F4D;
+    --color-on-tertiary: #FFFFFF;
+    --color-tertiary-container: #E4E9F0;
+    --color-on-tertiary-container: #192F4D;
+    --color-success: #1E7A60;
+    --color-success-container: #E3F5EF;
+    --color-warning: #8A5A0B;
+    --color-warning-container: #FBF0DC;
+    --color-error: #B4413A;
+    --color-error-container: #FCF1F0;
+    --color-surface-variant: #F1EDE6;
+    --color-on-surface: #192F4D;
+    --color-on-surface-variant: #5E6E82;
   }
 
   * {
     @apply border-border;
   }
 
-  body {
-    @apply bg-background text-foreground;
-    font-feature-settings: 'rlig' 1, 'calt' 1;
-    min-height: 100vh;
-    background:
-      radial-gradient(ellipse at top right, rgba(255, 122, 133, 0.07) 0%, transparent 50%),
-      radial-gradient(ellipse at bottom left, rgba(252, 211, 77, 0.04) 0%, transparent 40%),
-      linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--background)) 100%);
-  }
-
   html {
     @apply font-sans;
     background: hsl(var(--background));
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    min-height: 100vh;
+    font-feature-settings: 'tnum' 1, 'cv01' 1;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, h4 {
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  a[href],
+  label[for],
+  select {
+    cursor: pointer;
+  }
+
+  /* Slim, unobtrusive scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--foreground) / 0.18) transparent;
+  }
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--foreground) / 0.16);
+    border-radius: 9999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover { background-color: hsl(var(--foreground) / 0.3); }
+
+  /* Visible keyboard focus everywhere, never on mouse click */
+  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+  :focus:not(:focus-visible) { outline: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 
   ::selection {
-    background: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
+    background: hsl(var(--accent) / 0.45);
+    color: hsl(var(--foreground));
+  }
+}
+
+@layer components {
+  /* Page shell ─────────────────────────────────────────────────────── */
+  .page {
+    @apply mx-auto flex w-full max-w-[1440px] flex-col gap-6;
+  }
+
+  /* Panels: white surface on ivory, separated by a hairline, no shadow */
+  .panel {
+    @apply rounded-xl border border-border bg-card text-card-foreground;
+  }
+
+  /* Numbers that matter */
+  .figure {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
   }
 }
 
 @layer utilities {
-  .flamingo-gradient {
-    background: linear-gradient(135deg, #FF7A85 0%, #1A365D 100%);
-  }
+  /* ── Legacy utilities, restyled to the Flamingo palette ──────────── */
+  .flamingo-gradient { background: #192F4D; }
+  .beach-gradient { background: #E98C91; }
+  .sand-gradient { background: #F7F4EF; }
 
-  .beach-gradient {
-    background: linear-gradient(135deg, #FF7A85 0%, #FCD34D 100%);
-  }
-
-  .sand-gradient {
-    background: linear-gradient(135deg, #FAFAF9 0%, #f0ede8 100%);
-  }
-
-  /* ── Glassmorphism — Flamingo style ─────────────────────────────── */
-  .glass-morphism {
-    background: rgba(14, 28, 46, 0.78);
-    backdrop-filter: blur(22px) saturate(1.4);
-    -webkit-backdrop-filter: blur(22px) saturate(1.4);
-    border: 1px solid rgba(255, 122, 133, 0.15);
-    box-shadow:
-      0 8px 32px rgba(0, 0, 0, 0.36),
-      inset 0 1px 0 rgba(255, 122, 133, 0.08);
-  }
-
+  .glass-morphism,
   .glass-light {
-    background: rgba(26, 46, 66, 0.60);
-    backdrop-filter: blur(16px) saturate(1.2);
-    -webkit-backdrop-filter: blur(16px) saturate(1.2);
-    border: 1px solid rgba(143, 163, 181, 0.10);
-    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.28);
+    background: #FFFFFF;
+    border: 1px solid hsl(var(--border));
+    box-shadow: 0 1px 2px rgba(25, 47, 77, 0.04);
   }
 
-  /* ── Neumorphism ──────────────────────────────────────────────── */
   .neumorphic-card {
-    background: #1A2E42;
-    border-radius: 20px;
-    box-shadow:
-      6px 6px 16px rgba(8, 15, 28, 0.60),
-      -6px -6px 16px rgba(40, 60, 90, 0.30),
-      inset 0 1px 0 rgba(255, 122, 133, 0.06);
-    border: 1px solid rgba(26, 54, 93, 0.50);
+    background: #FFFFFF;
+    border-radius: 16px;
+    border: 1px solid hsl(var(--border));
   }
 
   .neumorphic-btn {
-    background: linear-gradient(145deg, #1e3553, #0f1e30);
-    box-shadow:
-      4px 4px 10px rgba(8, 15, 28, 0.55),
-      -4px -4px 10px rgba(40, 60, 90, 0.25);
-    transition: box-shadow 0.18s ease, transform 0.12s ease;
+    background: #FFFFFF;
+    border: 1px solid hsl(var(--border));
+    transition: background-color 150ms ease, transform 120ms ease;
   }
+  .neumorphic-btn:hover { background: hsl(var(--muted)); }
+  .neumorphic-btn:active { transform: scale(0.98); }
 
-  .neumorphic-btn:active {
-    box-shadow:
-      inset 4px 4px 10px rgba(8, 15, 28, 0.55),
-      inset -4px -4px 10px rgba(40, 60, 90, 0.25);
-    transform: scale(0.975);
-  }
-
-  /* ── Flamingo CTA button ──────────────────────────────────────── */
-  .btn-flamingo {
-    background: linear-gradient(135deg, #FF7A85 0%, #e05a6a 100%);
-    color: white;
-    font-weight: 700;
-    box-shadow: 0 4px 20px rgba(255, 122, 133, 0.40);
-    transition: box-shadow 0.2s ease, transform 0.15s ease;
-  }
-
-  .btn-flamingo:hover {
-    box-shadow: 0 6px 28px rgba(255, 122, 133, 0.60);
-    transform: translateY(-1px);
-  }
-
-  .btn-flamingo:active {
-    transform: translateY(0) scale(0.97);
-    box-shadow: 0 2px 12px rgba(255, 122, 133, 0.30);
-  }
-
-  /* btn-amber kept for backward compat */
+  .btn-flamingo,
   .btn-amber {
-    background: linear-gradient(135deg, #FCD34D 0%, #f59e0b 100%);
-    color: rgba(26, 54, 93, 0.90);
-    font-weight: 700;
-    box-shadow: 0 4px 20px rgba(252, 211, 77, 0.35);
-    transition: box-shadow 0.2s ease, transform 0.15s ease;
+    background: #192F4D;
+    color: #FFFFFF;
+    font-weight: 650;
+    transition: background-color 150ms ease, transform 120ms ease;
   }
+  .btn-flamingo:hover,
+  .btn-amber:hover { background: #22406A; }
+  .btn-flamingo:active,
+  .btn-amber:active { transform: scale(0.98); }
 
-  .btn-amber:hover {
-    box-shadow: 0 6px 28px rgba(252, 211, 77, 0.55);
-    transform: translateY(-1px);
-  }
-
-  .btn-amber:active {
-    transform: translateY(0) scale(0.97);
-    box-shadow: 0 2px 12px rgba(252, 211, 77, 0.30);
-  }
-
-  /* ── Surface utilities ──────────────────────────────────────── */
   .surface-elevated {
     background: hsl(var(--card));
-    border: 1px solid rgba(26, 54, 93, 0.20);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+    border: 1px solid hsl(var(--border));
+    box-shadow: 0 16px 40px -12px rgba(25, 47, 77, 0.18);
   }
 
   .surface-dark {
     background: hsl(var(--background));
-    border: 1px solid rgba(26, 54, 93, 0.20);
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.18);
+    border: 1px solid hsl(var(--border));
   }
 
-  /* ── Flamingo gradient text ───────────────────────────────────── */
-  .text-flamingo {
-    background: linear-gradient(135deg, #FF7A85 0%, #FCD34D 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-
+  /* Former gradient text: now solid coral ink, legible on white */
+  .text-flamingo,
   .text-sunset {
-    background: linear-gradient(135deg, #FF7A85 0%, #FCD34D 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    color: #B4505A;
   }
 
   .btn-primary {
-    @apply bg-[hsl(var(--primary))] text-white hover:opacity-90 active:opacity-75 transition-opacity;
+    @apply bg-primary text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary;
   }
-
   .btn-success {
-    @apply bg-[hsl(var(--success))] text-white hover:opacity-90 active:opacity-75 transition-opacity;
+    @apply bg-success-ink text-white transition-colors hover:bg-success-ink/90;
   }
-
   .btn-warning {
-    @apply bg-[hsl(var(--warning))] text-white hover:opacity-90 active:opacity-75 transition-opacity;
+    @apply bg-warning text-foreground transition-colors hover:bg-warning/90;
   }
-
   .btn-destructive {
-    @apply bg-[hsl(var(--destructive))] text-white hover:opacity-90 active:opacity-75 transition-opacity;
+    @apply bg-destructive text-destructive-foreground transition-colors hover:bg-destructive/90;
   }
-
   .btn-secondary {
-    @apply bg-muted text-foreground border border-border hover:bg-muted/80 active:bg-muted transition-colors;
+    @apply border border-border bg-card text-foreground transition-colors hover:bg-muted active:bg-muted;
   }
 
   .modal-overlay {
-    @apply fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center;
+    @apply fixed inset-0 z-50 flex items-center justify-center bg-[#192F4D]/40 backdrop-blur-[2px];
   }
 
   .modal-content {
-    @apply bg-card text-card-foreground rounded-2xl shadow-2xl max-w-md w-full mx-4 surface-elevated;
+    @apply mx-4 w-full max-w-md rounded-2xl bg-card text-card-foreground surface-elevated;
   }
 }

@@ -6,6 +6,8 @@ import { useFirestore } from '../hooks/useFirestore';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../lib/firebase';
 import { cn } from '@/lib/utils';
+import { ChefHat, Clock } from 'lucide-react';
+import { EmptyState } from '@/components/ui/page';
 import { PriceText, TimerText, StatusBadge, Button, type KitchenStatus } from '@/components/ui';
 
 interface MenuCategoryRole {
@@ -349,15 +351,15 @@ export default function KitchenOrders() {
         </div>
       )}
       <div className="flex flex-col gap-2">
-        <h2 className="text-3xl font-serif tracking-tight">{pageTitle}</h2>
-        <p className="text-[11px] uppercase tracking-[0.35em] opacity-50 font-bold">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">{pageTitle}</h1>
+        <p className="mt-1 text-sm text-muted-foreground sm:text-base">
           Suivi temps réel des tickets de préparation
         </p>
       </div>
 
       {itemTotals.length > 0 && (
         <div className="rounded-lg border border-border bg-background p-4">
-          <div className="mb-3 text-[10px] uppercase tracking-[0.35em] font-bold text-muted-foreground">
+          <div className="mb-3 text-xs font-bold text-muted-foreground">
             Total en cours — {filteredOrders.length} ticket{filteredOrders.length > 1 ? 's' : ''}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -381,17 +383,17 @@ export default function KitchenOrders() {
         <div className="rounded-lg border border-border bg-background p-4">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <div className="text-[10px] uppercase tracking-[0.35em] font-bold text-muted-foreground">
+              <div className="text-xs font-bold text-muted-foreground">
                 Desserts par table
               </div>
-              <div className="text-[10px] text-muted-foreground/70 mt-0.5">
+              <div className="text-xs text-muted-foreground/70 mt-0.5">
                 {dessertConfig.dishes} plat{dessertConfig.dishes > 1 ? 's' : ''} pour{' '}
                 {dessertConfig.persons} personne{dessertConfig.persons > 1 ? 's' : ''}
               </div>
             </div>
             <div className="text-right">
               <div className="text-2xl font-bold text-primary">{totalDesserts}</div>
-              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+              <div className="text-xs text-muted-foreground">
                 plat{totalDesserts > 1 ? 's' : ''} total
               </div>
             </div>
@@ -405,7 +407,7 @@ export default function KitchenOrders() {
                 <div className="text-sm font-bold text-foreground truncate max-w-[6rem] text-center">
                   {table}
                 </div>
-                <div className="text-[10px] text-muted-foreground/70 mt-0.5">
+                <div className="text-xs text-muted-foreground/70 mt-0.5">
                   {persons} pers.
                 </div>
                 <div className="mt-1.5 flex h-7 min-w-[2rem] items-center justify-center rounded-full bg-primary px-2 text-xs font-bold text-primary-foreground">
@@ -418,24 +420,26 @@ export default function KitchenOrders() {
       )}
 
       {/* ── Onglets statuts ────────────────────────────────────────────── */}
-      <div className="flex flex-wrap gap-2">
+      <div className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg bg-secondary p-1" role="tablist" aria-label="Statut des commandes">
         {(Object.keys(TAB_LABELS) as KitchenTab[]).map((tab) => (
           <button
             key={tab}
             type="button"
+            role="tab"
+            aria-selected={activeTab === tab}
             onClick={() => setActiveTab(tab)}
             className={cn(
-              'flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors',
+              'flex h-9 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors',
               activeTab === tab
-                ? 'bg-primary text-primary-foreground shadow-level-1'
-                : 'border border-border bg-background text-muted-foreground hover:bg-muted'
+                ? 'bg-card text-foreground shadow-level-1'
+                : 'text-muted-foreground hover:text-foreground'
             )}
           >
             <span>{TAB_LABELS[tab]}</span>
             {tabOrders[tab].length > 0 && (
               <span className={cn(
                 'flex h-6 min-w-[1.5rem] items-center justify-center rounded-full px-2 text-xs font-bold',
-                activeTab === tab ? 'bg-primary/20 text-primary-foreground' : 'bg-primary/10 text-primary'
+                activeTab === tab ? 'bg-navy text-white' : 'bg-card/70 text-muted-foreground'
               )}>
                 {tabOrders[tab].length}
               </span>
@@ -445,8 +449,8 @@ export default function KitchenOrders() {
       </div>
 
       {visibleOrders.length === 0 && (
-        <div className="rounded-lg border border-border bg-background p-6 text-center">
-          <p className="text-muted-foreground">Aucune commande "{TAB_LABELS[activeTab]}" pour le moment.</p>
+        <div className="rounded-xl border border-border bg-card">
+          <EmptyState icon={ChefHat} title={`Aucune commande « ${TAB_LABELS[activeTab]} »`} description="Les nouveaux tickets apparaissent ici en temps réel." />
         </div>
       )}
 
@@ -462,10 +466,10 @@ export default function KitchenOrders() {
           const elapsedSeconds = createdMillis > 0 ? Math.floor((Date.now() - createdMillis) / 1000) : 0;
 
           return (
-            <div key={order.id} className="rounded-lg border border-border bg-background p-4 shadow-level-1">
+            <div key={order.id} className="flex flex-col rounded-xl border border-border bg-card p-4">
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Table</div>
+                  <div className="text-xs text-muted-foreground">Table</div>
                   <div className="text-xl font-bold text-foreground">{getTableLabel(order)}</div>
                   <div className="mt-1 text-sm text-muted-foreground">{order.server_name || 'Serveur inconnu'}</div>
                 </div>
@@ -478,12 +482,12 @@ export default function KitchenOrders() {
                   />
                   {order.scheduled_time && (
                     <div className="flex justify-end">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-[10px] font-bold text-warning">
-                        ⏱ {order.scheduled_time}
+                      <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning-ink">
+                        <Clock className="h-3 w-3" aria-hidden /> {order.scheduled_time}
                       </span>
                     </div>
                   )}
-                  <div className="text-[10px] text-muted-foreground/70">
+                  <div className="text-xs text-muted-foreground/70">
                     {formatOrderDate(order.created_at ?? order.createdAt)}
                   </div>
                   <PriceText amount={totalPrice} size="medium" color="primary" />
@@ -493,12 +497,12 @@ export default function KitchenOrders() {
               <div className="mb-3 space-y-2">
                 {items.length > 0 ? (
                   items.map((item, index) => (
-                    <div key={`${order.id}-${item.item_id || item.id || index}`} className="rounded-md border border-border bg-muted/30 p-3">
+                    <div key={`${order.id}-${item.item_id || item.id || index}`} className="rounded-lg bg-secondary/60 p-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="font-medium text-foreground">
-                            {item.name}{' '}
-                            <span className="text-sm text-muted-foreground">x{Number(item.quantity || 0)}</span>
+                          <div className="flex items-baseline gap-2 font-medium text-foreground">
+                            <span className="text-base font-bold tabular-nums">{Number(item.quantity || 0)}×</span>
+                            <span>{item.name}</span>
                           </div>
                           {item.notes && <div className="text-xs text-muted-foreground">{item.notes}</div>}
                         </div>
@@ -532,7 +536,9 @@ export default function KitchenOrders() {
                     </Button>
                   )}
                 </div>
-                <div className="text-xs text-muted-foreground">#{order.id}</div>
+                <div className="text-xs tabular-nums text-muted-foreground" title={`Commande ${order.id}`}>
+                  {elapsedSeconds >= 60 ? `il y a ${Math.floor(elapsedSeconds / 60)} min` : elapsedSeconds > 0 ? "à l'instant" : ''}
+                </div>
               </div>
             </div>
           );

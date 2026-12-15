@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '../context/AuthContext';
 import { useFirestore } from '../hooks/useFirestore';
 import { db } from '../lib/firebase';
+import { toast } from '@/components/ui/feedback';
 
 interface PositionCategory {
   id: string;
@@ -505,12 +506,12 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
 
   const handleSendOrder = async () => {
     if (!selectedTable) {
-      window.alert("Veuillez sélectionner une table avant d'envoyer la commande.");
+      toast.warning('Choisissez une table', "Sélectionnez la table avant d'envoyer la commande.");
       return;
     }
 
     if (cartLines.length === 0) {
-      window.alert('Le panier est vide. Ajoutez au moins un article.');
+      toast.warning('Panier vide', 'Ajoutez au moins un article.');
       return;
     }
 
@@ -532,7 +533,7 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
         setCart({});
         setActiveOrderId(null);
         setSelectedTable(null);
-        window.alert(`Commande mise à jour pour ${tableLabel}.`);
+        toast.success('Commande mise à jour', tableLabel);
       } else {
         await addDoc(collection(db, 'table_orders'), {
           table_number: tableLabel,
@@ -546,11 +547,11 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
         });
         setCart({});
         setSelectedTable(null);
-        window.alert(`Commande envoyée pour ${tableLabel}.`);
+        toast.success('Commande envoyée en cuisine', tableLabel);
       }
     } catch (error) {
       console.error("Erreur lors de l'envoi de la commande", error);
-      window.alert("Erreur lors de l'envoi de la commande");
+      toast.error("La commande n'a pas été envoyée", 'Vérifiez la connexion puis réessayez.');
     } finally {
       setIsSubmitting(false);
     }
@@ -564,19 +565,19 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
   return (
     <div className="space-y-6 text-navy">
       <div className="flex flex-col gap-2">
-        <h2 className="text-3xl font-serif tracking-tight">Prendre une commande</h2>
-        <p className="text-[11px] uppercase tracking-[0.35em] opacity-50 font-bold">
-          Sélection des zones, tables et articles du menu
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">Prendre une commande</h1>
+        <p className="mt-1 text-sm text-muted-foreground sm:text-base">
+          Choisissez une table, ajoutez les articles, puis envoyez en cuisine.
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="space-y-5 bg-white border border-black/5 p-5 lg:col-span-5">
-          <div className="flex items-center gap-3 border-b border-black/5 pb-3">
-            <Layers className="h-5 w-5 text-flamingo" />
+        <section className="space-y-5 rounded-xl border border-border bg-card p-4 sm:p-5 lg:col-span-5">
+          <div className="flex items-center gap-3 border-b border-border/70 pb-3">
+            <Layers className="h-5 w-5 text-coral-ink" />
             <div>
-              <h3 className="text-lg font-serif">Tables</h3>
-              <p className="text-[10px] uppercase tracking-widest opacity-40 font-bold">positions</p>
+              <h2 className="text-base font-semibold">Tables</h2>
+              <p className="text-sm text-muted-foreground">Choisissez la table à servir</p>
             </div>
           </div>
 
@@ -586,10 +587,10 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
               const zoneCount = normalizeNumber(position.count);
 
               return (
-                <div key={position.id} className="space-y-3 rounded-sm border border-black/5 bg-slate-50/40 p-4">
+                <div key={position.id} className="space-y-3 rounded-lg border border-border/70 bg-secondary/40 p-3 sm:p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="text-sm font-semibold text-slate-900">{zoneName}</div>
-                    <div className="text-[10px] uppercase tracking-[0.25em] text-slate-500">
+                    <div className="text-xs text-slate-500">
                       {zoneCount} tables
                     </div>
                   </div>
@@ -611,8 +612,8 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
                           className={cn(
                             'flex flex-col items-center justify-center gap-1.5 min-h-[3.5rem] py-3 px-2 rounded-lg border-2 text-sm font-medium transition-all duration-150 touch-target-min',
                             isSelected
-                              ? 'border-flamingo bg-flamingo/5 shadow-level-2'
-                              : 'border-border bg-background hover:border-flamingo/30 hover:bg-flamingo/5'
+                              ? 'border-navy bg-navy-soft/50 shadow-level-2'
+                              : 'border-border bg-background hover:border-navy/30 hover:bg-navy-soft/60'
                           )}
                         >
                           <div className="flex flex-col items-center gap-0.5">
@@ -626,7 +627,7 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
                           </div>
                           {reservation && (
                             <span className={cn(
-                              'text-[9px] leading-none font-semibold',
+                              'text-xs leading-none font-semibold',
                               isSelected ? 'text-white/90' : 'text-muted-foreground'
                             )}>
                               {reservation.adults}A · {reservation.children}ENF
@@ -637,17 +638,17 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
                     })}
                      </div>
                   ) : (
-                    <p className="text-sm opacity-50">Aucune table configurée pour cette zone.</p>
+                    <p className="text-sm text-muted-foreground">Aucune table configurée pour cette zone.</p>
                   )}
                 </div>
               );
             })}
 
 {visiblePositions.length === 0 && fallbackTableLabels.length > 0 && (
-              <div className="space-y-3 rounded-sm border border-black/5 bg-slate-50/40 p-4">
+              <div className="space-y-3 rounded-lg border border-border/70 bg-secondary/40 p-3 sm:p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="text-sm font-semibold text-slate-900">Tables globales</div>
-                  <div className="text-[10px] uppercase tracking-[0.25em] text-slate-500">
+                  <div className="text-xs text-slate-500">
                     {fallbackTableLabels.length} tables
                   </div>
                 </div>
@@ -666,8 +667,8 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
                           className={cn(
                             'flex flex-col items-center justify-center gap-1.5 min-h-[3.5rem] py-3 px-2 rounded-lg border-2 text-sm font-medium transition-all duration-150 touch-target-min',
                             isSelected
-                              ? 'border-flamingo bg-flamingo/5 shadow-level-2'
-                              : 'border-border bg-background hover:border-flamingo/30 hover:bg-flamingo/5'
+                              ? 'border-navy bg-navy-soft/50 shadow-level-2'
+                              : 'border-border bg-background hover:border-navy/30 hover:bg-navy-soft/60'
                           )}
                         >
                           <div className="flex flex-col items-center gap-0.5">
@@ -683,7 +684,7 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
                           </div>
                           {reservation && (
                             <span className={cn(
-                              'text-[9px] leading-none font-semibold',
+                              'text-xs leading-none font-semibold',
                               isSelected ? 'text-white/90' : 'text-muted-foreground'
                             )}>
                               {reservation.adults}A · {reservation.children}ENF
@@ -700,27 +701,25 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
             )}
 
             {visiblePositions.length === 0 && fallbackTableLabels.length === 0 && (
-              <div className="rounded-sm border border-dashed border-black/10 p-6 text-center text-sm opacity-60">
+              <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
                 Aucune table configurée dans Menus & Tables.
               </div>
             )}
           </div>
         </section>
 
-        <section className="space-y-5 bg-white border border-black/5 p-5 lg:col-span-7">
-          <div className="flex items-center gap-3 border-b border-black/5 pb-3">
-            <UtensilsCrossed className="h-5 w-5 text-flamingo" />
+        <section className="space-y-5 rounded-xl border border-border bg-card p-4 sm:p-5 lg:col-span-7">
+          <div className="flex items-center gap-3 border-b border-border/70 pb-3">
+            <UtensilsCrossed className="h-5 w-5 text-coral-ink" />
             <div>
-              <h3 className="text-lg font-serif">Menu</h3>
-              <p className="text-[10px] uppercase tracking-widest opacity-40 font-bold">
-                menu_categories / menu_items
-              </p>
+              <h2 className="text-base font-semibold">Menu</h2>
+              <p className="text-sm text-muted-foreground">Ajoutez les articles à la commande</p>
             </div>
           </div>
 
           <div className="space-y-5 max-h-[72vh] overflow-y-auto pr-1">
             {hasMenuStreamError && (
-              <div className="rounded-sm border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
                 <div className="font-semibold">Impossible de charger le menu depuis Firestore.</div>
                 <div className="mt-1 text-xs leading-5 text-red-600">
                   Vérifiez que les règles autorisent la lecture de `menu_categories` et `menu_items` pour ce compte.
@@ -739,7 +738,7 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
 
                 return (
                   <div key={category.id} className="space-y-3">
-                    <div className="text-[11px] uppercase tracking-[0.25em] font-black border-l-2 border-flamingo pl-2 text-slate-700">
+                    <div className="text-sm font-semibold text-foreground">
                       {category.name}
                     </div>
 
@@ -752,37 +751,37 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
                           <div
                             key={item.id}
                             className={cn(
-                              'flex items-center justify-between gap-3 rounded-lg border p-3',
-                              item.isAvailable ? 'border-border bg-background' : 'border-amber-200 bg-amber-50/40 opacity-90'
+                              'flex flex-col justify-between gap-3 rounded-lg border p-3',
+                              item.isAvailable ? 'border-border bg-background' : 'border-dashed border-border bg-secondary/40'
                             )}
                           >
                             <div className="min-w-0 flex-1">
-                              <div className="truncate text-sm font-medium text-foreground">{item.name}</div>
+                              <div className="line-clamp-2 text-sm font-medium text-foreground">{item.name}</div>
                               <div className="flex items-center gap-2 mt-1">
                                 <PriceText amount={Number(item.price || 0)} size="small" />
                                 {!item.isAvailable && (
-                                  <span className="text-[10px] uppercase tracking-[0.25em] text-amber-700">Indisponible</span>
+                                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Indisponible</span>
                                 )}
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-1 rounded-md border border-border bg-white">
+                            <div className="flex items-center self-end overflow-hidden rounded-lg border border-border bg-card">
                               <button
                                 type="button"
                                 onClick={() => updateQuantity(item.id, -1)}
-                                className="px-3 py-2 text-sm font-bold transition-colors hover:bg-muted touch-target-min"
+                                className="grid h-10 w-10 place-items-center text-lg font-semibold transition-colors hover:bg-muted"
                                 aria-label="Diminuer la quantité"
                               >
                                 -
                               </button>
-                              <div className="min-w-[2.5rem] px-2 text-center font-mono text-sm font-bold text-foreground">
+                              <div className="min-w-[2.5rem] px-1 text-center text-sm font-bold tabular-nums text-foreground">
                                 {quantity}
                               </div>
                               <button
                                 type="button"
                                 onClick={() => updateQuantity(item.id, 1)}
                                 disabled={!canAddItem}
-                                className="px-3 py-2 text-sm font-bold text-primary-foreground bg-primary transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground touch-target-min"
+                                className="grid h-10 w-10 place-items-center bg-primary text-lg font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
                                 aria-label="Augmenter la quantité"
                               >
                                 +
@@ -798,7 +797,7 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
 
               {uncategorizedItems.length > 0 && (
                 <div className="space-y-3">
-                  <div className="text-[11px] uppercase tracking-[0.25em] font-bold border-l-2 border-amber-500 pl-2 text-foreground">
+                  <div className="text-xs font-bold border-l-2 border-amber-500 pl-2 text-foreground">
                     Non classés
                   </div>
 
@@ -811,40 +810,40 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
                         <div
                           key={item.id}
                           className={cn(
-                            'flex items-center justify-between gap-3 rounded-lg border p-3',
+                            'flex flex-col justify-between gap-3 rounded-lg border p-3',
                             item.isAvailable ? 'border-amber-200 bg-amber-50/50' : 'border-amber-300 bg-amber-50/30 opacity-90'
                           )}
                         >
                           <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-medium text-foreground">{item.name}</div>
+                            <div className="line-clamp-2 text-sm font-medium text-foreground">{item.name}</div>
                             <div className="flex items-center gap-2 mt-1">
                               <PriceText amount={Number(item.price || 0)} size="small" color="warning" />
                               {!item.isAvailable && (
-                                <span className="text-[10px] uppercase tracking-[0.25em] text-amber-800">Indisponible</span>
+                                <span className="text-xs text-amber-800">Indisponible</span>
                               )}
                             </div>
                             {item.sourceCategoryLabel && (
-                              <div className="text-[10px] text-amber-700/80">Source: {item.sourceCategoryLabel}</div>
+                              <div className="text-xs text-amber-700/80">Source: {item.sourceCategoryLabel}</div>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-1 rounded-md border border-border bg-white">
+                          <div className="flex items-center self-end overflow-hidden rounded-lg border border-border bg-card">
                             <button
                               type="button"
                               onClick={() => updateQuantity(item.id, -1)}
-                              className="px-3 py-2 text-sm font-bold transition-colors hover:bg-muted touch-target-min"
+                              className="grid h-10 w-10 place-items-center text-lg font-semibold transition-colors hover:bg-muted"
                               aria-label="Diminuer la quantité"
                             >
                               -
                             </button>
-                            <div className="min-w-[2.5rem] px-2 text-center font-mono text-sm font-bold text-foreground">
+                            <div className="min-w-[2.5rem] px-1 text-center text-sm font-bold tabular-nums text-foreground">
                               {quantity}
                             </div>
                             <button
                               type="button"
                               onClick={() => updateQuantity(item.id, 1)}
                               disabled={!canAddItem}
-                              className="px-3 py-2 text-sm font-bold text-primary-foreground bg-primary transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground touch-target-min"
+                              className="grid h-10 w-10 place-items-center bg-primary text-lg font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
                               aria-label="Augmenter la quantité"
                             >
                               +
@@ -858,7 +857,7 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
               )}
               </>
             ) : (
-              <div className="rounded-sm border border-dashed border-black/10 p-6 text-center text-sm opacity-60">
+              <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
                 <div>Aucun article de menu disponible pour le moment.</div>
                 <div className="mt-2 text-xs leading-5 text-slate-500">
                   Le menu se renseigne depuis `menu_categories` et `menu_items`.
@@ -896,28 +895,28 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <div className="text-[10px] uppercase tracking-widest opacity-50 font-bold mb-1">
+              <div className="text-xs text-muted-foreground font-bold mb-1">
                 {activeOrderId ? 'Modification en cours' : 'Table sélectionnée'}
               </div>
-              <div className={cn('text-xl font-serif', activeOrderId ? 'text-warning' : 'text-primary')}>
+              <div className={cn('text-xl', activeOrderId ? 'text-warning' : 'text-primary')}>
                 {selectedTable || 'Aucune table sélectionnée'}
               </div>
               {activeOrderId && (
-                <div className="text-[10px] text-warning mt-0.5">Commande existante chargée</div>
+                <div className="text-xs text-warning mt-0.5">Commande existante chargée</div>
               )}
             </div>
 
             <div>
-              <div className="text-[10px] uppercase tracking-widest opacity-50 font-bold mb-1">
+              <div className="text-xs text-muted-foreground font-bold mb-1">
                 Articles du panier
               </div>
-              <div className="text-xl font-mono font-bold text-foreground">
+              <div className="text-xl tabular-nums font-bold text-foreground">
                 {totalArticles} {totalArticles > 1 ? 'articles' : 'article'}
               </div>
             </div>
 
             <div>
-              <div className="text-[10px] uppercase tracking-widest opacity-50 font-bold mb-1">
+              <div className="text-xs text-muted-foreground font-bold mb-1">
                 Total estimé
               </div>
               <PriceText amount={totalPrice} size="large" />
@@ -936,7 +935,7 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
           </Button>
         </div>
 
-        <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <ShoppingCart className="h-4 w-4 text-primary" />
           <span>Le panier se synchronise avec la collection `table_orders` en temps réel.</span>
         </div>
