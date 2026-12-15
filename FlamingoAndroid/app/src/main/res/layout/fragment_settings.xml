@@ -28,6 +28,17 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp" />
 
+        <!-- Admins only: Firestore rules refuse writes on areas to other roles -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnFloorPlan"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:minHeight="56dp"
+            android:text="Modifier le plan de salle"
+            android:visibility="gone"
+            app:cornerRadius="14dp" />
+
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

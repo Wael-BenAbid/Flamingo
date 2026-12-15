@@ -17,7 +17,7 @@ class TableOrderingActivity : ComponentActivity() {
         val serverName = intent.getStringExtra(EXTRA_SERVER_NAME).orEmpty().ifBlank { "Serveur" }
 
         setContent {
-            FlamingoTheme {
+            FlamingoTheme(darkTheme = false) {
                 TableOrderingActivityContent(
                     serverId = serverId,
                     serverName = serverName,

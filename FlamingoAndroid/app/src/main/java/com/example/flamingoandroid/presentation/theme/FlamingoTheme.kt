@@ -27,6 +27,8 @@ object FlamingoColors {
     val FlamingoRose        = Color(0xFFE98C91)
     val FlamingoRoseDark    = Color(0xFFB4505A)
     val FlamingoRoseLight   = Color(0xFFFBE9EA)
+    /** The only coral that carries white text (4.57:1). */
+    val CoralStrong         = Color(0xFFCC4753)
     val Navy                = Color(0xFF192F4D)
     val NavyLight           = Color(0xFF2D4262)
     val GoldSun             = Color(0xFFE0A33A)
@@ -88,6 +90,8 @@ private val FlamingoLightColors: ColorScheme = lightColorScheme(
     onBackground            = FlamingoColors.NavyText,
 
     surface                 = FlamingoColors.SurfaceWhite,
+    // No tonal tint: raised surfaces stay white instead of turning grey.
+    surfaceTint             = FlamingoColors.SurfaceWhite,
     onSurface               = FlamingoColors.NavyText,
     surfaceVariant          = FlamingoColors.SurfaceTinted,
     onSurfaceVariant        = FlamingoColors.SlateText,

@@ -50,6 +50,14 @@ class MenuOrderingViewModel(
     private val _scheduledTime = MutableStateFlow<String?>(null)
     val scheduledTime: StateFlow<String?> = _scheduledTime.asStateFlow()
 
+    /** One-shot confirmation shown after an order was sent. */
+    private val _sentMessage = MutableStateFlow<String?>(null)
+    val sentMessage: StateFlow<String?> = _sentMessage.asStateFlow()
+
+    fun consumeSentMessage() {
+        _sentMessage.value = null
+    }
+
     init {
         service.observeAppConfig().onEach { _appConfig.value = it }.launchIn(viewModelScope)
         service.observeMenuCategories().onEach { _categories.value = it }.launchIn(viewModelScope)
@@ -185,6 +193,7 @@ class MenuOrderingViewModel(
                     serverName = serverName,
                     scheduledTime = scheduledTimeSnapshot,
                 ).onSuccess {
+                    _sentMessage.value = "Commande mise à jour : $tableLabel"
                     _cart.value = emptyList()
                     _activeOrderId.value = null
                     _selectedTable.value = null
@@ -202,6 +211,7 @@ class MenuOrderingViewModel(
                     totalPrice = cartTotal(),
                     scheduledTime = scheduledTimeSnapshot,
                 ).onSuccess {
+                    _sentMessage.value = "Commande envoyée en cuisine : $tableLabel"
                     _cart.value = emptyList()
                     _selectedTable.value = null
                     _scheduledTime.value = null

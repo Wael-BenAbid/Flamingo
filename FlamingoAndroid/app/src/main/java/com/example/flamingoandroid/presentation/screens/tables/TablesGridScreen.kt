@@ -1,7 +1,6 @@
 package com.example.flamingoandroid.presentation.screens.tables
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,52 +10,56 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.flamingoandroid.data.models.Position
+import com.example.flamingoandroid.presentation.components.FloorPlanLegend
+import com.example.flamingoandroid.presentation.components.FloorPlanView
+import com.example.flamingoandroid.presentation.components.PillTabs
+import com.example.flamingoandroid.presentation.components.TableTile
+import com.example.flamingoandroid.presentation.components.TableUiStatus
 import com.example.flamingoandroid.presentation.viewmodels.TablesUiState
 import com.example.flamingoandroid.presentation.viewmodels.TablesViewModel
+import com.example.flamingoandroid.util.FloorPlan
+import java.text.Normalizer
 
-private val Amber    = Color(0xFF9A6A12)
-private val Coral    = Color(0xFF2D4262)
-private val Teal     = Color(0xFF1E7A60)
-private val Flamingo = Color(0xFFB4505A)
-private val Ocean    = Color(0xFFF7F4EF)
-private val Surface  = Color(0xFFFFFFFF)
-private val Raised   = Color(0xFFF1EDE6)
-private val Outline  = Color(0xFFDDD5C8)
-private val Pearl    = Color(0xFF192F4D)
-private val Mist     = Color(0xFF5E6E82)
+private const val TILES_PER_ROW = 3
+
+private fun String.searchKey(): String =
+    Normalizer.normalize(lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").trim()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,92 +70,102 @@ fun TablesGridScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
+    var query by rememberSaveable { mutableStateOf("") }
+    var planView by rememberSaveable { mutableStateOf(false) }
+    var closedAreas by rememberSaveable { mutableStateOf(listOf<String>()) }
 
     Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.Default.ArrowBack,
-                            contentDescription = "Retour",
-                            tint = Pearl,
-                        )
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
                     }
                 },
                 title = {
                     Column {
+                        Text("Prendre une commande", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(
-                            text = "Prendre une commande",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Pearl,
-                        )
-                        Text(
-                            text = "Flamingo",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Mist,
-                            letterSpacing = 2.sp,
+                            "Choisissez la table à servir",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Surface,
-                    titleContentColor = Pearl,
-                ),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
-        containerColor = Ocean,
     ) { innerPadding ->
         Box(
-            modifier = modifier
+            Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            when (val currentState = state) {
-                TablesUiState.Loading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                        color = Amber,
-                    )
-                }
+            when (val current = state) {
+                TablesUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
 
-                is TablesUiState.Success -> {
-                    if (currentState.positions.isEmpty()) {
-                        Column(
-                            modifier = Modifier.align(Alignment.Center).padding(32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                text = "Aucune zone configurée",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Pearl,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Configurez les tables dans\nMenus & Tables sur le web",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Mist,
-                                textAlign = TextAlign.Center,
+                is TablesUiState.Success -> if (current.positions.isEmpty()) {
+                    Message(
+                        "Aucun espace configuré",
+                        "Ajoutez vos espaces et leurs tables dans Menus & tables.",
+                        Modifier.align(Alignment.Center),
+                    )
+                } else {
+                    val key = query.searchKey()
+                    val areas = remember(current.positions, key) {
+                        current.positions.map { position ->
+                            val numbers = (1..position.count.coerceAtLeast(0)).toList()
+                            position to if (key.isEmpty()) numbers else numbers.filter {
+                                "${position.type.trim()} $it".searchKey().contains(key)
+                            }
+                        }.filter { (_, numbers) -> key.isEmpty() || numbers.isNotEmpty() }
+                    }
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        item(key = "tools") {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                OutlinedTextField(
+                                    value = query,
+                                    onValueChange = { query = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = { Text("Rechercher une table") },
+                                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                    trailingIcon = if (query.isEmpty()) null else {
+                                        {
+                                            IconButton(onClick = { query = "" }) {
+                                                Icon(Icons.Default.Close, contentDescription = "Effacer la recherche")
+                                            }
+                                        }
+                                    },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                )
+                                PillTabs(listOf(false to "Liste", true to "Plan"), planView, { planView = it })
+                                if (planView) FloorPlanLegend()
+                            }
+                        }
+                        items(areas, key = { (position, _) -> position.id.ifBlank { position.type } }) { (position, numbers) ->
+                            AreaCard(
+                                position = position,
+                                numbers = numbers,
+                                state = current,
+                                planView = planView,
+                                open = key.isNotEmpty() || position.id !in closedAreas,
+                                onToggle = {
+                                    closedAreas =
+                                        if (position.id in closedAreas) closedAreas - position.id else closedAreas + position.id
+                                },
+                                onTableClick = onTableClick,
                             )
                         }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            items(
-                                items = currentState.positions,
-                                key = { position -> position.id.ifBlank { position.type } },
-                            ) { position ->
-                                PositionSectionCard(
-                                    position = position,
-                                    activeOrders = currentState.activeOrders,
-                                    clientsPerTable = currentState.clientsPerTable,
-                                    onTableClick = onTableClick,
-                                )
+                        if (areas.isEmpty()) {
+                            item(key = "none") {
+                                Message("Aucune table trouvée", "Essayez un autre nom ou numéro.", Modifier.fillMaxWidth())
                             }
                         }
                     }
@@ -163,173 +176,112 @@ fun TablesGridScreen(
 }
 
 @Composable
-private fun PositionSectionCard(
+private fun Message(title: String, body: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun AreaCard(
     position: Position,
-    activeOrders: Map<String, String>,
-    clientsPerTable: Map<String, Pair<Int, Int>>,
+    numbers: List<Int>,
+    state: TablesUiState.Success,
+    planView: Boolean,
+    open: Boolean,
+    onToggle: () -> Unit,
     onTableClick: (String) -> Unit,
 ) {
-    val tableCount = position.count.coerceAtLeast(0)
-    val positionType = position.type.trim()
-    val tableLabels = List(tableCount) { index -> "$positionType ${index + 1}" }
+    val area = position.type.trim()
+    fun label(number: Int) = "$area $number"
+    fun status(number: Int) =
+        TableUiStatus.of(state.activeOrders[label(number)], label(number) in state.clientsPerTable)
 
-    Card(
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Outline),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+        Column {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = if (open) "Replier" else "Déplier", onClick = onToggle)
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = positionType,
-                    style = MaterialTheme.typography.titleLarge,
+                    area,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Pearl,
+                    modifier = Modifier.weight(1f),
                 )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Amber.copy(alpha = 0.15f))
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = "$tableCount place${if (tableCount != 1) "s" else ""}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Amber,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 1.sp,
-                    )
-                }
-            }
-
-            if (tableLabels.isEmpty()) {
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Aucune table définie dans cette zone.",
+                    "${position.count.coerceAtLeast(0)} table${if (position.count > 1) "s" else ""}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Mist,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else {
-                tableLabels.chunked(3).forEach { rowLabels ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        rowLabels.forEach { tableLabel ->
-                            TableTile(
-                                tableLabel = tableLabel,
-                                status = activeOrders[tableLabel],
-                                clients = clientsPerTable[tableLabel],
-                                modifier = Modifier.weight(1f),
-                                onClick = { onTableClick(tableLabel) },
+                Icon(
+                    if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (open) {
+                Column(
+                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    when {
+                        numbers.isEmpty() -> Text(
+                            "Aucune table dans cet espace.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        planView -> {
+                            val layout = remember(position.count, position.layout) {
+                                FloorPlan.resolve(position.count, FloorPlan.fromFirestore(position.layout))
+                            }
+                            FloorPlanView(
+                                area = area,
+                                layout = layout.filterKeys { it in numbers },
+                                statusOf = ::status,
+                                onTableClick = { onTableClick(label(it)) },
                             )
                         }
-                        repeat(3 - rowLabels.size) {
-                            Spacer(modifier = Modifier.weight(1f))
+
+                        else -> numbers.chunked(TILES_PER_ROW).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                row.forEach { number ->
+                                    TableTile(
+                                        number = number,
+                                        label = label(number),
+                                        status = status(number),
+                                        guests = state.clientsPerTable[label(number)],
+                                        onClick = { onTableClick(label(number)) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                repeat(TILES_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
                     }
                 }
             }
-
-            // Status legend
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                StatusLegendDot(color = Teal,     label = "Libre")
-                StatusLegendDot(color = Flamingo, label = "Réservé")
-                StatusLegendDot(color = Amber,    label = "Attente")
-                StatusLegendDot(color = Coral,    label = "Cuisine")
-            }
         }
     }
 }
-
-@Composable
-private fun StatusLegendDot(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(color),
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(text = label, style = MaterialTheme.typography.labelSmall, color = Mist)
-    }
-}
-
-@Composable
-private fun TableTile(
-    tableLabel: String,
-    status: String?,
-    clients: Pair<Int, Int>?,   // (adults, children) from confirmed reservation
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val hasReservation = clients != null
-    val (containerColor, borderColor, statusText, textColor) = when {
-        status == "pending"   -> TableTileStyle(Amber.copy(alpha = 0.18f),    Amber,    "En attente", Amber)
-        status == "preparing" -> TableTileStyle(Coral.copy(alpha = 0.18f),    Coral,    "En cuisine", Coral)
-        status == "ready"     -> TableTileStyle(Teal.copy(alpha = 0.18f),     Teal,     "Prête",      Teal)
-        hasReservation        -> TableTileStyle(Flamingo.copy(alpha = 0.22f), Flamingo, "Réservé",    Flamingo)
-        else                  -> TableTileStyle(Teal.copy(alpha = 0.10f),     Outline,  "Libre",      Teal)
-    }
-
-    Box(
-        modifier = modifier
-            .height(96.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(containerColor)
-            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
-            .clickable { onClick() }
-            .padding(6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            // Position number
-            Text(
-                text = tableLabel.substringAfterLast(" "),
-                color = Pearl,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = statusText,
-                color = textColor,
-                style = MaterialTheme.typography.labelSmall,
-                letterSpacing = 0.5.sp,
-            )
-            // nb A / ENF — shown only when a confirmed client is assigned
-            if (clients != null) {
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = "${clients.first}A · ${clients.second}ENF",
-                    color = Mist,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 9.sp,
-                )
-            }
-        }
-    }
-}
-
-private data class TableTileStyle(
-    val containerColor: Color,
-    val borderColor: Color,
-    val statusText: String,
-    val textColor: Color,
-)

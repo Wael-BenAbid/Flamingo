@@ -35,7 +35,8 @@ class TablesViewModel(
         val sortedPositions = positions.sortedWith(
             compareBy<Position> { it.type.trim().lowercase() }.thenBy { it.id }
         )
-        val activeOrders = orders.associate { it.table_number to it.status }
+        // A table paid earlier today may have a new order: only open ones count.
+        val activeOrders = orders.filter { it.status != "paid" }.associate { it.table_number to it.status }
 
         // Map each confirmed arrival to its table label (e.g. "Terrasse 1")
         val clientsPerTable = arrivals

@@ -32,6 +32,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".presentation.activities.FloorPlanActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".presentation.activities.KitchenDashboardActivity"
             android:exported="false" />
 

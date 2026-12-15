@@ -66,7 +66,9 @@ data class Position(
     val price: Double = 0.0,
     val childPrice: Double = 0.0,
     val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
+    val updatedAt: Timestamp? = null,
+    /** Saved floor plan, read with FloorPlan.fromFirestore. Untyped so bad data cannot crash decoding. */
+    val layout: Any? = null,
 )
 
 data class InventoryItem(
