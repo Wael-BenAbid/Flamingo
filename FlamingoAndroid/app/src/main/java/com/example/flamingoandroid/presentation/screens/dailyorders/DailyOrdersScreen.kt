@@ -5,43 +5,44 @@ import android.print.PrintAttributes
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.example.flamingoandroid.data.models.TableOrder
+import com.example.flamingoandroid.printing.Ticket
+import com.example.flamingoandroid.printing.TicketPrinter
+import com.example.flamingoandroid.printing.Tickets
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import java.text.SimpleDateFormat
 import java.util.*
 
 // ── Design tokens ──────────────────────────────────────────────────────────────
 private val Ocean    = Color(0xFFF7F4EF)
 private val Surface  = Color(0xFFFFFFFF)
-private val Raised   = Color(0xFFF1EDE6)
 private val Outline  = Color(0xFFDDD5C8)
 private val Teal     = Color(0xFF1E7A60)
 private val Pearl    = Color(0xFF192F4D)
@@ -52,234 +53,232 @@ private val Amber    = Color(0xFF9A6A12)
 
 private fun fmtDt(d: Double) = String.format(Locale.FRANCE, "%.2f DT", d)
 
+private fun tableLabel(order: TableOrder): String = when {
+    order.table_number.isBlank() -> "Sans table"
+    order.table_number.first().isDigit() -> "Table ${order.table_number}"
+    else -> order.table_number
+}
+
+private data class StatusLook(val label: String, val color: Color)
+
+private fun statusLook(status: String): StatusLook = when (status) {
+    "paid" -> StatusLook("Payée", Jade)
+    "ready" -> StatusLook("Prête", Pearl)
+    "preparing" -> StatusLook("En préparation", Amber)
+    "pending" -> StatusLook("En attente", Flamingo)
+    else -> StatusLook(status.ifBlank { "Inconnu" }, Mist)
+}
+
+private enum class OrderFilter(val label: String) { ALL("Toutes"), OPEN("En cours"), PAID("Payées") }
+
 // ── ViewModel ──────────────────────────────────────────────────────────────────
+
+sealed interface DailyOrdersState {
+    data object Loading : DailyOrdersState
+    data object Failed : DailyOrdersState
+    data class Loaded(val orders: List<TableOrder>) : DailyOrdersState
+}
 
 class DailyOrdersViewModel : ViewModel() {
     private val db = FirebaseFirestore.getInstance()
 
-    private val _orders    = MutableStateFlow<List<TableOrder>>(emptyList())
-    val orders: StateFlow<List<TableOrder>> = _orders
-
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading
-
-    fun loadOrdersForDate(date: Date) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            try {
-                val start = Calendar.getInstance().apply {
-                    time = date
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                }.time
-                val end = Calendar.getInstance().apply {
-                    time = date
-                    set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59)
-                    set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999)
-                }.time
-
-                val snap = db.collection("table_orders")
-                    .whereGreaterThanOrEqualTo("created_at", Timestamp(start))
-                    .whereLessThanOrEqualTo("created_at", Timestamp(end))
-                    .orderBy("created_at", Query.Direction.ASCENDING)
-                    .get().await()
-
-                _orders.value = snap.documents
-                    .mapNotNull { it.toObject(TableOrder::class.java)?.copy(id = it.id) }
-                    .filter { it.status != "cancelled" }
-            } catch (_: Exception) {
-                _orders.value = emptyList()
-            } finally {
-                _isLoading.value = false
-            }
+    /** Orders of the day, kept up to date while the screen is open. Cancelled ones are left out. */
+    fun observeOrders(date: Date): Flow<DailyOrdersState> = callbackFlow {
+        trySend(DailyOrdersState.Loading)
+        val start = Calendar.getInstance().apply {
+            time = date
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }
+        val end = (start.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }
+        val listener = db.collection("table_orders")
+            .whereGreaterThanOrEqualTo("created_at", Timestamp(start.time))
+            .whereLessThan("created_at", Timestamp(end.time))
+            .orderBy("created_at", Query.Direction.ASCENDING)
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                when {
+                    error != null || snapshot == null -> trySend(DailyOrdersState.Failed)
+                    // Nothing in the phone's copy does not mean no order: wait for the server.
+                    snapshot.isEmpty && snapshot.metadata.isFromCache -> trySend(DailyOrdersState.Loading)
+                    else -> trySend(DailyOrdersState.Loaded(
+                        snapshot.documents
+                            .mapNotNull { it.toObject(TableOrder::class.java)?.copy(id = it.id) }
+                            .filter { it.status != "cancelled" }
+                            .asReversed(), // latest order first
+                    ))
+                }
+            }
+        awaitClose { listener.remove() }
     }
 }
 
 // ── Main screen ────────────────────────────────────────────────────────────────
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DailyOrdersScreen(onBack: () -> Unit = {}) {
+fun DailyOrdersScreen() {
     val context   = LocalContext.current
     val viewModel = remember { DailyOrdersViewModel() }
-    val orders    by viewModel.orders.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
 
     var selectedDate by remember { mutableStateOf(Date()) }
-    val dateFmt    = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
-    val displayFmt = remember { SimpleDateFormat("EEEE dd MMMM yyyy", Locale.FRANCE) }
+    var attempt by remember { mutableIntStateOf(0) }
+    var filter by rememberSaveable { mutableStateOf(OrderFilter.ALL) }
+    val stateFlow = remember(selectedDate, attempt) { viewModel.observeOrders(selectedDate) }
+    // Keyed so that the orders of one day never appear under the date of another.
+    val state by key(selectedDate, attempt) { stateFlow.collectAsState(initial = DailyOrdersState.Loading) }
 
-    LaunchedEffect(selectedDate) { viewModel.loadOrdersForDate(selectedDate) }
+    val dateFmt    = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
+    val displayFmt = remember { SimpleDateFormat("EEEE d MMMM yyyy", Locale.FRANCE) }
+    val orders = (state as? DailyOrdersState.Loaded)?.orders.orEmpty()
 
-    val grandTotal  = orders.sumOf { it.finalTotal }
-    val totalItems  = orders.sumOf { o -> o.items.sumOf { it.quantity } }
-    val totalPeople = orders.sumOf { it.adults + it.children }
+    fun moveDay(offset: Int) {
+        selectedDate = Calendar.getInstance().apply {
+            time = selectedDate; add(Calendar.DAY_OF_MONTH, offset)
+        }.time
+    }
+    fun printDay() = printReport(
+        context, buildDailyOrdersHtml(orders.asReversed(), selectedDate), "Commandes-${dateFmt.format(selectedDate)}")
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Retour", tint = Pearl)
-                    }
-                },
-                title = {
-                    Column {
-                        Text("Commandes du Jour",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold, color = Pearl)
-                        Text("Flamingo Coucou Beach",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Mist, letterSpacing = 2.sp)
-                    }
-                },
-                actions = {
-                    if (orders.isNotEmpty()) {
-                        IconButton(onClick = {
-                            val html = buildDailyOrdersHtml(orders, selectedDate)
-                            printReport(context, html, "Commandes-${dateFmt.format(selectedDate)}")
-                        }) {
-                            Icon(Icons.Default.Print, contentDescription = "Imprimer", tint = Flamingo)
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Surface),
+    // The title and the menu are in the app bar of the activity.
+    Column(Modifier.fillMaxSize().background(Ocean)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().background(Surface).padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { moveDay(-1) }) {
+                Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Jour précédent", tint = Pearl)
+            }
+            Text(
+                text = displayFmt.format(selectedDate).replaceFirstChar { it.uppercase() },
+                color = Pearl, fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
             )
-        },
-        containerColor = Ocean,
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+            IconButton(onClick = { moveDay(1) }) {
+                Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Jour suivant", tint = Pearl)
+            }
+            PrintMenu(canPrintDay = orders.isNotEmpty(), onPrintDay = ::printDay)
+        }
 
-            // ── Date navigator ─────────────────────────────────────────────
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Surface)
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                IconButton(onClick = {
-                    selectedDate = Calendar.getInstance().apply {
-                        time = selectedDate; add(Calendar.DAY_OF_MONTH, -1)
-                    }.time
-                }) {
-                    Icon(Icons.Default.KeyboardArrowLeft, null, tint = Pearl)
-                }
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = displayFmt.format(selectedDate).replaceFirstChar { it.uppercase() },
-                        color = Pearl, fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        text = if (orders.isEmpty()) "Aucune commande"
-                               else "${orders.size} table${if (orders.size > 1) "s" else ""}  ·  ${fmtDt(grandTotal)}",
-                        color = if (orders.isEmpty()) Mist else Flamingo,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-
-                IconButton(onClick = {
-                    selectedDate = Calendar.getInstance().apply {
-                        time = selectedDate; add(Calendar.DAY_OF_MONTH, 1)
-                    }.time
-                }) {
-                    Icon(Icons.Default.KeyboardArrowRight, null, tint = Pearl)
+        when (state) {
+            DailyOrdersState.Loading -> CenteredMessage("Chargement des commandes…") {
+                CircularProgressIndicator(color = Flamingo)
+            }
+            DailyOrdersState.Failed -> CenteredMessage("Commandes non chargées. Vérifiez la connexion et les droits du compte.") {
+                Button(onClick = { attempt++ }, colors = ButtonDefaults.buttonColors(containerColor = Pearl)) {
+                    Text("Réessayer")
                 }
             }
+            is DailyOrdersState.Loaded ->
+                if (orders.isEmpty()) CenteredMessage("Aucune commande pour ce jour.")
+                else OrdersList(orders, filter, onFilter = { filter = it })
+        }
+    }
+}
 
-            // ── Content ────────────────────────────────────────────────────
-            when {
-                isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Flamingo)
-                }
-                orders.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Aucune commande", color = Mist,
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("pour ce jour", color = Mist.copy(alpha = 0.5f),
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    item {
-                        SummaryCard(
-                            tableCount = orders.size,
-                            totalPeople = totalPeople,
-                            totalItems = totalItems,
-                            grandTotal = grandTotal,
-                        )
-                    }
+@Composable
+private fun PrintMenu(canPrintDay: Boolean, onPrintDay: () -> Unit) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Default.Print, contentDescription = "Impression", tint = Flamingo)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Rapport du jour (A4 ou PDF)") },
+                enabled = canPrintDay,
+                onClick = { open = false; onPrintDay() },
+            )
+            DropdownMenuItem(
+                text = { Text("Choisir l'imprimante à tickets") },
+                onClick = { open = false; TicketPrinter.choosePrinter(context) },
+            )
+        }
+    }
+}
 
-                    items(orders, key = { it.id }) { order ->
-                        OrderCard(order = order)
-                    }
+@Composable
+private fun CenteredMessage(text: String, content: @Composable () -> Unit = {}) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+    ) {
+        Text(text, color = Mist, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        content()
+    }
+}
 
-                    item {
-                        Spacer(Modifier.height(4.dp))
-                        Button(
-                            onClick = {
-                                val html = buildDailyOrdersHtml(orders, selectedDate)
-                                printReport(context, html, "Commandes-${dateFmt.format(selectedDate)}")
-                            },
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Flamingo),
-                        ) {
-                            Icon(Icons.Default.Print, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Imprimer le rapport du jour", fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(Modifier.height(16.dp))
+@Composable
+private fun OrdersList(orders: List<TableOrder>, filter: OrderFilter, onFilter: (OrderFilter) -> Unit) {
+    val (paid, open) = remember(orders) { orders.partition { it.status == "paid" } }
+    val shown = when (filter) {
+        OrderFilter.ALL -> orders
+        OrderFilter.OPEN -> open
+        OrderFilter.PAID -> paid
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "summary") { SummaryCard(orders, paid, open) }
+        item(key = "filters") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OrderFilter.entries.forEach { option ->
+                    val count = when (option) {
+                        OrderFilter.ALL -> orders.size
+                        OrderFilter.OPEN -> open.size
+                        OrderFilter.PAID -> paid.size
                     }
+                    FilterChip(
+                        selected = option == filter,
+                        onClick = { onFilter(option) },
+                        label = { Text("${option.label} · $count") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            labelColor = Pearl, selectedContainerColor = Pearl, selectedLabelColor = Surface),
+                    )
                 }
             }
         }
+        if (shown.isEmpty()) item(key = "empty") {
+            Text("Aucune commande dans cette liste.", color = Mist, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(24.dp))
+        }
+        items(shown, key = { it.id }) { OrderCard(it) }
     }
 }
 
 // ── Summary card ───────────────────────────────────────────────────────────────
 
 @Composable
-private fun SummaryCard(tableCount: Int, totalPeople: Int, totalItems: Int, grandTotal: Double) {
+private fun SummaryCard(orders: List<TableOrder>, paid: List<TableOrder>, open: List<TableOrder>) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, Outline),
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("RÉSUMÉ DU JOUR", color = Mist,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                StatItem("Tables",   tableCount.toString())
-                StatItem("Clients",  totalPeople.toString())
-                StatItem("Articles", totalItems.toString())
-                StatItem("Total",    fmtDt(grandTotal), highlight = true)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Amount("Commandes payées", paid.sumOf { it.finalTotal }, Jade, Modifier.weight(1f))
+                Amount("En cours", open.sumOf { it.finalTotal }, Amber, Modifier.weight(1f))
             }
+            HorizontalDivider(color = Outline)
+            val people = orders.sumOf { it.adults + it.children }
+            val articles = orders.sumOf { order -> order.items.sumOf { it.quantity } }
+            Text("Commandes : ${orders.size}  ·  Clients : $people  ·  Articles : $articles",
+                color = Mist, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
 
 @Composable
-private fun StatItem(label: String, value: String, highlight: Boolean = false) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(value, color = if (highlight) Flamingo else Pearl,
-            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        Text(label, color = Mist, style = MaterialTheme.typography.labelSmall)
+private fun Amount(label: String, value: Double, color: Color, modifier: Modifier) {
+    Column(modifier) {
+        Text(label, color = Mist, style = MaterialTheme.typography.bodyMedium)
+        Text(fmtDt(value), color = color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
     }
 }
 
@@ -287,112 +286,113 @@ private fun StatItem(label: String, value: String, highlight: Boolean = false) {
 
 @Composable
 private fun OrderCard(order: TableOrder) {
+    var expanded by rememberSaveable(order.id) { mutableStateOf(false) }
+    val status = statusLook(order.status)
+    val toggleLabel = if (expanded) "Masquer le détail" else "Voir le détail"
+    val time = remember(order.created_at) {
+        order.created_at?.let { SimpleDateFormat("HH:mm", Locale.FRANCE).format(it.toDate()) }
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, Outline),
     ) {
-        Column(Modifier.fillMaxWidth()) {
-
-            // Header: table + serveur + total
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Raised, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Table ${order.table_number}", color = Pearl,
-                        fontWeight = FontWeight.Bold,
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = toggleLabel) { expanded = !expanded }
+                .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 6.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(tableLabel(order), color = Pearl, fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium)
-                    if (order.server_name.isNotBlank()) {
-                        Text("Serveur : ${order.server_name}", color = Flamingo,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold)
-                    }
+                    Text(listOfNotNull(time, order.server_name.ifBlank { null }).joinToString(" · "),
+                        color = Mist, style = MaterialTheme.typography.bodyMedium)
                 }
-                Column(horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(fmtDt(order.finalTotal), color = Jade,
-                        fontWeight = FontWeight.Bold,
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(fmtDt(order.finalTotal), color = Pearl, fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium)
-                    if (order.discountPercent > 0) {
-                        Text("Remise ${order.discountPercent}%", color = Amber,
-                            style = MaterialTheme.typography.labelSmall)
-                    }
+                    Text(status.label, color = status.color, fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium)
                 }
             }
-
-            // Client / personnes
-            if (order.clientName.isNotBlank() || order.adults > 0 || order.children > 0) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    if (order.clientName.isNotBlank())
-                        Text("Client : ${order.clientName}", color = Mist,
-                            style = MaterialTheme.typography.bodySmall)
-                    if (order.adults > 0 || order.children > 0)
-                        Text("${order.adults}A · ${order.children}ENF", color = Mist,
-                            style = MaterialTheme.typography.bodySmall)
-                }
-                HorizontalDivider(color = Outline, thickness = 0.5.dp)
+            if (expanded) OrderDetails(order)
+            else if (order.items.isNotEmpty()) {
+                Text(order.items.joinToString(", ") { "${it.quantity} × ${it.name}" },
+                    color = Mist, style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
             }
-
-            // Articles
-            if (order.items.isEmpty()) {
-                Text("(aucun article)", color = Mist.copy(alpha = 0.5f),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(16.dp))
-            } else {
-                order.items.forEach { item ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)) {
-                            Box(
-                                Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Teal.copy(alpha = 0.15f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text("×${item.quantity}", color = Teal,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.labelMedium)
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Text(item.name, color = Pearl,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(1f))
-                        }
-                        Text(fmtDt(item.unit_price * item.quantity), color = Mist,
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                HorizontalDivider(color = Outline, thickness = 0.5.dp)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("TOTAL NET", color = Pearl, fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.labelMedium)
-                    Text(fmtDt(order.finalTotal), color = Jade, fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleSmall)
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(toggleLabel, color = Flamingo, style = MaterialTheme.typography.labelLarge)
+                TicketButton(order)
             }
         }
+    }
+}
+
+@Composable
+private fun TicketButton(order: TableOrder) {
+    val context = LocalContext.current
+    var menuOpen by remember { mutableStateOf(false) }
+    fun print(ticket: Ticket) {
+        menuOpen = false
+        TicketPrinter.print(context, "Ticket - ${tableLabel(order)}", listOf(ticket))
+    }
+    Box {
+        TextButton(onClick = { menuOpen = true }) {
+            Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp), tint = Pearl)
+            Spacer(Modifier.width(6.dp))
+            Text("Ticket", color = Pearl)
+        }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(if (order.status == "paid") "Ticket client" else "Addition (non payée)") },
+                onClick = { print(Tickets.client(order)) },
+            )
+            DropdownMenuItem(
+                text = { Text("Bon de cuisine") },
+                enabled = order.items.isNotEmpty(),
+                onClick = { print(Tickets.kitchen(order)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun OrderDetails(order: TableOrder) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        HorizontalDivider(color = Outline)
+        if (order.clientName.isNotBlank()) DetailRow("Client", order.clientName)
+        if (order.adults > 0 || order.children > 0)
+            DetailRow("Adultes / enfants", "${order.adults} / ${order.children}")
+        order.scheduled_time?.takeIf { it.isNotBlank() }?.let { DetailRow("À servir à", it) }
+        if (order.items.isEmpty()) Text("Aucun article", color = Mist, style = MaterialTheme.typography.bodyMedium)
+        order.items.forEach { item ->
+            Row(Modifier.fillMaxWidth()) {
+                Text("${item.quantity} ×", color = Teal, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(36.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(item.name, color = Pearl, style = MaterialTheme.typography.bodyMedium)
+                    if (item.notes.isNotBlank())
+                        Text(item.notes, color = Mist, style = MaterialTheme.typography.bodySmall)
+                }
+                Text(fmtDt(item.unit_price * item.quantity), color = Pearl, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        if (order.discountPercent > 0) DetailRow("Remise comprise", "${order.discountPercent} %")
+        if (order.remarque.isNotBlank()) DetailRow("Remarque", order.remarque)
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, color = Mist, style = MaterialTheme.typography.bodyMedium)
+        Text(value, color = Pearl, style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
 

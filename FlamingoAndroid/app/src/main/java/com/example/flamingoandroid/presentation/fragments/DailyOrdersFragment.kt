@@ -18,9 +18,7 @@ class DailyOrdersFragment : Fragment() {
     ): View = ComposeView(requireContext()).apply {
         setContent {
             FlamingoTheme {
-                DailyOrdersScreen(
-                    onBack = { requireActivity().onBackPressedDispatcher.onBackPressed() }
-                )
+                DailyOrdersScreen()
             }
         }
     }

@@ -1,6 +1,8 @@
 package com.example.flamingoandroid.data.firebase
 
 import com.example.flamingoandroid.util.Attendance
+import com.example.flamingoandroid.util.MonthFinance
+import com.example.flamingoandroid.util.SalaryMovement
 import com.example.flamingoandroid.util.DailyRevenue
 import com.example.flamingoandroid.data.models.*
 import com.google.firebase.FirebaseApp
@@ -11,6 +13,9 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -358,6 +363,39 @@ class FirebaseService {
         awaitClose { registration.remove() }
     }
 
+    /**
+     * Calendar and amounts of one month for these employees. Amounts are admin-only:
+     * any refused or failed read throws, so a missing amount is never taken for zero.
+     */
+    suspend fun getMonthFinance(workerIds: List<String>, month: String): MonthFinance = coroutineScope {
+        val days = workerIds.map { id -> async { id to getMonthDays(id, month) } }
+        val advances = async { getMovements("advances", month) }
+        val penalties = async { getMovements("penalties", month) }
+        val payments = async { getMovements("payments", month) }
+        MonthFinance(month, days.awaitAll().toMap(), advances.await(), penalties.await(), payments.await())
+    }
+
+    suspend fun getMonthDays(workerId: String, month: String): Map<String, String> =
+        Attendance.daysFrom(
+            db.collection("workers").document(workerId)
+                .collection("attendance_months").document(month).get().await().get("days")
+        )
+
+    private suspend fun getMovements(collection: String, month: String): List<SalaryMovement> {
+        val records = db.collection(collection)
+        val dated = records.whereGreaterThanOrEqualTo("date", "$month-01")
+            .whereLessThanOrEqualTo("date", "$month-31").get().await()
+        val assigned = records.whereEqualTo("month", month).get().await()
+        return (dated.documents + assigned.documents).distinctBy { it.id }.map {
+            SalaryMovement(
+                workerId = it.getString("workerId").orEmpty(),
+                amount = (it.get("amount") as? Number)?.toDouble() ?: 0.0,
+                date = it.getString("date").orEmpty(),
+                month = it.getString("month").orEmpty(),
+            )
+        }
+    }
+
     private fun firebaseApiKey(): String {
         return FirebaseApp.getInstance().options.apiKey?.trim().orEmpty()
     }
@@ -592,12 +630,13 @@ class FirebaseService {
         Result.failure(e)
     }
 
-    suspend fun addAdvance(workerId: String, amount: Double, reason: String): Result<String> = try {
+    suspend fun addAdvance(workerId: String, amount: Double, reason: String, month: String): Result<String> = try {
         val now = java.util.Date()
         val record = AdvanceRecord(
             workerId = workerId,
             amount = amount,
             date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(now),
+            month = month,
             reason = reason,
             timestamp = now.time,
             createdAt = Timestamp.now(),
@@ -607,18 +646,19 @@ class FirebaseService {
         db.collection("workers").document(workerId)
             .update("totalAdvances", FieldValue.increment(amount))
             .await()
-        logAudit("advance", "advances", docRef.id, mapOf("workerId" to workerId, "amount" to amount, "reason" to reason))
+        logAudit("advance", "advances", docRef.id, mapOf("workerId" to workerId, "month" to month, "amount" to amount, "reason" to reason))
         Result.success(docRef.id)
     } catch (e: Exception) {
         Result.failure(e)
     }
 
-    suspend fun addPenalty(workerId: String, amount: Double, reason: String): Result<String> = try {
+    suspend fun addPenalty(workerId: String, amount: Double, reason: String, month: String): Result<String> = try {
         val now = java.util.Date()
         val record = PenaltyRecord(
             workerId = workerId,
             amount = amount,
             date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(now),
+            month = month,
             reason = reason,
             timestamp = now.time,
             createdAt = Timestamp.now(),
@@ -628,18 +668,19 @@ class FirebaseService {
         db.collection("workers").document(workerId)
             .update("totalPenalties", FieldValue.increment(amount))
             .await()
-        logAudit("penalty", "penalties", docRef.id, mapOf("workerId" to workerId, "amount" to amount, "reason" to reason))
+        logAudit("penalty", "penalties", docRef.id, mapOf("workerId" to workerId, "month" to month, "amount" to amount, "reason" to reason))
         Result.success(docRef.id)
     } catch (e: Exception) {
         Result.failure(e)
     }
 
-    suspend fun addPayment(workerId: String, amount: Double, method: String): Result<String> = try {
+    suspend fun addPayment(workerId: String, amount: Double, method: String, month: String): Result<String> = try {
         val now = java.util.Date()
         val record = PaymentRecord(
             workerId = workerId,
             amount = amount,
             date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(now),
+            month = month,
             method = method,
             timestamp = now.time,
             createdAt = Timestamp.now(),
@@ -649,7 +690,7 @@ class FirebaseService {
         db.collection("workers").document(workerId)
             .update("totalPaid", FieldValue.increment(amount))
             .await()
-        logAudit("payment", "payments", docRef.id, mapOf("workerId" to workerId, "amount" to amount, "method" to method))
+        logAudit("payment", "payments", docRef.id, mapOf("workerId" to workerId, "month" to month, "amount" to amount, "method" to method))
         Result.success(docRef.id)
     } catch (e: Exception) {
         Result.failure(e)
@@ -895,6 +936,13 @@ class FirebaseService {
     }
 
     suspend fun calculateDailyReport(date: String): DailyReport = try {
+        loadDailyReport(date)
+    } catch (e: Exception) {
+        DailyReport(date = date)
+    }
+
+    /** Throws when the amounts cannot be read, so a screen never shows 0 DT instead of an error. */
+    suspend fun loadDailyReport(date: String): DailyReport {
         val positions = getPositions()
         val workers = getWorkers()
         val reservations = getReservations().filter { it.date == date }
@@ -917,7 +965,7 @@ class FirebaseService {
 
         // Fetch paid table_orders to get custom adult/child prices from the payment page
         val isoFmt = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        val paidOrders = try {
+        val paidOrders = run {
             val parsedDate = isoFmt.parse(date) ?: java.util.Date()
             val cal = java.util.Calendar.getInstance().also { it.time = parsedDate }
             cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0)
@@ -931,7 +979,7 @@ class FirebaseService {
                 .whereLessThanOrEqualTo("created_at", endTs)
                 .get().await().documents
                 .filter { doc -> doc.getString("status") == "paid" }
-        } catch (_: Exception) { emptyList() }
+        }
 
         val confirmedReservations = reservations.filter {
             it.status.equals("confirmed", ignoreCase = true) || it.status.equals("checked-in", ignoreCase = true)
@@ -954,7 +1002,7 @@ class FirebaseService {
         val totalProductUnitsSold = sales.sumOf { it.quantity }
         val cancelledCount      = reservations.count { it.status.equals("cancelled", ignoreCase = true) }
 
-        DailyReport(
+        return DailyReport(
             date                  = date,
             totalRevenue          = totalRevenue,
             totalExpenses         = totalExpenses,
@@ -976,8 +1024,6 @@ class FirebaseService {
             dayCharges            = dailyCharges,
             netProfit             = netProfit
         )
-    } catch (e: Exception) {
-        DailyReport(date = date)
     }
 
     suspend fun addDailyReport(report: DailyReport): Result<String> = try {

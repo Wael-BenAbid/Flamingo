@@ -172,6 +172,7 @@ data class AdvanceRecord(
     val workerId: String = "",
     val amount: Double = 0.0,
     val date: String = "",
+    val month: String = "", // salary month "yyyy-MM"; empty on older records
     val reason: String = "",
     val timestamp: Long = 0L,
     val createdAt: Timestamp? = null,
@@ -183,6 +184,7 @@ data class PenaltyRecord(
     val workerId: String = "",
     val amount: Double = 0.0,
     val date: String = "",
+    val month: String = "", // salary month "yyyy-MM"; empty on older records
     val reason: String = "",
     val timestamp: Long = 0L,
     val createdAt: Timestamp? = null,
@@ -194,6 +196,7 @@ data class PaymentRecord(
     val workerId: String = "",
     val amount: Double = 0.0,
     val date: String = "",
+    val month: String = "", // salary month "yyyy-MM"; empty on older records
     val method: String = "cash",
     val timestamp: Long = 0L,
     val createdAt: Timestamp? = null,

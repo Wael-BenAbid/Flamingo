@@ -39,6 +39,8 @@ export interface AdvanceRecord {
   workerId: string;
   amount: number;
   date: string;
+  /** Salary month ("yyyy-MM") when it differs from the date's month or was chosen explicitly. */
+  month?: string;
   reason: string;
   timestamp: number;
 }
@@ -48,6 +50,8 @@ export interface PenaltyRecord {
   workerId: string;
   amount: number;
   date: string;
+  /** Salary month ("yyyy-MM") when it differs from the date's month or was chosen explicitly. */
+  month?: string;
   reason: string;
   timestamp: number;
 }
@@ -57,6 +61,8 @@ export interface PaymentRecord {
   workerId: string;
   amount: number;
   date: string;
+  /** Salary month ("yyyy-MM") when it differs from the date's month or was chosen explicitly. */
+  month?: string;
   method: 'cash' | 'transfer' | 'check';
   timestamp: number;
 }

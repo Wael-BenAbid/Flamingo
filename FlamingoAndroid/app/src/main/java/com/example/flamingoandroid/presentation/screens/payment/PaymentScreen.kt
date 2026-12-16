@@ -1,10 +1,5 @@
 package com.example.flamingoandroid.presentation.screens.payment
 
-import android.content.Context
-import android.print.PrintAttributes
-import android.print.PrintManager
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,9 +43,9 @@ import com.example.flamingoandroid.data.models.TableOrderItem
 import com.example.flamingoandroid.presentation.viewmodels.PaymentAction
 import com.example.flamingoandroid.presentation.viewmodels.PaymentUiState
 import com.example.flamingoandroid.presentation.viewmodels.PaymentViewModel
+import com.example.flamingoandroid.printing.TicketPrinter
+import com.example.flamingoandroid.printing.Tickets
 import com.example.flamingoandroid.util.Money
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
@@ -775,7 +770,7 @@ private fun InvoiceDialog(
                             val adjustedItems = orderItems.mapIndexed { i, item ->
                                 item.copy(unit_price = Money.millimesToDt(customItemPricesM.getOrElse(i) { Money.dtToMillimes(item.unit_price) }))
                             }
-                            val html = buildReceiptHtml(
+                            val receipt = Tickets.Receipt(
                                 tableLabel      = tableLabel,
                                 clientName      = clientName,
                                 serverName      = order?.server_name.orEmpty(),
@@ -792,7 +787,7 @@ private fun InvoiceDialog(
                                 finalTotal      = Money.millimesToDt(finalTotalM),
                                 remarque        = remarque,
                             )
-                            printHtml(context, html, "Ticket — $tableLabel")
+                            TicketPrinter.print(context, "Ticket - $tableLabel", Tickets.payment(receipt))
                         },
                         modifier = Modifier.weight(1f).height(52.dp),
                         shape = RoundedCornerShape(14.dp),
@@ -846,197 +841,6 @@ private fun InvoiceDialog(
             }
         }
     }
-}
-
-// ── Print via Android PrintManager + WebView ─────────────────────────────────
-private fun printHtml(context: Context, html: String, jobName: String) {
-    val webView = WebView(context)
-    webView.webViewClient = object : WebViewClient() {
-        override fun onPageFinished(view: WebView, url: String) {
-            val printManager = context.getSystemService(PrintManager::class.java)
-            val adapter = view.createPrintDocumentAdapter(jobName)
-            printManager.print(
-                jobName,
-                adapter,
-                PrintAttributes.Builder()
-                    .setMediaSize(PrintAttributes.MediaSize.ISO_A8)
-                    .setResolution(PrintAttributes.Resolution("203dpi", "203dpi", 203, 203))
-                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                    .build()
-            )
-            // Release WebView after print dialog is triggered to avoid memory leak
-            view.postDelayed({ view.destroy() }, 3_000)
-        }
-    }
-    webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
-}
-
-// ── Receipt HTML builder ──────────────────────────────────────────────────────
-private fun buildReceiptHtml(
-    tableLabel: String,
-    clientName: String,
-    serverName: String = "",
-    adults: Int,
-    children: Int,
-    adultUnitPrice: Double,
-    childUnitPrice: Double,
-    reservationTotal: Double,
-    orderItems: List<TableOrderItem>,
-    orderTotal: Double,
-    subtotal: Double,
-    discountPercent: Int,
-    discountAmount: Double,
-    finalTotal: Double,
-    remarque: String,
-): String {
-    val now     = Date()
-    val dateStr = SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(now)
-    val timeStr = SimpleDateFormat("HH:mm", Locale.FRANCE).format(now)
-    val SEP  = "━".repeat(32)
-    val THIN = "─".repeat(32)
-
-    fun row(left: String, right: String) =
-        """<div class="row"><span>$left</span><span class="bold">$right</span></div>"""
-    fun dt(d: Double) = String.format(Locale.FRANCE, "%.2f&nbsp;DT", d)
-
-    val itemsHtml = if (orderItems.isNotEmpty()) buildString {
-        appendLine("""<div class="section-title">CONSOMMATION</div>""")
-        orderItems.forEach { item ->
-            appendLine("""<div class="row">
-                <span>${item.quantity}&times; ${item.name}</span>
-                <span class="bold">${dt(item.unit_price * item.quantity)}</span>
-            </div>""")
-            appendLine("""<div class="hint">@ ${dt(item.unit_price)} / unité</div>""")
-        }
-        appendLine("""<div class="sep thin">$THIN</div>""")
-    } else ""
-
-    val resHtml = if (adults > 0 || children > 0) buildString {
-        appendLine("""<div class="section-title">RÉSERVATION</div>""")
-        if (adults > 0)
-            appendLine(row("$adults Adulte${if (adults > 1) "s" else ""} × ${dt(adultUnitPrice)}",
-                dt(adults * adultUnitPrice)))
-        if (children > 0)
-            appendLine(row("$children Enfant${if (children > 1) "s" else ""} × ${dt(childUnitPrice)}",
-                dt(children * childUnitPrice)))
-        appendLine("""<div class="sep thin">$THIN</div>""")
-    } else ""
-
-    val discountHtml = if (discountPercent > 0)
-        """<div class="row discount">
-             <span>Remise $discountPercent%</span>
-             <span>− ${dt(discountAmount)}</span>
-           </div>"""
-    else ""
-
-    val remarkHtml = if (remarque.isNotBlank())
-        """<div class="sep">$SEP</div>
-           <div class="section-title">REMARQUE</div>
-           <div style="font-size:10px;white-space:pre-wrap;">${remarque.trim()}</div>"""
-    else ""
-
-    val css = """
-<style>
-  @page { margin: 3mm; size: 80mm auto; }
-  * { margin:0; padding:0; box-sizing:border-box; }
-  body {
-    font-family: 'Courier New', Courier, monospace;
-    font-size: 11px; color: #000;
-    width: 74mm; padding: 2mm; line-height: 1.55;
-  }
-  .ticket { margin-bottom: 4mm; }
-  .center { text-align: center; }
-  .bold   { font-weight: bold; }
-  .xl     { font-size: 15px; letter-spacing: 1px; }
-  .sub    { font-size: 9px; margin-bottom: 1mm; }
-  .sep    { color: #444; margin: 1mm 0; }
-  .thin   { color: #888; }
-  .hint   { font-size: 9px; color: #666; padding-left: 4mm; }
-  .row    { display: flex; justify-content: space-between; gap: 4px; }
-  .discount { color: #c00; }
-  .section-title {
-    font-weight: bold; font-size: 10px; letter-spacing: 1px;
-    border-bottom: 1px solid #000; padding-bottom: 1mm; margin: 2mm 0 1mm;
-  }
-  .copy-label {
-    font-size: 9px; font-weight: bold; letter-spacing: 2px;
-    background: #eee; padding: 1mm 0; margin: 1mm 0 2mm; text-align: center;
-  }
-  .copy-dark { background: #222; color: #fff; }
-  .total-box { border: 2px solid #000; padding: 2mm; margin: 1mm 0; }
-  .total-row { font-size: 14px; font-weight: bold; }
-  .thanks { font-size: 9px; }
-  @media print { body { width: 100%; } .ticket { page-break-inside: avoid; } }
-</style>"""
-
-    // CLIENT ticket — consommation only + discount + total
-    val clientTicket = """
-<div class="ticket">
-  <div class="center bold xl">FLAMINGO COUCOU BEACH</div>
-  <div class="center sub">Beach Club &amp; Restaurant</div>
-  <div class="copy-label">── COPIE CLIENT ──</div>
-  <div class="sep">$SEP</div>
-  ${row("Date :", dateStr)}
-  ${row("Heure :", timeStr)}
-  ${row("Table :", "<strong>$tableLabel</strong>")}
-  <div class="sep" style="margin:2mm 0">$SEP</div>
-  $itemsHtml
-  $discountHtml
-  <div class="sep" style="margin:2mm 0">$SEP</div>
-  <div class="total-box">
-    <div class="row total-row">
-      <span>TOTAL NET</span><span>${dt(finalTotal)}</span>
-    </div>
-  </div>
-  <div class="sep" style="margin:3mm 0">$SEP</div>
-  <div class="center thanks">Merci de votre visite !</div>
-  <div class="center thanks">Océan Flamingo vous attend.</div>
-  <div class="sep">$SEP</div>
-</div>"""
-
-    // RESTO ticket — full details
-    val restoTicket = """
-<div class="ticket" style="page-break-before:always;">
-  <div class="center bold xl">FLAMINGO COUCOU BEACH</div>
-  <div class="center sub">Beach Club &amp; Restaurant</div>
-  <div class="copy-label copy-dark">── COPIE ÉTABLISSEMENT ──</div>
-  <div class="sep">$SEP</div>
-  ${row("Date :", dateStr)}
-  ${row("Heure :", timeStr)}
-  ${row("Table :", "<strong>$tableLabel</strong>")}
-  ${if (clientName != "—") row("Client :", clientName) else ""}
-  ${if (serverName.isNotBlank()) row("Serveur :", "<strong>$serverName</strong>") else ""}
-  <div class="sep" style="margin:2mm 0">$SEP</div>
-  $resHtml
-  $itemsHtml
-  <div class="sep" style="margin:2mm 0">$SEP</div>
-  <div class="total-box">
-    ${if (reservationTotal > 0) row("Réservation", dt(reservationTotal)) else ""}
-    ${if (orderTotal > 0) row("Consommation", dt(orderTotal)) else ""}
-    ${if (discountPercent > 0) """
-      <div class="sep thin" style="margin:1mm 0">$THIN</div>
-      ${row("Sous-total", dt(subtotal))}
-      $discountHtml
-    """ else ""}
-    <div class="sep thin" style="margin:1mm 0">$THIN</div>
-    <div class="row total-row">
-      <span>TOTAL NET</span><span>${dt(finalTotal)}</span>
-    </div>
-  </div>
-  $remarkHtml
-  <div class="sep" style="margin:3mm 0">$SEP</div>
-  <div class="center thanks">Document interne — Établissement</div>
-  <div class="sep">$SEP</div>
-</div>"""
-
-    return """<!DOCTYPE html>
-<html lang="fr">
-<head><meta charset="UTF-8"/><title>Tickets — $tableLabel</title>$css</head>
-<body>
-$clientTicket
-$restoTicket
-</body>
-</html>"""
 }
 
 // ── Walk-in dialog ────────────────────────────────────────────────────────────
@@ -1469,7 +1273,7 @@ private fun WalkInDialog(
 
                         OutlinedButton(
                             onClick = {
-                                val html = buildReceiptHtml(
+                                val receipt = Tickets.Receipt(
                                     tableLabel       = tableLabel,
                                     clientName       = clientName.ifBlank { "—" },
                                     serverName       = "",
@@ -1486,7 +1290,7 @@ private fun WalkInDialog(
                                     finalTotal       = finalTotal,
                                     remarque         = remarque,
                                 )
-                                printHtml(context, html, "Ticket Walk-in — $tableLabel")
+                                TicketPrinter.print(context, "Ticket - $tableLabel", Tickets.payment(receipt))
                             },
                             modifier = Modifier.weight(1f).height(50.dp),
                             shape = RoundedCornerShape(12.dp),

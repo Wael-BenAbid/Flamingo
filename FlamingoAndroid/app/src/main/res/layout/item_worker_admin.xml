@@ -3,170 +3,340 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="14dp"
+    android:layout_marginBottom="12dp"
     app:cardBackgroundColor="@color/surface"
-    app:cardCornerRadius="22dp"
-    app:cardElevation="5dp"
-    app:strokeWidth="0dp">
+    app:cardCornerRadius="20dp"
+    app:cardElevation="0dp"
+    app:strokeColor="@color/outlineVariant"
+    app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:padding="16dp">
 
-        <!-- ── Gradient header ──────────────────────────────────────── -->
+        <!-- Who -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_workers_hero"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="18dp"
-            android:paddingVertical="16dp">
+            android:orientation="horizontal">
 
-            <!-- Avatar circle -->
             <TextView
                 android:id="@+id/tvWorkerAvatar"
-                android:layout_width="52dp"
-                android:layout_height="52dp"
-                android:gravity="center"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="@drawable/bg_worker_avatar"
-                android:text="W"
-                android:textColor="@android:color/white"
-                android:textSize="20sp"
+                android:gravity="center"
+                android:importantForAccessibility="no"
+                android:textColor="@color/white"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
-            <!-- Name + Category -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
                 android:layout_weight="1"
-                android:layout_marginStart="14dp"
                 android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/tvWorkerName"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Nom complet"
-                    android:textColor="#FFFFFF"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/text_primary"
                     android:textSize="17sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tvWorkerCategory"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
-                    android:background="@drawable/bg_stats_chip_white"
-                    android:paddingHorizontal="10dp"
-                    android:paddingVertical="4dp"
-                    android:text="Serveur"
-                    android:textColor="#FFFFFF"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
             </LinearLayout>
 
-            <!-- Presence chip -->
+            <ImageButton
+                android:id="@+id/btnWorkerMenu"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="-12dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Plus d'actions"
+                android:src="@drawable/ic_more_vert" />
+        </LinearLayout>
+
+        <!-- Attendance of today: one tap -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Présence aujourd'hui"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
             <TextView
                 android:id="@+id/tvWorkerPresence"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_chip_rounded"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="6dp"
-                android:text="absent"
-                android:textColor="@color/text_primary"
-                android:textSize="10sp"
-                android:textStyle="bold"
-                android:textAllCaps="true" />
+                android:textSize="13sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- ── White body ───────────────────────────────────────────── -->
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/groupWorkerPresence"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPresent"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:contentDescription="Présent"
+                    android:insetTop="2dp"
+                    android:insetBottom="2dp"
+                    android:maxLines="1"
+                    android:paddingHorizontal="2dp"
+                    android:text="Présent"
+                    android:textColor="@color/presence_text"
+                    android:textSize="13sp"
+                    app:backgroundTint="@color/presence_present"
+                    app:strokeColor="@color/outline" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnHalf"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:contentDescription="Demi-journée"
+                    android:insetTop="2dp"
+                    android:insetBottom="2dp"
+                    android:maxLines="1"
+                    android:paddingHorizontal="2dp"
+                    android:text="Demi"
+                    android:textColor="@color/presence_text"
+                    android:textSize="13sp"
+                    app:backgroundTint="@color/presence_half"
+                    app:strokeColor="@color/outline" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAbsent"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:contentDescription="Absent"
+                    android:insetTop="2dp"
+                    android:insetBottom="2dp"
+                    android:maxLines="1"
+                    android:paddingHorizontal="2dp"
+                    android:text="Absent"
+                    android:textColor="@color/presence_text"
+                    android:textSize="13sp"
+                    app:backgroundTint="@color/presence_absent"
+                    app:strokeColor="@color/outline" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnOff"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:contentDescription="Jour de repos"
+                    android:insetTop="2dp"
+                    android:insetBottom="2dp"
+                    android:maxLines="1"
+                    android:paddingHorizontal="2dp"
+                    android:text="Repos"
+                    android:textColor="@color/presence_text"
+                    android:textSize="13sp"
+                    app:backgroundTint="@color/presence_off"
+                    app:strokeColor="@color/outline" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        <!-- Displayed month -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="18dp"
-            android:paddingTop="14dp"
-            android:paddingBottom="14dp">
+            android:layout_marginTop="14dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
 
-            <!-- Stats text (2 lines) -->
-            <TextView
-                android:id="@+id/tvWorkerStats"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="40 DT/jour • 15 jours présents"
-                android:textColor="@color/text_primary"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:lineSpacingExtra="4dp" />
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-            <!-- Divider -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginTop="12dp"
-                android:layout_marginBottom="12dp"
-                android:background="@color/divider" />
+                    <TextView
+                        android:id="@+id/tvWorkerDays"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="—"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
 
-            <!-- Action buttons row -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="Jours"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvWorkerAdvances"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="—"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="Avances"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvWorkerPenalties"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="—"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="Pénalités"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvWorkerDue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="—"
+                        android:textColor="@color/success"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="À payer"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvWorkerNote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/rowWorkerActions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnWorkerAdvance"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="0dp"
                     android:layout_weight="1"
+                    android:maxLines="1"
+                    android:paddingHorizontal="4dp"
                     android:text="Avance"
-                    android:textAllCaps="false"
-                    android:textSize="11sp"
                     android:textColor="@color/secondary"
+                    android:textSize="13sp"
                     app:backgroundTint="@color/secondaryContainer"
                     app:cornerRadius="12dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnWorkerPenalty"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
+                    android:layout_height="52dp"
                     android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:maxLines="1"
+                    android:paddingHorizontal="4dp"
                     android:text="Pénalité"
-                    android:textAllCaps="false"
-                    android:textSize="11sp"
-                    android:textColor="@color/onTertiaryContainer"
-                    app:backgroundTint="@color/tertiaryContainer"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    app:backgroundTint="@color/surfaceVariant"
                     app:cornerRadius="12dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnWorkerPayment"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
+                    android:layout_height="52dp"
                     android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:maxLines="1"
+                    android:paddingHorizontal="4dp"
                     android:text="Paiement"
-                    android:textAllCaps="false"
-                    android:textSize="11sp"
-                    android:textColor="@android:color/white"
+                    android:textColor="@color/white"
+                    android:textSize="13sp"
                     app:backgroundTint="@color/success"
                     app:cornerRadius="12dp" />
-            </LinearLayout>
-
-            <!-- Delete button (outlined) -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnWorkerDelete"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Supprimer"
-                android:textAllCaps="false"
-                android:textSize="12sp"
-                android:textColor="@color/error"
-                app:backgroundTint="@color/errorContainer"
-                app:cornerRadius="12dp" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
