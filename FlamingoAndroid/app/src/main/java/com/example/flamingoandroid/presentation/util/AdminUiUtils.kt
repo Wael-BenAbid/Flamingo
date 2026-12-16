@@ -38,19 +38,6 @@ fun TextView.bindReservationStatus(context: Context, status: String) {
     setTextColor(ContextCompat.getColor(context, fg))
 }
 
-fun TextView.bindPresenceStatus(context: Context, status: String) {
-    text = status.uppercase(Locale.getDefault())
-    val (bg, fg) = when (status.lowercase(Locale.getDefault())) {
-        "present" -> R.color.success to R.color.white
-        "absent" -> R.color.error to R.color.white
-        "half" -> R.color.warning to R.color.white
-        "off" -> R.color.text_secondary to R.color.white
-        else -> R.color.ocean_light to R.color.ocean_dark
-    }
-    ViewCompat.setBackgroundTintList(this, ColorStateList.valueOf(ContextCompat.getColor(context, bg)))
-    setTextColor(ContextCompat.getColor(context, fg))
-}
-
 fun TextView.bindInventoryLevel(context: Context, quantity: Int, minStock: Int) {
     text = quantity.toString()
     val lowStock = quantity <= minStock

@@ -1,6 +1,6 @@
-import { format, subMonths, startOfMonth, endOfMonth, eachDayOfInterval } from 'date-fns';
+import { format, subMonths } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { AttendanceRecord, AdvanceRecord, PenaltyRecord, PaymentRecord } from '../types/workers';
+import { AttendanceRecord } from '../types/workers';
 
 export const calculateGrossSalary = (daysWorked: number, dailyWage: number) => {
   return daysWorked * dailyWage;
@@ -36,47 +36,50 @@ export const getLast12Months = () => {
   return months;
 };
 
-export const generateMonthlySummary = (
-  month: string,
-  attendance: AttendanceRecord[],
-  advances: AdvanceRecord[],
-  penalties: PenaltyRecord[],
-  payments: PaymentRecord[],
-  dailyWage: number
-) => {
-  const monthStart = `${month}-01`;
-  const monthEnd = format(endOfMonth(new Date(monthStart)), 'yyyy-MM-dd');
-  
-  const monthAttendance = attendance.filter(a => a.date >= monthStart && a.date <= monthEnd);
-  const monthAdvances = advances.filter(a => a.date >= monthStart && a.date <= monthEnd);
-  const monthPenalties = penalties.filter(p => p.date >= monthStart && p.date <= monthEnd);
-  const monthPayments = payments.filter(p => p.date >= monthStart && p.date <= monthEnd);
+/** A dated amount of an employee: advance, penalty or salary payment. */
+export interface SalaryMovement {
+  workerId: string;
+  amount: number;
+  date: string;
+  month?: string;
+}
 
-  const daysWorked = monthAttendance.reduce((acc, curr) => {
-    if (curr.status === 'present') return acc + 1;
-    if (curr.status === 'half') return acc + 0.5;
-    return acc;
+/**
+ * Month an amount counts for. December's salary paid on January 2 carries
+ * `month: "2026-12"`; older records have no month and use their date.
+ * Keep in sync with Android (util/MonthlySalary.kt).
+ */
+export const salaryMonthOf = (movement: Pick<SalaryMovement, 'date' | 'month'>) =>
+  movement.month || (movement.date || '').slice(0, 7);
+
+export const countDaysWorked = (days: Record<string, string>) =>
+  Object.values(days).reduce((sum, status) => {
+    if (status === 'present') return sum + 1;
+    if (status === 'half') return sum + 0.5;
+    return sum;
   }, 0);
 
-  const daysAbsent = monthAttendance.filter(a => a.status === 'absent').length;
+const roundDT = (value: number) => Math.round(value * 1000) / 1000;
 
-  const totalEarned = calculateGrossSalary(daysWorked, dailyWage);
-  const totalAdvances = monthAdvances.reduce((sum, a) => sum + a.amount, 0);
-  const totalPenalties = monthPenalties.reduce((sum, p) => sum + p.amount, 0);
-  const totalPaid = monthPayments.reduce((sum, p) => sum + p.amount, 0);
+export const sumMovements = (movements: Pick<SalaryMovement, 'amount'>[]) =>
+  roundDT(movements.reduce((sum, movement) => sum + (Number(movement.amount) || 0), 0));
 
-  const netSalary = calculateNetSalary(totalEarned, totalAdvances, totalPenalties);
-  const remaining = calculateRemainingSalary(totalEarned, totalAdvances, totalPenalties, totalPaid);
-
+/** Salary of one employee for one month. */
+export const monthlySalary = (
+  days: Record<string, string>,
+  dailyWage: number,
+  totals: { advances: number; penalties: number; paid: number }
+) => {
+  const daysWorked = countDaysWorked(days);
+  const gross = roundDT(calculateGrossSalary(daysWorked, dailyWage));
+  const { advances, penalties, paid } = totals;
   return {
     daysWorked,
-    daysAbsent,
-    totalEarned,
-    totalAdvances,
-    totalPenalties,
-    totalPaid,
-    netSalary,
-    remaining
+    gross,
+    ...totals,
+    net: roundDT(calculateNetSalary(gross, advances, penalties)),
+    remaining: roundDT(calculateRemainingSalary(gross, advances, penalties, paid)),
+    overpaid: roundDT(Math.max(0, advances + penalties + paid - gross)),
   };
 };
 

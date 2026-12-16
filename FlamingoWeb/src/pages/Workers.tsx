@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { format, startOfMonth, eachDayOfInterval, endOfMonth } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'motion/react';
-import { doc, getDoc, getDocFromServer, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocFromServer, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import {
   ChevronLeft,
   ChevronRight,
@@ -17,6 +17,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { useFirestore } from '../hooks/useFirestore';
+import { useMonthMovements } from '../hooks/useMonthMovements';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -38,7 +39,11 @@ import {
 } from '@/components/ui/select';
 import { cn } from '../lib/utils';
 import {
-  calculateNetSalary,
+  calculateRemainingSalary,
+  countDaysWorked,
+  monthlySalary,
+  sumMovements,
+  type SalaryMovement,
 } from '../lib/salaryCalculations';
 import type { Worker as WorkerType } from '../types/workers';
 import { WorkerCategory } from '../types/workers';
@@ -53,6 +58,8 @@ import { toast } from '@/components/ui/feedback';
 import { KpiCard } from '@/components/ui/page';
 
 type Worker = WorkerType;
+
+const formatDT = (value: number) => `${value.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} DT`;
 
 
 interface MoneyDialogState {
@@ -84,6 +91,8 @@ export default function Workers() {
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [attendance, setAttendance] = useState<any[]>([]);
   const [monthlyAttendance, setMonthlyAttendance] = useState<Record<string, Record<string, string>>>({});
+  // Month held by `monthlyAttendance`; empty while it loads or if it could not be read.
+  const [attendanceMonth, setAttendanceMonth] = useState('');
   const [currentDate, setCurrentDate] = useState(new Date());
   const [moneyDialog, setMoneyDialog] = useState<MoneyDialogState>({
     isOpen: false,
@@ -168,9 +177,10 @@ export default function Workers() {
   }, [loading, user?.uid, user?.email, selectedWorker?.id, canManageWorkers, canViewOwnWorker]);
 
   const currentMonthKey = format(currentDate, 'yyyy-MM');
+  const monthMovements = useMonthMovements(currentMonthKey, !loading && role === USER_ROLES.ADMIN);
 
   useEffect(() => {
-    if (loading || !user || !canManageWorkers || workers.length === 0) {
+    if (loading || !user || (!canManageWorkers && !canViewOwnWorker) || workers.length === 0) {
       return;
     }
 
@@ -190,6 +200,7 @@ export default function Workers() {
 
       const nextMonthlyAttendance = Object.fromEntries(monthEntries);
       setMonthlyAttendance(nextMonthlyAttendance);
+      setAttendanceMonth(currentMonthKey);
 
       const nextAttendance = monthEntries.flatMap(([workerId, days]) =>
         Object.entries(days).map(([dayKey, status]) => ({
@@ -205,6 +216,7 @@ export default function Workers() {
     loadMonthlyAttendance().catch(() => {
       if (!cancelled) {
         setMonthlyAttendance({});
+        setAttendanceMonth('');
         setAttendance([]);
       }
     });
@@ -212,7 +224,7 @@ export default function Workers() {
     return () => {
       cancelled = true;
     };
-  }, [loading, user?.uid, workers, canManageWorkers, currentMonthKey]);
+  }, [loading, user?.uid, workers, canManageWorkers, canViewOwnWorker, currentMonthKey]);
 
   const attendanceByWorkerMonth = React.useMemo(() => monthlyAttendance, [monthlyAttendance]);
 
@@ -465,10 +477,31 @@ export default function Workers() {
     }
   };
 
+  // Balance over every month, so an unpaid earlier month also blocks the deletion.
+  const getOverallRemaining = async (worker: Worker) => {
+    const ofWorker = async (name: string) => {
+      const snapshot = await getDocs(query(collection(db, name), where('workerId', '==', worker.id)));
+      return sumMovements(snapshot.docs.map((record) => record.data() as SalaryMovement));
+    };
+    const [months, advances, penalties, paid] = await Promise.all([
+      getDocs(collection(db, 'workers', worker.id, 'attendance_months')),
+      ofWorker('advances'),
+      ofWorker('penalties'),
+      ofWorker('payments'),
+    ]);
+    const daysWorked = months.docs.reduce((sum, month) => sum + countDaysWorked(month.data().days || {}), 0);
+    return calculateRemainingSalary(daysWorked * (worker.dailyWage || 0), advances, penalties, paid);
+  };
+
   const confirmDeleteWorker = async (worker: Worker) => {
-    const remaining = getRemainingSalary(worker);
-    if (remaining > 0) {
-      addToast(`Vous devez payer ${remaining} DT avant suppression`, 'warning');
+    try {
+      const remaining = await getOverallRemaining(worker);
+      if (remaining > 0) {
+        addToast(`Il reste ${formatDT(remaining)} à payer, tous mois confondus, avant suppression`, 'warning');
+        return;
+      }
+    } catch {
+      addToast('Impossible de vérifier le salaire restant : suppression annulée', 'error');
       return;
     }
 
@@ -576,6 +609,7 @@ export default function Workers() {
     }
 
     setAttendance(updatedAttendance);
+    setMonthlyAttendance((current) => ({ ...current, [worker.id]: updatedDays }));
 
     const { daysWorked, totalEarned } = recalculateWorkerStats(
       worker.id,
@@ -598,12 +632,15 @@ export default function Workers() {
     const [msg, type] = toastMap[status];
     addToast(msg, type);
 
-    await update('workers', worker.id, {
-      attendanceCount: daysWorked,
-      totalEarned,
-      currentPresence: status,
-      lastPresenceDate: dateStr
-    });
+    // The employee's record describes the current month: correcting another month must not change it.
+    if (monthKey === format(now, 'yyyy-MM')) {
+      await update('workers', worker.id, {
+        attendanceCount: daysWorked,
+        totalEarned,
+        currentPresence: status,
+        lastPresenceDate: dateStr
+      });
+    }
 
     setDayPicker(null);
   };
@@ -622,6 +659,7 @@ export default function Workers() {
       workerId: worker.id,
       amount,
       date: localDay(today),
+      month: currentMonthKey,
       reason,
       timestamp: today.getTime()
     });
@@ -638,6 +676,7 @@ export default function Workers() {
       workerId: worker.id,
       amount,
       date: localDay(today),
+      month: currentMonthKey,
       reason,
       timestamp: today.getTime()
     });
@@ -654,6 +693,7 @@ export default function Workers() {
       workerId: worker.id,
       amount,
       date: localDay(today),
+      month: currentMonthKey,
       method,
       timestamp: today.getTime()
     });
@@ -680,22 +720,19 @@ export default function Workers() {
     }
   };
 
-  const getGrossSalary = (w: Worker) => {
-    return (w.dailyWage || 0) * (w.attendanceCount || 0);
-  };
+  // Salary of the displayed month. Null until both the calendar and the amounts are read.
+  const getSalary = (w: Worker) =>
+    monthMovements && attendanceMonth === currentMonthKey
+      ? monthlySalary(monthlyAttendance[w.id] || {}, w.dailyWage || 0, monthMovements(w.id))
+      : null;
 
-  const getNetSalary = (w: Worker) => {
-    return calculateNetSalary(
-      getGrossSalary(w),
-      w.totalAdvances || 0,
-      w.totalPenalties || 0
-    );
-  };
-
-  const getRemainingSalary = (w: Worker) => {
-    const net = getNetSalary(w);
-    return Math.max(0, net - (w.totalPaid || 0));
-  };
+  const visibleSalaries = visibleWorkers.map(getSalary);
+  const selectedSalary = selectedWorker ? getSalary(selectedWorker) : null;
+  const selectedDays = selectedWorker && attendanceMonth === currentMonthKey
+    ? countDaysWorked(monthlyAttendance[selectedWorker.id] || {})
+    : null;
+  // Only the admin may read the dated amounts; other roles keep the running totals, labelled as such.
+  const showsRunningTotals = role !== USER_ROLES.ADMIN;
 
   const today = format(new Date(), 'yyyy-MM-dd');
   const monthStart = format(firstDay, 'yyyy-MM-dd');
@@ -715,9 +752,9 @@ export default function Workers() {
       const uniqueDates = new Set(workerAbsences.map((a) => a.date));
       return sum + uniqueDates.size;
     }, 0),
-    totalSalaries: visibleWorkers.reduce((sum, w) => sum + getNetSalary(w), 0),
-    totalAdvances: visibleWorkers.reduce((sum, w) => sum + (w.totalAdvances || 0), 0),
-    totalPenalties: visibleWorkers.reduce((sum, w) => sum + (w.totalPenalties || 0), 0)
+    totalSalaries: visibleSalaries.every((salary) => salary !== null)
+      ? visibleSalaries.reduce((sum, salary) => sum + (salary?.net ?? 0), 0)
+      : null
   };
 
   return (
@@ -976,7 +1013,7 @@ export default function Workers() {
         <KpiCard label="Employés" value={totalStats.staffCount} icon={Users} />
         <KpiCard label="Présents aujourd'hui" value={totalStats.presentToday} icon={TrendingUp} tone="success" />
         <KpiCard label="Absences du mois" value={totalStats.totalAbsences} icon={TrendingDown} tone={totalStats.totalAbsences > 0 ? 'warning' : 'neutral'} />
-        <KpiCard label="Salaires nets du mois" value={totalStats.totalSalaries.toFixed(0)} unit="DT" icon={Wallet} tone="brand" />
+        <KpiCard label="Salaires nets du mois" value={totalStats.totalSalaries === null ? '—' : totalStats.totalSalaries.toFixed(0)} unit="DT" icon={Wallet} tone="brand" />
       </div>
 
       <div className="flex items-center rounded-xl border border-border bg-card px-1">
@@ -1097,30 +1134,30 @@ export default function Workers() {
                   </div>
                   <div className="flex justify-between items-center text-xs font-bold">
                     <span className="opacity-40">Jours travaillés</span>
-                    <span>{selectedWorker.attendanceCount || 0}</span>
+                    <span>{selectedDays ?? '—'}</span>
                   </div>
                 </div>
               </div>
 
               <div className="p-8 space-y-8">
                 <div>
-                  <p className="text-xs font-bold text-muted-foreground mb-4">Finances</p>
+                  <p className="text-xs font-bold text-muted-foreground mb-4">Finances — <span className="capitalize">{monthName}</span></p>
                   <div className="space-y-3">
                     <div className="flex justify-between font-bold text-[13px]">
-                      <span className="opacity-60">Brut total</span>
-                      <span>{getGrossSalary(selectedWorker)} DT</span>
+                      <span className="opacity-60">Brut du mois</span>
+                      <span>{selectedDays === null ? '—' : formatDT(selectedDays * (selectedWorker.dailyWage || 0))}</span>
                     </div>
                     <div className="flex justify-between font-bold text-[13px] text-red-500">
-                      <span className="opacity-60">Pénalités</span>
-                      <span>-{selectedWorker.totalPenalties || 0} DT</span>
+                      <span className="opacity-60">Pénalités{showsRunningTotals && ' (cumul)'}</span>
+                      <span>{showsRunningTotals ? `-${formatDT(selectedWorker.totalPenalties || 0)}` : selectedSalary ? `-${formatDT(selectedSalary.penalties)}` : '—'}</span>
                     </div>
                     <div className="flex justify-between font-bold text-[13px] text-amber-600">
-                      <span className="opacity-60">Avances</span>
-                      <span>-{selectedWorker.totalAdvances || 0} DT</span>
+                      <span className="opacity-60">Avances{showsRunningTotals && ' (cumul)'}</span>
+                      <span>{showsRunningTotals ? `-${formatDT(selectedWorker.totalAdvances || 0)}` : selectedSalary ? `-${formatDT(selectedSalary.advances)}` : '—'}</span>
                     </div>
                     <div className="flex justify-between font-bold text-[13px] text-coral-ink">
-                      <span className="opacity-60">Déjà payé</span>
-                      <span>-{selectedWorker.totalPaid || 0} DT</span>
+                      <span className="opacity-60">Déjà payé{showsRunningTotals && ' (cumul)'}</span>
+                      <span>{showsRunningTotals ? `-${formatDT(selectedWorker.totalPaid || 0)}` : selectedSalary ? `-${formatDT(selectedSalary.paid)}` : '—'}</span>
                     </div>
                   </div>
                 </div>
@@ -1128,8 +1165,13 @@ export default function Workers() {
                 <div className="pt-6 border-t border-border">
                   <div className="flex justify-between items-end">
                     <p className="text-xs font-bold text-coral-ink">À payer</p>
-                    <p className="text-4xl text-coral-ink">{getRemainingSalary(selectedWorker)} <span className="text-sm">DT</span></p>
+                    <p className="text-4xl text-coral-ink">{selectedSalary ? selectedSalary.remaining.toLocaleString('fr-FR') : '—'} <span className="text-sm">DT</span></p>
                   </div>
+                  {selectedSalary && selectedSalary.overpaid > 0 && (
+                    <p className="mt-2 text-xs font-semibold text-amber-600">
+                      Versé en trop ce mois-ci : {formatDT(selectedSalary.overpaid)}. Ce montant n'est pas reporté sur le mois suivant.
+                    </p>
+                  )}
                 </div>
 
                 <div className="pt-6 space-y-3">
@@ -1207,7 +1249,7 @@ export default function Workers() {
 
       <MoneyInputDialog
         isOpen={moneyDialog.isOpen && moneyDialog.type === 'advance'}
-        title="Ajouter une Avance"
+        title={`Ajouter une Avance — ${monthName}`}
         reasonLabel="Raison de l'avance"
         amountLabel="Montant (DT)"
         buttonColor="success"
@@ -1218,7 +1260,7 @@ export default function Workers() {
 
       <MoneyInputDialog
         isOpen={moneyDialog.isOpen && moneyDialog.type === 'penalty'}
-        title="Ajouter une Pénalité"
+        title={`Ajouter une Pénalité — ${monthName}`}
         reasonLabel="Motif de la pénalité"
         amountLabel="Montant (DT)"
         buttonColor="warning"
@@ -1229,9 +1271,9 @@ export default function Workers() {
 
       <MoneyInputDialog
         isOpen={moneyDialog.isOpen && moneyDialog.type === 'payment'}
-        title="Effectuer un Paiement"
+        title={`Effectuer un Paiement — ${monthName}`}
         reasonLabel="Méthode de paiement"
-        amountLabel={`Montant (DT) - À payer: ${selectedWorker ? getRemainingSalary(selectedWorker) : 0} DT`}
+        amountLabel={`Montant (DT) - À payer: ${selectedSalary ? formatDT(selectedSalary.remaining) : '—'}`}
         buttonColor="success"
         buttonLabel="Payer"
         reasonOptions={[

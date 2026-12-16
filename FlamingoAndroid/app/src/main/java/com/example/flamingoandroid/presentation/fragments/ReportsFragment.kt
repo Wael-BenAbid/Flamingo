@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Typeface
 import android.os.Bundle
 import android.print.PrintAttributes
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -13,19 +14,26 @@ import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import com.example.flamingoandroid.R
 import com.example.flamingoandroid.data.firebase.FirebaseService
 import com.example.flamingoandroid.data.models.DailyCharge
+import com.example.flamingoandroid.data.models.DailyReport
 import com.example.flamingoandroid.databinding.FragmentReportsBinding
 import com.example.flamingoandroid.presentation.access.StaffAccess
 import com.example.flamingoandroid.presentation.util.formatMoney
+import com.example.flamingoandroid.printing.TicketPrinter
+import com.example.flamingoandroid.printing.Tickets
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -42,6 +50,8 @@ class ReportsFragment : Fragment() {
     private val displayFormatter = SimpleDateFormat("EEEE d MMMM yyyy", Locale.FRANCE)
     private var selectedDateIso: String = ""
     private var currentUserRole: String = ""
+    private var report: DailyReport? = null // the one displayed
+    private var loadJob: Job? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -55,12 +65,14 @@ class ReportsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val today = java.util.Date()
-        selectedDateIso = isoFormatter.format(today)
-        binding.tvReportsDate.text = displayFormatter.format(today)
-        binding.btnReportsDate.text = displayFormatter.format(today)
+        if (selectedDateIso.isBlank()) selectedDateIso = isoFormatter.format(java.util.Date())
+        report = null
 
+        binding.btnPreviousDay.setOnClickListener { moveDay(-1) }
+        binding.btnNextDay.setOnClickListener { moveDay(1) }
         binding.btnReportsDate.setOnClickListener { showDatePicker() }
+        binding.btnReportRetry.setOnClickListener { loadReport() }
+        binding.btnReportTicket.setOnClickListener { printTicket() }
         binding.btnReportExport.setOnClickListener { showExportDialog() }
         binding.btnAddCharge.setOnClickListener { showAddChargeDialog() }
 
@@ -70,7 +82,7 @@ class ReportsFragment : Fragment() {
             val canAddCharge = currentUserRole == StaffAccess.ROLE_ADMIN ||
                                currentUserRole == StaffAccess.ROLE_RESPONSABLE
             binding.btnAddCharge.visibility = if (canAddCharge) View.VISIBLE else View.GONE
-            loadReport()
+            report?.let { render(it) } // shows the edit buttons once the role is known
         }
     }
 
@@ -79,15 +91,53 @@ class ReportsFragment : Fragment() {
         loadReport()
     }
 
+    private fun selectedDate(): java.util.Date = isoFormatter.parse(selectedDateIso) ?: java.util.Date()
+
+    private fun dateLabel(): String =
+        displayFormatter.format(selectedDate()).replaceFirstChar { it.uppercase(Locale.FRANCE) }
+
+    private fun moveDay(offset: Int) {
+        val calendar = Calendar.getInstance().apply { time = selectedDate(); add(Calendar.DAY_OF_MONTH, offset) }
+        selectedDateIso = isoFormatter.format(calendar.time)
+        loadReport()
+    }
+
     private fun loadReport() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            val report = firebaseService.calculateDailyReport(
-                selectedDateIso.ifBlank { isoFormatter.format(java.util.Date()) }
-            )
-            binding.tvReportsSubtitle.text =
-                "Rés: ${report.totalReservations} • Confirmées: ${report.confirmedReservations} • Annulées: ${report.cancelledReservations} • Clients: ${report.totalClients}"
-            render(report)
+        loadJob?.cancel() // a slow previous day must not replace the one displayed
+        val date = selectedDateIso
+        binding.btnReportsDate.text = dateLabel()
+        if (report?.date != date) {
+            report = null
+            showOnly(binding.pbReport)
         }
+        loadJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val loaded = firebaseService.loadDailyReport(date)
+                report = loaded
+                render(loaded)
+                showOnly(binding.groupReport)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                report = null
+                val denied = (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+                binding.tvReportError.text =
+                    if (denied) "Votre compte n'est pas autorisé à lire tous les montants du bilan."
+                    else "Bilan non chargé. Vérifiez la connexion."
+                showOnly(binding.groupReportError)
+            }
+        }
+    }
+
+    private fun showOnly(visible: View) {
+        listOf(binding.pbReport, binding.groupReportError, binding.groupReport).forEach {
+            it.visibility = if (it === visible) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun printTicket() {
+        val current = report ?: return
+        TicketPrinter.print(requireContext(), "Bilan-$selectedDateIso", listOf(Tickets.dailyReport(current, dateLabel())))
     }
 
     private fun showAddChargeDialog() {
@@ -134,7 +184,7 @@ class ReportsFragment : Fragment() {
     }
 
     private fun showExportDialog() {
-        val options = arrayOf("📊  Bilan Journalier (PDF)", "📦  Bilan Stock (PDF)")
+        val options = arrayOf("Bilan journalier", "Bilan du stock")
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("Quel bilan imprimer ?")
             .setItems(options) { _, which ->
@@ -201,9 +251,6 @@ class ReportsFragment : Fragment() {
                 calendar.set(year, month, dayOfMonth)
                 val pickedDate = calendar.time
                 selectedDateIso = isoFormatter.format(pickedDate)
-                val displayDate = displayFormatter.format(pickedDate)
-                binding.tvReportsDate.text = displayDate
-                binding.btnReportsDate.text = displayDate
                 loadReport()
             },
             calendar.get(Calendar.YEAR),
@@ -231,7 +278,7 @@ class ReportsFragment : Fragment() {
         cal.set(Calendar.SECOND, 59); cal.set(Calendar.MILLISECOND, 999)
         val endTs = Timestamp(cal.time)
 
-        val summary       = firebaseService.calculateDailyReport(dateIso)
+        val summary       = firebaseService.loadDailyReport(dateIso)
         val reservations  = db.collection("reservations").whereEqualTo("date", dateIso).get().await().documents
         val orders        = db.collection("table_orders")
             .whereGreaterThanOrEqualTo("created_at", startTs)
@@ -540,102 +587,73 @@ $detailHtml
 </body></html>"""
     }
 
-    private val chargeDateFmt = SimpleDateFormat("d MMMM yyyy 'à' HH:mm:ss", Locale.FRANCE)
+    private val chargeTimeFmt = SimpleDateFormat("'Ajoutée à' HH:mm", Locale.FRANCE)
 
-    private fun render(report: com.example.flamingoandroid.data.models.DailyReport) {
-        binding.tvReportRevenue.text = formatMoney(report.totalRevenue)
-        binding.tvReportExpenses.text = formatMoney(report.totalExpenses)
-        binding.tvReportReservations.text = report.totalReservations.toString()
-        binding.tvReportClients.text = report.totalClients.toString()
+    private fun render(report: DailyReport) {
+        fun minus(amount: Double) = if (amount > 0) "− ${formatMoney(amount)}" else formatMoney(amount)
+
+        binding.tvReportNetLabel.text = if (report.netProfit < 0) "Perte du jour" else "Bénéfice net"
         binding.tvReportNet.text = formatMoney(report.netProfit)
-        binding.tvReportNet.setTextColor(
-            if (report.netProfit >= 0)
-                requireContext().getColor(android.R.color.holo_green_dark)
-            else
-                requireContext().getColor(android.R.color.holo_red_dark)
-        )
 
-        // Charges section
-        if (report.totalDailyCharges > 0 || report.dayCharges.isNotEmpty()) {
-            binding.cardChargesBanner.visibility = View.VISIBLE
-            binding.tvChargesBannerTotal.text = "− ${formatMoney(report.totalDailyCharges)}"
-            populateChargesList(report.dayCharges)
-        } else {
-            binding.cardChargesBanner.visibility = View.GONE
-            binding.llChargesList.removeAllViews()
-        }
+        binding.tvReportRevenue.text = formatMoney(report.totalRevenue)
+        binding.tvReportProductCost.text = minus(report.totalProductCost)
+        binding.tvReportAdvances.text = minus(report.totalWorkerAdvances)
+        binding.tvReportPayments.text = minus(report.totalWorkerPayments)
+        binding.tvReportCharges.text = minus(report.totalDailyCharges)
+        binding.tvReportExpenses.text = minus(report.totalExpenses + report.totalDailyCharges)
+
+        binding.tvReportReservations.text = report.totalReservations.toString()
+        binding.tvReportConfirmed.text = report.confirmedReservations.toString()
+        binding.tvReportCancelled.text = report.cancelledReservations.toString()
+        binding.tvReportClients.text = report.totalClients.toString()
+
+        binding.tvNoCharges.visibility = if (report.dayCharges.isEmpty()) View.VISIBLE else View.GONE
+        populateChargesList(report.dayCharges)
     }
 
     private fun populateChargesList(charges: List<DailyCharge>) {
         val ctx = requireContext()
-        val ll = binding.llChargesList
-        ll.removeAllViews()
-        val dp = resources.displayMetrics.density
+        val canEdit = currentUserRole == StaffAccess.ROLE_ADMIN || currentUserRole == StaffAccess.ROLE_RESPONSABLE
+        val gap = (8 * resources.displayMetrics.density).toInt()
+        binding.llChargesList.removeAllViews()
 
         charges.forEach { charge ->
-            val dateStr = charge.createdAt?.toDate()?.let { chargeDateFmt.format(it) } ?: ""
-
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
-                val hPad = (14 * dp).toInt(); val vPad = (10 * dp).toInt()
-                setPadding(hPad, vPad, hPad, vPad)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, gap, 0, gap)
             }
-
-            // Left: objet + date
-            val leftCol = LinearLayout(ctx).apply {
+            val description = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
-            leftCol.addView(TextView(ctx).apply {
+            description.addView(TextView(ctx).apply {
                 text = charge.objet
-                setTextColor(android.graphics.Color.parseColor("#7f1d1d"))
-                textSize = 13f
-                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ctx.getColor(R.color.text_primary))
+                textSize = 15f
             })
-            if (dateStr.isNotBlank()) {
-                leftCol.addView(TextView(ctx).apply {
-                    text = dateStr
-                    setTextColor(android.graphics.Color.parseColor("#b91c1c"))
-                    textSize = 11f
-                    alpha = 0.75f
+            charge.createdAt?.toDate()?.let { created ->
+                description.addView(TextView(ctx).apply {
+                    text = chargeTimeFmt.format(created)
+                    setTextColor(ctx.getColor(R.color.text_secondary))
+                    textSize = 13f
                 })
             }
-            row.addView(leftCol)
-
-            // Right: amount
+            row.addView(description)
             row.addView(TextView(ctx).apply {
-                text = "− ${formatMoney(charge.montant)}"
-                setTextColor(android.graphics.Color.parseColor("#DC2626"))
-                textSize = 14f
+                text = formatMoney(charge.montant)
+                setTextColor(ctx.getColor(R.color.error))
+                textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).also { it.gravity = android.view.Gravity.CENTER_VERTICAL }
             })
-
-            // Edit button (admin/responsable only)
-            if (currentUserRole == StaffAccess.ROLE_ADMIN || currentUserRole == StaffAccess.ROLE_RESPONSABLE) {
-                row.addView(TextView(ctx).apply {
-                    text = "✏"
-                    textSize = 16f
-                    val pad = (10 * dp).toInt()
-                    setPadding(pad, 0, 0, 0)
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).also { it.gravity = android.view.Gravity.CENTER_VERTICAL }
+            if (canEdit) {
+                row.addView(MaterialButton(ctx, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                    text = "Modifier"
+                    contentDescription = "Modifier la charge ${charge.objet}"
                     setOnClickListener { showEditChargeDialog(charge) }
                 })
             }
-
-            ll.addView(row)
-
-            // Divider
-            ll.addView(View(ctx).apply {
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
-                setBackgroundColor(android.graphics.Color.parseColor("#FECACA"))
-            })
+            binding.llChargesList.addView(row)
         }
     }
 

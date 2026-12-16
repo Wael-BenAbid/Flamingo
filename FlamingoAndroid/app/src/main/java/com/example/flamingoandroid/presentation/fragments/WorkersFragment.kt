@@ -9,12 +9,13 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.GridLayout
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.children
 import androidx.core.widget.doOnTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -23,14 +24,20 @@ import com.example.flamingoandroid.data.firebase.FirebaseService
 import com.example.flamingoandroid.data.models.Worker
 import com.example.flamingoandroid.databinding.FragmentWorkersBinding
 import com.example.flamingoandroid.presentation.access.StaffAccess
-import com.example.flamingoandroid.presentation.util.bindPresenceStatus
 import com.example.flamingoandroid.presentation.util.formatMoney
 import com.example.flamingoandroid.presentation.util.initials
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.example.flamingoandroid.util.Attendance
+import com.example.flamingoandroid.util.MonthFinance
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -58,6 +65,33 @@ class WorkersFragment : Fragment() {
     private var currentRole: String = StaffAccess.ROLE_NONE
     private var roleResolved: Boolean = false
 
+    // Month whose salaries are shown; amounts entered here count for it.
+    private val salaryMonth: Calendar = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }
+    private val monthKey: String get() = SimpleDateFormat("yyyy-MM", Locale.US).format(salaryMonth.time)
+    private val monthLabel: String get() = SimpleDateFormat("MMMM yyyy", Locale.FRENCH).format(salaryMonth.time)
+    private var monthFinance: MonthFinance? = null // null while loading, or when the role may not read it
+    private var monthDays: Map<String, Map<String, String>> = emptyMap()
+    private var financeJob: Job? = null
+
+    /** Attendance of the day; `code` is the value stored in Firestore. */
+    private enum class Presence(val code: String, val label: String, val plural: String, val color: Int, val button: Int) {
+        PRESENT("present", "Présent", "Présents", R.color.success, R.id.btnPresent),
+        HALF("half", "Demi-journée", "Demi-journées", R.color.warning, R.id.btnHalf),
+        ABSENT("absent", "Absent", "Absents", R.color.error, R.id.btnAbsent),
+        OFF("off", "Repos", "Repos", R.color.text_secondary, R.id.btnOff),
+    }
+
+    private enum class PresenceFilter(val label: String, val presence: Presence?) {
+        ALL("Tous", null),
+        UNMARKED("Non marqués", null),
+        PRESENT(Presence.PRESENT.plural, Presence.PRESENT),
+        HALF(Presence.HALF.plural, Presence.HALF),
+        ABSENT(Presence.ABSENT.plural, Presence.ABSENT),
+        OFF(Presence.OFF.plural, Presence.OFF),
+    }
+
+    private var presenceFilter = PresenceFilter.ALL
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -80,6 +114,11 @@ class WorkersFragment : Fragment() {
             renderWorkers()
         }
 
+        binding.btnPreviousMonth.setOnClickListener { changeMonth(-1) }
+        binding.btnNextMonth.setOnClickListener { changeMonth(1) }
+        showMonth()
+        buildPresenceFilters()
+
         resolveCurrentRole()
         observeState()
     }
@@ -96,8 +135,59 @@ class WorkersFragment : Fragment() {
                 roleResolved = true
                 binding.btnAddWorker.visibility = if (canManageWorkers()) View.VISIBLE else View.GONE
                 renderWorkers()
+                loadMonth()
             }
         }
+    }
+
+    private fun changeMonth(offset: Int) {
+        salaryMonth.add(Calendar.MONTH, offset)
+        monthFinance = null
+        monthDays = emptyMap()
+        showMonth()
+        renderWorkers()
+        loadMonth()
+    }
+
+    private fun showMonth() {
+        binding.tvSalaryMonth.text = monthLabel.replaceFirstChar { it.uppercase(Locale.FRENCH) }
+    }
+
+    private fun loadMonth() {
+        financeJob?.cancel()
+        if (!roleResolved) return
+        val month = monthKey
+        val workerIds = filterVisibleWorkersByRole(currentWorkers).map { it.id }.filter { it.isNotBlank() }
+        if (workerIds.isEmpty()) return
+        financeJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                if (seesMonthAmounts()) {
+                    val finance = firebaseService.getMonthFinance(workerIds, month)
+                    monthFinance = finance
+                    monthDays = finance.days
+                } else {
+                    monthDays = workerIds.associateWith { firebaseService.getMonthDays(it, month) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                monthFinance = null
+                monthDays = emptyMap()
+                Snackbar.make(binding.root, "Salaires du mois non chargés", Snackbar.LENGTH_LONG).show()
+            }
+            renderWorkers()
+        }
+    }
+
+    /** Only the admin may read the dated amounts; other roles keep the running totals. */
+    private fun seesMonthAmounts(): Boolean = currentRole == StaffAccess.ROLE_ADMIN
+
+    private fun daysWorked(worker: Worker): Double? = monthDays[worker.id]?.let { Attendance.daysWorked(it) }
+
+    private fun formatDays(days: Double?): String = when {
+        days == null -> "—"
+        days % 1.0 == 0.0 -> days.toInt().toString()
+        else -> days.toString().replace('.', ',')
     }
 
     private fun canManageWorkers(): Boolean {
@@ -121,7 +211,33 @@ class WorkersFragment : Fragment() {
             viewModel.workers.collectLatest { workers ->
                 currentWorkers = workers
                 renderWorkers()
+                loadMonth()
             }
+        }
+    }
+
+    private fun buildPresenceFilters() {
+        PresenceFilter.entries.forEach { filter ->
+            binding.groupPresenceFilters.addView(Chip(requireContext()).apply {
+                id = View.generateViewId()
+                tag = filter
+                isCheckable = true
+                isChecked = filter == presenceFilter
+                setOnClickListener {
+                    presenceFilter = filter
+                    renderWorkers()
+                }
+            })
+        }
+    }
+
+    private fun showPresenceCounts(workers: List<Worker>) {
+        binding.scrollPresenceFilters.visibility = if (canManageWorkers()) View.VISIBLE else View.GONE
+        val counts = workers.groupingBy { presenceToday(it) }.eachCount()
+        binding.groupPresenceFilters.children.filterIsInstance<Chip>().forEach { chip ->
+            val filter = chip.tag as PresenceFilter
+            val count = if (filter == PresenceFilter.ALL) workers.size else counts[filter.presence] ?: 0
+            chip.text = "${filter.label} · $count"
         }
     }
 
@@ -137,17 +253,28 @@ class WorkersFragment : Fragment() {
 
         val visibleWorkers = filterVisibleWorkersByRole(currentWorkers)
 
+        showPresenceCounts(visibleWorkers)
+
         val filtered = visibleWorkers.filter {
-            it.fullName.contains(searchQuery, ignoreCase = true) ||
-                it.category.contains(searchQuery, ignoreCase = true)
+            (presenceFilter == PresenceFilter.ALL || presenceToday(it) == presenceFilter.presence) &&
+                (it.fullName.contains(searchQuery, ignoreCase = true) ||
+                    it.category.contains(searchQuery, ignoreCase = true))
         }
 
-        val totalPaid = filtered.sumOf { it.totalPaid }
-        binding.tvWorkersStats.text = "${filtered.size} travailleurs • ${formatMoney(totalPaid)} déjà payé"
+        val paidLabel = if (seesMonthAmounts()) {
+            val salaries = filtered.mapNotNull { monthFinance?.salaryOf(it.id, it.dailyWage) }
+            if (salaries.size == filtered.size) "${formatMoney(salaries.sumOf { it.paid })} payé ce mois" else "— payé ce mois"
+        } else {
+            "${formatMoney(filtered.sumOf { it.totalPaid })} déjà payé (cumul)"
+        }
+        val countLabel = "${filtered.size} ${if (filtered.size > 1) "travailleurs" else "travailleur"}"
+        binding.tvWorkersStats.text = "$countLabel\n$paidLabel"
         binding.btnAddWorker.visibility = if (canManageWorkers()) View.VISIBLE else View.GONE
 
         val emptyMessage = if (!canManageWorkers() && filtered.isEmpty()) {
             "Aucun dossier travailleur n'est lié à ce compte."
+        } else if (visibleWorkers.isNotEmpty()) {
+            "Aucun travailleur ne correspond à ce filtre."
         } else {
             "Aucun travailleur"
         }
@@ -215,135 +342,133 @@ class WorkersFragment : Fragment() {
 
     private fun bindWorkerCard(root: View, worker: Worker) {
         val canEditWorkers = canManageWorkers()
-        val avatar = root.findViewById<TextView>(R.id.tvWorkerAvatar)
-        val nameView = root.findViewById<TextView>(R.id.tvWorkerName)
-        val categoryView = root.findViewById<TextView>(R.id.tvWorkerCategory)
-        val presenceView = root.findViewById<TextView>(R.id.tvWorkerPresence)
-        val statsView = root.findViewById<TextView>(R.id.tvWorkerStats)
-        val advanceButton = root.findViewById<com.google.android.material.button.MaterialButton>(R.id.btnWorkerAdvance)
-        val penaltyButton = root.findViewById<com.google.android.material.button.MaterialButton>(R.id.btnWorkerPenalty)
-        val paymentButton = root.findViewById<com.google.android.material.button.MaterialButton>(R.id.btnWorkerPayment)
-        val deleteButton = root.findViewById<com.google.android.material.button.MaterialButton>(R.id.btnWorkerDelete)
+        root.findViewById<TextView>(R.id.tvWorkerAvatar).text = initials(worker.fullName, "W")
+        root.findViewById<TextView>(R.id.tvWorkerName).text = worker.fullName.ifBlank { "Travailleur" }
+        root.findViewById<TextView>(R.id.tvWorkerCategory).text =
+            "${worker.category.ifBlank { "Sans catégorie" }} · ${formatMoney(worker.dailyWage)}/jour"
 
-        avatar.text = initials(worker.fullName, "W")
-        nameView.text = worker.fullName.ifBlank { "Travailleur" }
-        categoryView.text = worker.category.ifBlank { "Catégorie" }
-        presenceView.bindPresenceStatus(requireContext(), getEffectivePresence(worker))
-        statsView.text = "${worker.dailyWage.toInt()} DT/jour  •  ${worker.attendanceCount.toInt()} jours présents\n${formatMoney(worker.totalAdvances)} avances  •  ${formatMoney(worker.totalPenalties)} pénalités"
+        bindPresence(root, worker, canEditWorkers)
+        bindMonthFigures(root, worker)
 
-        root.isClickable = true
-        root.isFocusable = true
-        root.setOnClickListener {
-            showWorkerDetailsDialog(worker)
-        }
-
-        presenceView.isClickable = canEditWorkers
-        presenceView.isFocusable = canEditWorkers
-        if (canEditWorkers) {
-            presenceView.setOnClickListener {
-                showPresenceDialog(worker)
-            }
-        } else {
-            presenceView.setOnClickListener(null)
-        }
-
-        advanceButton.visibility = if (canEditWorkers) View.VISIBLE else View.GONE
-        penaltyButton.visibility = if (canEditWorkers) View.VISIBLE else View.GONE
-        paymentButton.visibility = if (canEditWorkers) View.VISIBLE else View.GONE
-        deleteButton.visibility = if (canEditWorkers) View.VISIBLE else View.GONE
-
-        advanceButton.setOnClickListener {
-            if (!canEditWorkers) return@setOnClickListener
-            showMoneyDialog("Ajouter une avance", "Motif de l'avance", "Montant (DT)") { amount, reason ->
-                viewLifecycleOwner.lifecycleScope.launch {
-                    firebaseService.addAdvance(worker.id, amount, reason)
-                    viewModel.loadWorkers()
+        root.setOnClickListener { showWorkerDetailsDialog(worker) }
+        root.findViewById<View>(R.id.btnWorkerMenu).setOnClickListener { anchor ->
+            PopupMenu(requireContext(), anchor).apply {
+                menu.add("Détails et calendrier").setOnMenuItemClickListener {
+                    showWorkerDetailsDialog(worker)
+                    true
                 }
-            }
-        }
-
-        penaltyButton.setOnClickListener {
-            if (!canEditWorkers) return@setOnClickListener
-            showMoneyDialog("Ajouter une pénalité", "Motif de la pénalité", "Montant (DT)") { amount, reason ->
-                viewLifecycleOwner.lifecycleScope.launch {
-                    firebaseService.addPenalty(worker.id, amount, reason)
-                    viewModel.loadWorkers()
-                }
-            }
-        }
-
-        paymentButton.setOnClickListener {
-            if (!canEditWorkers) return@setOnClickListener
-            showMoneyDialog("Enregistrer un paiement", "Méthode (cash/transfer/check)", "Montant (DT)") { amount, method ->
-                viewLifecycleOwner.lifecycleScope.launch {
-                    firebaseService.addPayment(worker.id, amount, method)
-                    viewModel.loadWorkers()
-                }
-            }
-        }
-
-        deleteButton.setOnClickListener {
-            if (!canEditWorkers) return@setOnClickListener
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Supprimer ce travailleur ?")
-                .setMessage(worker.fullName)
-                .setPositiveButton("Supprimer") { _, _ ->
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        firebaseService.deleteWorker(worker.id)
-                        viewModel.loadWorkers()
+                if (canEditWorkers) {
+                    menu.add("Supprimer").setOnMenuItemClickListener {
+                        confirmDelete(worker)
+                        true
                     }
                 }
-                .setNegativeButton("Annuler", null)
-                .show()
+            }.show()
+        }
+
+        root.findViewById<View>(R.id.rowWorkerActions).visibility = if (canEditWorkers) View.VISIBLE else View.GONE
+        root.findViewById<View>(R.id.btnWorkerAdvance).setOnClickListener {
+            val month = monthKey
+            showMoneyDialog("Ajouter une avance — $monthLabel", "Motif de l'avance", "Montant (DT)") { amount, reason ->
+                saveMoney("Avance enregistrée") { firebaseService.addAdvance(worker.id, amount, reason, month) }
+            }
+        }
+        root.findViewById<View>(R.id.btnWorkerPenalty).setOnClickListener {
+            val month = monthKey
+            showMoneyDialog("Ajouter une pénalité — $monthLabel", "Motif de la pénalité", "Montant (DT)") { amount, reason ->
+                saveMoney("Pénalité enregistrée") { firebaseService.addPenalty(worker.id, amount, reason, month) }
+            }
+        }
+        root.findViewById<View>(R.id.btnWorkerPayment).setOnClickListener {
+            val month = monthKey
+            showMoneyDialog("Enregistrer un paiement — $monthLabel", "Méthode (cash/transfer/check)", "Montant (DT)") { amount, method ->
+                saveMoney("Paiement enregistré") { firebaseService.addPayment(worker.id, amount, method, month) }
+            }
         }
     }
 
-    private fun showPresenceDialog(worker: Worker) {
-        if (!canManageWorkers()) {
-            Snackbar.make(binding.root, "Action réservée aux administrateurs et responsables", Snackbar.LENGTH_SHORT).show()
-            return
+    private fun bindPresence(root: View, worker: Worker, canEdit: Boolean) {
+        val current = presenceToday(worker)
+        val group = root.findViewById<MaterialButtonToggleGroup>(R.id.groupWorkerPresence)
+        root.findViewById<TextView>(R.id.tvWorkerPresence).apply {
+            text = current?.label ?: "Non marqué"
+            setTextColor(ContextCompat.getColor(requireContext(), current?.color ?: R.color.text_secondary))
+        }
+        current?.let { group.check(it.button) }
+        Presence.entries.forEach { presence ->
+            root.findViewById<MaterialButton>(presence.button).apply {
+                isEnabled = canEdit
+                setOnClickListener {
+                    if (presence == presenceToday(worker)) return@setOnClickListener
+                    // Locked until Firestore answers, so two taps cannot cross each other.
+                    group.children.forEach { it.isEnabled = false }
+                    updateWorkerPresence(worker, todayIso(), presence.code)
+                }
+            }
+        }
+    }
+
+    private fun bindMonthFigures(root: View, worker: Worker) {
+        val salary = monthFinance?.salaryOf(worker.id, worker.dailyWage)
+        fun show(id: Int, value: String) { root.findViewById<TextView>(id).text = value }
+
+        show(R.id.tvWorkerDays, formatDays(daysWorked(worker)))
+        if (seesMonthAmounts()) {
+            show(R.id.tvWorkerAdvances, salary?.let { formatMoney(it.advances) } ?: "—")
+            show(R.id.tvWorkerPenalties, salary?.let { formatMoney(it.penalties) } ?: "—")
+            show(R.id.tvWorkerDue, salary?.let { formatMoney(it.remaining) } ?: "—")
+        } else {
+            show(R.id.tvWorkerAdvances, formatMoney(worker.totalAdvances))
+            show(R.id.tvWorkerPenalties, formatMoney(worker.totalPenalties))
         }
 
-        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
-        val labels = arrayOf("Présent", "Demi-journée", "Absent", "Off")
-        val values = arrayOf("present", "half", "absent", "off")
+        val note = when {
+            !seesMonthAmounts() -> "Avances et pénalités : cumul depuis l'embauche"
+            salary != null && salary.overpaid > 0 -> "Versé en trop : ${formatMoney(salary.overpaid)}"
+            else -> null
+        }
+        root.findViewById<TextView>(R.id.tvWorkerNote).apply {
+            text = note
+            visibility = if (note == null) View.GONE else View.VISIBLE
+        }
+    }
 
-        // Pré-sélectionner l'index courant si possible
-        val currentIndex = values.indexOf(worker.currentPresence).coerceAtLeast(0)
-        var selectedIndex = currentIndex
-
-        val presenceDialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Choisir l'état du jour — ${worker.fullName}")
-            .setSingleChoiceItems(labels, currentIndex) { _, which ->
-                selectedIndex = which
+    private fun saveMoney(message: String, save: suspend () -> Result<String>) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            save().onSuccess {
+                viewModel.loadWorkers()
+                loadMonth()
+                Snackbar.make(binding.root, message, Snackbar.LENGTH_SHORT).show()
+            }.onFailure {
+                val denied = (it as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+                val reason = if (denied) "Non enregistré : votre compte n'y est pas autorisé." else "Non enregistré. Vérifiez la connexion."
+                Snackbar.make(binding.root, reason, Snackbar.LENGTH_LONG).show()
             }
-            .setPositiveButton("Valider") { _, _ ->
-                if (canManageWorkers()) {
-                    updateWorkerPresence(worker, today, values[selectedIndex])
-                } else {
-                    Snackbar.make(binding.root, "Action réservée aux administrateurs et responsables", Snackbar.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun confirmDelete(worker: Worker) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Supprimer ce travailleur ?")
+            .setMessage(worker.fullName)
+            .setPositiveButton("Supprimer") { _, _ ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    firebaseService.deleteWorker(worker.id)
+                    viewModel.loadWorkers()
                 }
             }
             .setNegativeButton("Annuler", null)
-            .create()
-        presenceDialog.setCanceledOnTouchOutside(false)
-        presenceDialog.show()
+            .show()
     }
 
     private fun showWorkerDetailsDialog(worker: Worker) {
         viewLifecycleOwner.lifecycleScope.launch {
-            val monthKey = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
+            val monthKey = this@WorkersFragment.monthKey
             val contentView = buildWorkerDetailsView(worker, monthKey, emptyMap())
             val builder = MaterialAlertDialogBuilder(requireContext())
                 .setTitle(worker.fullName.ifBlank { "Travailleur" })
-                .setView(contentView)
+                .setView(ScrollView(requireContext()).apply { addView(contentView) })
                 .setNeutralButton("Fermer", null)
-
-            if (canManageWorkers()) {
-                builder.setPositiveButton("État du jour") { _, _ ->
-                    showPresenceDialog(worker)
-                }
-            }
 
             val dialog = builder.show()
 
@@ -355,7 +480,7 @@ class WorkersFragment : Fragment() {
                     .asSequence()
                     .filter { it.date.startsWith(monthKey) }
                     .associate { it.date.takeLast(2) to it.status }
-                monthAttendance.days + fallbackDays
+                fallbackDays + monthAttendance.days // the calendar shared with the web wins
             }.collectLatest { days ->
                 renderWorkerDetails(contentView, worker, monthKey, days)
                 dialog.setTitle(worker.fullName.ifBlank { "Travailleur" })
@@ -367,13 +492,7 @@ class WorkersFragment : Fragment() {
     private fun renderWorkerDetails(container: LinearLayout, worker: Worker, monthKey: String, days: Map<String, String>) {
         container.removeAllViews()
 
-        val effectivePresence = getEffectivePresence(worker)
-        val presenceLabel = when (effectivePresence) {
-            "present" -> "Présent"
-            "half" -> "Demi-journée"
-            "absent" -> "Absent"
-            else -> "Off"
-        }
+        val presence = presenceToday(worker)
 
         fun addLine(label: String, value: String) {
             container.addView(TextView(requireContext()).apply {
@@ -384,30 +503,26 @@ class WorkersFragment : Fragment() {
             })
         }
 
-        addLine("Mois", monthKey)
+        addLine("Mois", monthLabel)
         addLine("Catégorie", worker.category.ifBlank { "-" })
-        addLine("Salaire journalier", "${worker.dailyWage.toInt()} DT")
-        addLine("Présence actuelle", presenceLabel)
-        addLine("Jours comptés", worker.attendanceCount.toInt().toString())
-        addLine("Avances", formatMoney(worker.totalAdvances))
-        addLine("Pénalités", formatMoney(worker.totalPenalties))
-        addLine("Total payé", formatMoney(worker.totalPaid))
-
-        val statusChip = TextView(requireContext()).apply {
-            text = presenceLabel.uppercase(Locale.getDefault())
-            setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
-            textSize = 11f
-            setPadding(20, 12, 20, 12)
-            background = ContextCompat.getDrawable(requireContext(), R.drawable.bg_chip_rounded)
-            val chipColor = when (effectivePresence) {
-                "present" -> R.color.success
-                "half" -> R.color.warning
-                "absent" -> R.color.error
-                else -> R.color.text_secondary
+        addLine("Salaire journalier", formatMoney(worker.dailyWage))
+        addLine("Présence aujourd'hui", presence?.label ?: "Non marqué")
+        addLine("Jours comptés", formatDays(daysWorked(worker)))
+        val salary = monthFinance?.takeIf { it.month == monthKey }?.salaryOf(worker.id, worker.dailyWage)
+        if (seesMonthAmounts()) {
+            addLine("Brut du mois", salary?.let { formatMoney(it.gross) } ?: "—")
+            addLine("Avances", salary?.let { formatMoney(it.advances) } ?: "—")
+            addLine("Pénalités", salary?.let { formatMoney(it.penalties) } ?: "—")
+            addLine("Déjà payé", salary?.let { formatMoney(it.paid) } ?: "—")
+            addLine("À payer", salary?.let { formatMoney(it.remaining) } ?: "—")
+            if (salary != null && salary.overpaid > 0) {
+                addLine("Versé en trop, non reporté", formatMoney(salary.overpaid))
             }
-            ViewCompat.setBackgroundTintList(this, ColorStateList.valueOf(ContextCompat.getColor(requireContext(), chipColor)))
+        } else {
+            addLine("Avances (cumul)", formatMoney(worker.totalAdvances))
+            addLine("Pénalités (cumul)", formatMoney(worker.totalPenalties))
+            addLine("Total payé (cumul)", formatMoney(worker.totalPaid))
         }
-        container.addView(statusChip)
 
         val stripTitle = TextView(requireContext()).apply {
             text = "Calendrier mensuel"
@@ -425,7 +540,7 @@ class WorkersFragment : Fragment() {
         fun legendItem(label: String, colorRes: Int) {
             legend.addView(TextView(requireContext()).apply {
                 text = label
-                setTextColor(ContextCompat.getColor(requireContext(), R.color.text_secondary))
+                setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
                 textSize = 10f
                 setPadding(14, 8, 14, 8)
                 background = ContextCompat.getDrawable(requireContext(), R.drawable.bg_chip_rounded)
@@ -439,69 +554,69 @@ class WorkersFragment : Fragment() {
         legendItem("Présent", R.color.success)
         legendItem("Demi", R.color.warning)
         legendItem("Absent", R.color.error)
-        legendItem("Off", R.color.text_secondary)
+        legendItem("Repos", R.color.text_secondary)
         container.addView(legend)
 
-        val scroll = HorizontalScrollView(requireContext()).apply {
-            isHorizontalScrollBarEnabled = false
-        }
-        val row = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
+        container.addView(buildMonthCalendar(days))
+    }
 
-        val calendar = Calendar.getInstance()
-        val totalDays = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
-        val startDate = worker.startDate.orEmpty()
-        val monthPrefix = "$monthKey-"
-        val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+    /** Monday-first calendar. Days without a record stay light, so they are not read as a day off. */
+    private fun buildMonthCalendar(days: Map<String, String>): GridLayout {
+        val context = requireContext()
+        val grid = GridLayout(context).apply { columnCount = 7 }
+        val gap = 2.dp(context)
 
-        fun resolveDayStatus(dayKey: String, dateStr: String): String? {
-            return days[dayKey] ?: if (dateStr <= todayStr) "off" else null
-        }
-
-        for (day in 1..totalDays) {
-            val dayKey = String.format(Locale.getDefault(), "%02d", day)
-            val dateStr = "$monthPrefix$dayKey"
-            val effectiveStatus = resolveDayStatus(dayKey, dateStr)
-            val beforeStart = startDate.isNotBlank() && dateStr < startDate
-            val cellColor = when {
-                effectiveStatus == "present" -> R.color.success
-                effectiveStatus == "half" -> R.color.warning
-                effectiveStatus == "absent" -> R.color.error
-                effectiveStatus == "off" -> R.color.text_secondary
-                beforeStart -> R.color.error
-                else -> R.color.ocean_light
-            }
-
-            row.addView(TextView(requireContext()).apply {
-                text = day.toString()
-                setTextColor(ContextCompat.getColor(requireContext(), if (effectiveStatus == null && !beforeStart) R.color.ocean_dark else R.color.white))
-                textSize = 11f
+        fun addCell(label: String, presence: Presence?, isDay: Boolean) {
+            grid.addView(TextView(context).apply {
+                text = label
+                textSize = 13f
                 gravity = android.view.Gravity.CENTER
-                setPadding(22, 18, 22, 18)
-                background = ContextCompat.getDrawable(requireContext(), R.drawable.bg_chip_rounded)
-                ViewCompat.setBackgroundTintList(this, ColorStateList.valueOf(ContextCompat.getColor(requireContext(), cellColor)))
-                val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                lp.marginEnd = 8
-                layoutParams = lp
+                setPadding(0, 8.dp(context), 0, 8.dp(context))
+                setTextColor(ContextCompat.getColor(context, when {
+                    presence != null -> R.color.white
+                    isDay -> R.color.text_primary
+                    else -> R.color.text_secondary
+                }))
+                if (isDay) {
+                    background = ContextCompat.getDrawable(context, R.drawable.bg_chip_rounded)
+                    ViewCompat.setBackgroundTintList(this, ColorStateList.valueOf(
+                        ContextCompat.getColor(context, presence?.color ?: R.color.surfaceVariant)))
+                    contentDescription = "$label : ${presence?.label ?: "non marqué"}"
+                }
+                layoutParams = GridLayout.LayoutParams().apply {
+                    width = 0
+                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                    setMargins(gap, gap, gap, gap)
+                }
             })
         }
 
-        scroll.addView(row)
-        container.addView(scroll)
+        listOf("L", "M", "M", "J", "V", "S", "D").forEach { addCell(it, null, isDay = false) }
+        val firstWeekday = (salaryMonth.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1) }.get(Calendar.DAY_OF_WEEK)
+        repeat((firstWeekday + 5) % 7) { addCell("", null, isDay = false) }
+        for (day in 1..salaryMonth.getActualMaximum(Calendar.DAY_OF_MONTH)) {
+            val code = days[String.format(Locale.US, "%02d", day)]
+            addCell(day.toString(), Presence.entries.firstOrNull { it.code == code }, isDay = true)
+        }
+        return grid
     }
 
     private fun buildWorkerDetailsView(worker: Worker, monthKey: String, days: Map<String, String>): LinearLayout {
         return LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 8, 24, 8)
+            setPadding(24.dp(requireContext()), 8.dp(requireContext()), 24.dp(requireContext()), 0)
             renderWorkerDetails(this, worker, monthKey, days)
         }
     }
 
-    private fun getEffectivePresence(worker: Worker): String {
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-        return if (worker.lastPresenceDate == today) worker.currentPresence else "off"
+    private fun todayIso(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    /** Null when nothing was recorded today. The calendar shared with the web wins. */
+    private fun presenceToday(worker: Worker): Presence? {
+        val today = todayIso()
+        val code = monthDays[worker.id]?.get(today.takeLast(2))?.takeIf { today.startsWith(monthKey) }
+            ?: worker.currentPresence.takeIf { worker.lastPresenceDate == today }
+        return Presence.entries.firstOrNull { it.code == code }
     }
 
     private fun updateWorkerPresence(worker: Worker, date: String, status: String) {
@@ -513,17 +628,22 @@ class WorkersFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             val result = firebaseService.upsertWorkerAttendance(worker.id, date, status)
             result.onSuccess {
-                viewModel.loadWorkers()
-                val message = when (status) {
-                    "present" -> "✅ Présence enregistrée"
-                    "half" -> "🟠 Demi-journée enregistrée"
-                    "absent" -> "❌ Absence enregistrée"
-                    else -> "🌴 Jour de repos enregistré"
+                if (date.startsWith(monthKey)) {
+                    val days = monthDays + (worker.id to monthDays[worker.id].orEmpty() + (date.takeLast(2) to status))
+                    // Without the month's earlier days the total would be wrong: keep "—" until it is read.
+                    if (monthDays.containsKey(worker.id)) {
+                        monthDays = days
+                        monthFinance = monthFinance?.copy(days = days)
+                    }
                 }
-                Snackbar.make(binding.root, message, Snackbar.LENGTH_SHORT).show()
-            }.onFailure { error ->
-                Snackbar.make(binding.root, error.message ?: "Erreur de mise à jour", Snackbar.LENGTH_LONG).show()
+                viewModel.loadWorkers()
+                loadMonth()
+                val label = Presence.entries.firstOrNull { it.code == status }?.label.orEmpty()
+                Snackbar.make(binding.root, "${worker.fullName} : $label", Snackbar.LENGTH_SHORT).show()
+            }.onFailure {
+                Snackbar.make(binding.root, "Présence non enregistrée. Réessayez.", Snackbar.LENGTH_LONG).show()
             }
+            renderWorkers()
         }
     }
 
