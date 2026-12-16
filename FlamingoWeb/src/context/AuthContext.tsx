@@ -10,6 +10,7 @@ import {
 } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
+import { closeDevice, registerSession, reportDevice, watchBlocked } from '../lib/deviceSession';
 import { isAdminEmail, USER_ROLES, type StaffRole } from '../../shared/constants';
 
 export type UserRole = StaffRole;
@@ -26,6 +27,8 @@ interface AuthContextType {
   cachedPhotoURL: string | null;
   role: UserRole;
   loading: boolean;
+  /** An administrator turned this account off; shown on the login page. */
+  accessBlocked: boolean;
   login: () => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   loginWithEmailPassword: (email: string, password: string) => Promise<void>;
@@ -160,6 +163,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [cachedPhotoURL, setCachedPhotoURL] = useState<string | null>(getCachedProfile()?.photoURL || null);
   const [role, setRole] = useState<UserRole>('none');
   const [loading, setLoading] = useState(true);
+  const [accessBlocked, setAccessBlocked] = useState(false);
 
   useEffect(() => {
     let activeRequestId = 0;
@@ -195,6 +199,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setRole(USER_ROLES.NONE);
 
         try {
+          await registerSession(nextUser);
           const resolvedRole = await resolveUserRole(nextUser);
           if (!isMounted || requestId !== activeRequestId) {
             return;
@@ -216,7 +221,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!user) return;
+    return watchBlocked(user.uid, () => {
+      setAccessBlocked(true);
+      void signOut(auth);
+    });
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || loading) return;
+    return reportDevice(user, role);
+  }, [user, role, loading]);
+
   const loginWithGoogle = async () => {
+    setAccessBlocked(false);
     const provider = new GoogleAuthProvider();
     provider.addScope('profile');
     provider.addScope('email');
@@ -226,17 +245,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loginWithEmailPassword = async (email: string, password: string) => {
+    setAccessBlocked(false);
     await signInWithEmailAndPassword(auth, email.trim(), password);
   };
 
   const login = loginWithGoogle;
 
   const logout = async () => {
+    if (user) await closeDevice(user.uid);
     await signOut(auth);
   };
 
   return (
-    <AuthContext.Provider value={{ user, cachedPhotoURL, role, loading, login, loginWithGoogle, loginWithEmailPassword, logout }}>
+    <AuthContext.Provider value={{ user, cachedPhotoURL, role, loading, accessBlocked, login, loginWithGoogle, loginWithEmailPassword, logout }}>
       {children}
     </AuthContext.Provider>
   );

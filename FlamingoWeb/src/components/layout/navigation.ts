@@ -11,6 +11,7 @@ import {
   CreditCard,
   ClipboardList,
   UtensilsCrossed,
+  MonitorSmartphone,
   Settings,
   type LucideIcon,
 } from 'lucide-react';
@@ -36,6 +37,7 @@ export const pageLoaders = {
   '/menu-tables': () => import('@/pages/MenuAndTablesManagement'),
   '/reports': () => import('@/pages/Reports'),
   '/audit': () => import('@/pages/AuditLog'),
+  '/tracking': () => import('@/pages/Tracking'),
   '/settings': () => import('@/pages/Settings'),
 } satisfies Record<string, () => Promise<PageModule>>;
 
@@ -93,6 +95,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Bilan journalier', shortLabel: 'Bilan', icon: FileBarChart, path: '/reports', feature: 'reports' },
       { label: "Journal d'activité", shortLabel: 'Journal', icon: ClipboardList, path: '/audit', feature: 'auditLog' },
+      { label: 'Tracking & métriques', shortLabel: 'Tracking', icon: MonitorSmartphone, path: '/tracking', feature: 'tracking' },
     ],
   },
 ];

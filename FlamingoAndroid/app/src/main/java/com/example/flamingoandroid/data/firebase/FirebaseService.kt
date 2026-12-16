@@ -141,6 +141,7 @@ class FirebaseService {
     suspend fun signInWithGoogle(idToken: String): Result<com.google.firebase.auth.AuthResult> = try {
         val credential = com.google.firebase.auth.GoogleAuthProvider.getCredential(idToken, null)
         val result = auth.signInWithCredential(credential).await()
+        result.user?.let { DeviceSession.register(it) }
         Result.success(result)
     } catch (e: Exception) {
         Result.failure(e)
@@ -148,6 +149,7 @@ class FirebaseService {
 
     suspend fun signInWithEmailPassword(email: String, password: String): Result<com.google.firebase.auth.AuthResult> = try {
         val result = auth.signInWithEmailAndPassword(email.trim(), password).await()
+        result.user?.let { DeviceSession.register(it) }
         Result.success(result)
     } catch (e: Exception) {
         Result.failure(e)

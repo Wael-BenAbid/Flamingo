@@ -24,6 +24,8 @@
     <string name="loading">Chargement...</string>
     <string name="no_data">Aucune donnée trouvée</string>
     <string name="main_status_ready">Prêt à vous connecter.</string>
+    <string name="access_turned_off">Votre accès a été désactivé. Contactez un administrateur.</string>
+    <string name="version_refused">Cette version n\'est plus acceptée. Installez la nouvelle version de Flamingo.</string>
     <string name="main_status_checking">Vérification de la session existante...</string>
     <string name="admin_login_ready">Connectez-vous avec votre e-mail, mot de passe ou Google du personnel autorisé.</string>
     <string name="admin_login_checking">Vérification de votre session...</string>

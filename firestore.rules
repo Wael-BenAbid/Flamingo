@@ -7,24 +7,55 @@ service cloud.firestore {
     }
 
     // --- HELPERS ---
-    function isSignedIn() { return request.auth != null; }
+    // Built-in administrators: they can never be blocked, so access can always be restored.
+    function isPermanentAdmin() {
+      return request.auth.token.get('email', '') in [
+        'waelbenabid1@gmail.com',
+        'abidos.games@gmail.com',
+        'admin@gmail.com',
+        'm.aminejaouani@gmail.com'
+      ];
+    }
+
+    // The owner alone sees the tracking page and decides which mobile versions may work.
+    function isOwner() {
+      return request.auth != null && request.auth.token.get('email', '') == 'waelbenabid1@gmail.com';
+    }
+
+    // Access turned off from the web "Tracking" page: blocked_users/{uid} exists.
+    function isBlocked() {
+      return !isPermanentAdmin() &&
+        exists(/databases/$(database)/documents/blocked_users/$(request.auth.uid));
+    }
+
+    // "Old mobile versions" switch (web settings, owner only). Each sign-in of a recent
+    // app or of the site records itself in app_sessions; older apps never do.
+    function isVersionAllowed() {
+      let gate = /databases/$(database)/documents/app_access/mobile;
+      let session = /databases/$(database)/documents/app_sessions/$(request.auth.uid + '_' + string(request.auth.token.auth_time));
+      // The site records build 0 and has no minimum.
+      return !exists(gate) || get(gate).data.enabled != true ||
+        (exists(session) && get(session).data.build >= get(gate).data.get(get(session).data.platform, 0));
+    }
+
+    function isSignedIn() {
+      return request.auth != null && (isOwner() || (!isBlocked() && isVersionAllowed()));
+    }
 
     function isAdmin() {
       return isSignedIn() && (
         // Admins permanents
-        request.auth.token.email == 'waelbenabid1@gmail.com' ||
-        request.auth.token.email == 'abidos.games@gmail.com' ||
-        request.auth.token.email == 'admin@gmail.com' ||
-        request.auth.token.email == 'm.aminejaouani@gmail.com' ||
+        isPermanentAdmin() ||
         // Admins dynamiques via collection Firestore "admins/{uid}"
         request.auth.token.role == 'admin' ||
         exists(/databases/$(database)/documents/admin/$(request.auth.uid))
       );
     }
 
+    // Every caller checks isSignedIn() first; repeating it here would exceed the
+    // 1000 expressions Firestore allows per request.
     function ownWorkerDocHasRole(role) {
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/workers/$(request.auth.uid)) &&
+      return exists(/databases/$(database)/documents/workers/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/workers/$(request.auth.uid)).data.role == role;
     }
 
@@ -171,6 +202,17 @@ service cloud.firestore {
              data.updated_at is timestamp;
     }
 
+    // Validator for reservation-only payments (no prior kitchen order).
+    function isValidReservationPaymentOrder(data) {
+      return data.source == 'reservation_payment' &&
+             data.table_number is string && data.table_number.size() > 0 && data.table_number.size() <= 100 &&
+             data.status == 'paid' &&
+             data.items is list && data.items.size() <= 100 &&
+             data.total_price is number && data.total_price >= 0 &&
+             data.created_at is timestamp &&
+             data.updated_at is timestamp;
+    }
+
     // Validator for iOS kitchen-order schema (tableNumber, items, status, category).
     function isValidKitchenOrder(data) {
       return data.tableNumber is number && data.tableNumber >= 0 &&
@@ -181,7 +223,62 @@ service cloud.firestore {
              data.createdAt is timestamp;
     }
 
+    // Report of an open app. The server sets the time, so it cannot be forged.
+    function isValidDevice(data) {
+      return data.keys().hasOnly(['uid', 'installId', 'platform', 'deviceName', 'name', 'email',
+                                  'role', 'online', 'connectedAt', 'lastSeenAt', 'minutesByDay', 'appVersion']) &&
+             data.installId is string && data.installId.matches('^[a-zA-Z0-9_\\-]{1,64}$') &&
+             data.platform in ['web', 'android', 'ios'] &&
+             data.deviceName is string && data.deviceName.size() <= 100 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.get('email', null) == request.auth.token.get('email', null) &&
+             data.role is string && data.role.size() <= 20 &&
+             data.online is bool &&
+             data.get('appVersion', '') is string && data.get('appVersion', '').size() <= 30 &&
+             data.lastSeenAt == request.time &&
+             data.minutesByDay is map;
+    }
+
     // --- COLLECTIONS ---
+
+    // Connected devices: each app reports its own, only the owner sees them.
+    match /devices/{deviceId} {
+      allow read, delete: if isOwner();
+      allow create, update: if isSignedIn() && isValidDevice(incoming()) &&
+                               incoming().uid == request.auth.uid &&
+                               deviceId == incoming().uid + '_' + incoming().installId;
+    }
+
+    // Accounts whose access is off. A blocked person may read their own entry,
+    // so the app can explain the sign-out.
+    match /blocked_users/{userId} {
+      allow get: if isOwner() || (request.auth != null && request.auth.uid == userId);
+      allow list, delete: if isOwner();
+      allow create, update: if isOwner() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // Which mobile versions may work. Readable by a refused app, so it can explain why.
+    match /app_access/mobile {
+      allow get: if request.auth != null;
+      allow create, update: if isOwner() &&
+        incoming().keys().hasOnly(['enabled', 'android', 'ios', 'updatedAt']) &&
+        incoming().enabled is bool &&
+        incoming().android is int && incoming().android >= 1 &&
+        incoming().ios is int && incoming().ios >= 1 &&
+        incoming().updatedAt == request.time;
+    }
+
+    // One entry per sign-in, written by the app itself before it reads anything.
+    match /app_sessions/{sessionId} {
+      allow create, update: if request.auth != null &&
+        sessionId == request.auth.uid + '_' + string(request.auth.token.auth_time) &&
+        incoming().keys().hasOnly(['uid', 'platform', 'build', 'at']) &&
+        incoming().uid == request.auth.uid &&
+        incoming().platform in ['web', 'android', 'ios'] &&
+        incoming().build is int &&
+        incoming().at == request.time;
+      allow read, delete: if isOwner();
+    }
 
     // Reservations
     match /reservations/{reservationId} {
@@ -189,11 +286,8 @@ service cloud.firestore {
       allow list: if isSignedIn() && (isAdmin() || isEmployee());
       allow create: if (isAdmin() || isEmployee()) && isValidReservation(incoming());
       allow update: if (isAdmin() || isEmployee()) && (
-        // Admin : mise à jour complète (avec ou sans validation stricte)
-        isAdmin() ||
-        (isResponsable() && incoming().diff(existing()).affectedKeys().hasOnly(
-          ['status', 'positionType', 'positionNumber', 'checkIn', 'notes', 'updatedAt', 'grandTotal', 'paidAt']
-        )) ||
+        // Admin ou Responsable : mise à jour complète
+        isAdmin() || isResponsable() ||
         (isEmployee() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])) ||
         // Paiement : mise à jour financière uniquement
         incoming().diff(existing()).affectedKeys().hasOnly(['paidAt', 'grandTotal']) ||
@@ -324,59 +418,62 @@ service cloud.firestore {
     }
 
     // Table orders — Web POS schema (server_id, server_name, table_number, status, items, total_price).
+    // Any signed-in employee can create/read/update status or modify items; delete is Admin only.
     // Walk-in orders (source == 'walkin') use a relaxed validator: no server_id, items may be empty.
     match /table_orders/{orderId} {
-      allow get: if isSignedIn() && isValidId(orderId) && (
-        isAdmin() || isResponsable() || resource.data.server_id == request.auth.uid
+      allow get: if isSignedIn() && isValidId(orderId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && (
+        isValidTableOrder(incoming()) ||
+        isValidWalkInOrder(incoming()) ||
+        isValidReservationPaymentOrder(incoming())
       );
-      allow list: if isSignedIn() && (
-        isAdmin() || isResponsable()
-      );
-      allow create: if isSignedIn() && (isValidTableOrder(incoming()) || isValidWalkInOrder(incoming()));
       allow update: if isSignedIn() && (
-        // Admin/Responsable : mise à jour libre (walk-in, server_id vide, etc.)
-        isAdmin() || isResponsable() ||
-        // Serveur propriétaire : changement de statut seul (cuisine/bar) - MAIS PAS paid -> ready
-        (resource.data.server_id == request.auth.uid &&
-         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at']) &&
-         !(existing().data.status == 'paid' && incoming().data.status == 'ready')) ||
-        // Serveur propriétaire : modification des articles (avant paiement seulement)
-        (resource.data.server_id == request.auth.uid &&
-         existing().data.status != 'paid' &&
-         incoming().diff(existing()).affectedKeys().hasOnly(['items', 'total_price', 'updated_at'])) ||
-        // Paiement (serveur/propriétaire + admin/responsable) : status + champs financiers
-        (incoming().diff(existing()).affectedKeys().hasOnly(
-          ['status', 'paidAt', 'grandTotal', 'discountPercent', 'discountAmount', 'remarque']
-        ) && (
-          isAdmin() || isResponsable() || resource.data.server_id == request.auth.uid
-        )) ||
-        (incoming().diff(existing()).affectedKeys().hasOnly(
-          ['status', 'paidAt', 'grandTotal', 'discountPercent', 'discountAmount', 'remarque', 'updated_at']
-        ) && (
-          isAdmin() || isResponsable() || resource.data.server_id == request.auth.uid
-        ))
+        // Admin : mise à jour libre sans validation stricte (walk-in, server_id vide, etc.)
+        isAdmin() ||
+        isResponsable() ||
+        // Changement de statut seul (cuisine/bar)
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at']) ||
+        // Modification des articles (avec ou sans mise à jour du serveur)
+        incoming().diff(existing()).affectedKeys().hasOnly(['items', 'total_price', 'updated_at']) ||
+        incoming().diff(existing()).affectedKeys().hasOnly(['items', 'total_price', 'updated_at', 'server_id', 'server_name']) ||
+        // Paiement : status + champs financiers (Android & Web payment flow)
+        incoming().diff(existing()).affectedKeys().hasOnly(
+          ['status', 'paidAt', 'grandTotal', 'discountPercent', 'discountAmount', 'remarque',
+           'updated_at', 'customAdultPrice', 'customChildPrice', 'adjustedOrderTotal',
+           'items', 'adults', 'children', 'clientName']
+        ) ||
+        // Annulation de paiement (void)
+        incoming().diff(existing()).affectedKeys().hasOnly(
+          ['status', 'paidAt', 'voidedAt', 'updated_at']
+        )
       );
       allow delete: if isAdmin();
+    }
+
+    // Daily charges — Admin/Responsable can create & read; Admin can delete
+    match /daily_charges/{chargeId} {
+      allow get, list: if isAdmin() || isResponsable();
+      allow create: if isAdmin() || isResponsable();
+      allow update: if isAdmin() || isResponsable();
+      allow delete: if isAdmin();
+    }
+
+    // Daily reports (saved snapshots)
+    match /dailyReports/{reportId} {
+      allow read: if isAdmin() || isResponsable();
+      allow write: if isAdmin() || isResponsable();
     }
 
     // Kitchen orders — iOS schema (tableNumber, items, status, category, notes, createdAt).
     // Mirrors table_orders permissions but validates with the iOS-compatible isValidKitchenOrder.
     match /kitchenOrders/{orderId} {
-      allow get: if isSignedIn() && isValidId(orderId) && (
-        isAdmin() || isResponsable() ||
-        (resource.data.server_id == request.auth.uid) ||
-        hasStaffClaimRole()
-      );
-      allow list: if isSignedIn() && (isAdmin() || isResponsable() || hasStaffClaimRole());
+      allow get: if isSignedIn() && isValidId(orderId);
+      allow list: if isSignedIn();
       allow create: if isSignedIn() && isValidKitchenOrder(incoming());
       allow update: if isSignedIn() && (
         (isAdmin() && isValidKitchenOrder(incoming())) ||
-        // Cuisine/Bar : changement de statut seul, mais PAS paid -> ready pour non-admin
-        (hasStaffClaimRole() &&
-         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
-         !(existing().data.status == 'paid' && incoming().data.status == 'ready')) ||
-        // Admin/Responsable : tout changement de statut
-        (isAdmin() || isResponsable())
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
       );
       allow delete: if isAdmin();
     }

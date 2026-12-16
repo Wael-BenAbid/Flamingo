@@ -52,7 +52,8 @@ export type StaffFeature =
   | 'kitchenOrders'
   | 'placeOrder'
   | 'payment'
-  | 'auditLog';
+  | 'auditLog'
+  | 'tracking';
 
 export const STAFF_FEATURE_ACCESS: Record<StaffRole, StaffFeature[]> = {
   admin:       ['dashboard', 'reservations', 'arrivals', 'workers', 'stock', 'reports', 'settings', 'menuTables', 'kitchenOrders', 'placeOrder', 'payment', 'auditLog'],
@@ -115,6 +116,18 @@ export const ADMIN_EMAILS = [
   'admin@gmail.com',
   'm.aminejaouani@gmail.com',
 ] as const;
+
+/** Sees the tracking page and decides which mobile versions may work. Same address in firestore.rules. */
+export const OWNER_EMAIL = 'waelbenabid1@gmail.com';
+
+export const isOwnerEmail = (email: string | null | undefined): boolean =>
+  email?.toLowerCase() === OWNER_EMAIL;
+
+/** Pages a person may open: those of the role, plus the owner's own. */
+export const featuresFor = (role: StaffRole, email: string | null | undefined): StaffFeature[] => {
+  const features = STAFF_FEATURE_ACCESS[role] || [];
+  return isOwnerEmail(email) ? [...features, 'tracking'] : features;
+};
 
 /**
  * Utility: Check if user is admin

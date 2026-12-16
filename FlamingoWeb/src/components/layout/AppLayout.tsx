@@ -25,7 +25,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '../../lib/utils';
-import { STAFF_FEATURE_ACCESS, type StaffRole } from '../../../shared/constants';
+import { featuresFor, type StaffRole } from '../../../shared/constants';
 import {
   SETTINGS_ITEM,
   groupsForFeatures,
@@ -390,7 +390,7 @@ function MobileTabBar({ items, onMore }: { items: NavItem[]; onMore: (() => void
 }
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
-  const { role, logout } = useAuth();
+  const { user, role, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const reduceMotion = useReducedMotion();
@@ -400,7 +400,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
 
-  const allowed = STAFF_FEATURE_ACCESS[role as StaffRole] || [];
+  const allowed = featuresFor(role as StaffRole, user?.email);
   const groups = groupsForFeatures(allowed);
   const flatItems = groups.flatMap((g) => g.items);
   const canOpenSettings = allowed.includes(SETTINGS_ITEM.feature);
