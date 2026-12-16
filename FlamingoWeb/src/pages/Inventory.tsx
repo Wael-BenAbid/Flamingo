@@ -35,6 +35,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { EmptyState, KpiCard, PageHeader } from '@/components/ui/page';
 import { confirmAction, toast } from '@/components/ui/feedback';
 import { cn } from '@/lib/utils';
+import { localDay } from '@/lib/local-day';
 
 interface Product {
   id: string;
@@ -175,7 +176,7 @@ export default function Inventory() {
       unitSellPrice,
       totalCost: unitBuyPrice * quantity,
       totalPrice: unitSellPrice * quantity,
-      date: now.toISOString().split('T')[0],
+      date: localDay(now),
       timestamp: now.getTime()
     } as SaleRecord);
 

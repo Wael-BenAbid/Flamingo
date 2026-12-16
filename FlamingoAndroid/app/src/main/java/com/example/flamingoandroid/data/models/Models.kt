@@ -161,7 +161,10 @@ data class SaleRecord(
     val date: String = "",
     val timestamp: Long = 0L,
     val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
+    val updatedAt: Timestamp? = null,
+    /** Set on sales written by a payment, e.g. "walkin_entry". */
+    val source: String? = null,
+    val tableLabel: String? = null,
 )
 
 data class AdvanceRecord(

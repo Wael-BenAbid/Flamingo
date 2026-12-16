@@ -11,6 +11,9 @@ struct DailyReport: Identifiable {
     let totalReservations: Int
     let totalArrivals: Int
     let totalClients: Int
+    let tablesRevenue: Double
+    let separateEntries: Double
+    let dailyCharges: Double
     let totalProductSales: Double
     let totalWorkerAdvances: Double
     let totalWorkerPayments: Double
@@ -45,38 +48,39 @@ final class ReportsViewModel {
                 .whereField("date", isEqualTo: today).getDocuments()
             async let paymentsSnap = db.collection("payments")
                 .whereField("date", isEqualTo: today).getDocuments()
-            async let positionsSnap = db.collection("positions").getDocuments()
+            let dayStart = Calendar.current.startOfDay(for: Date())
+            let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86_400)
+            async let ordersSnap = db.collection("table_orders")
+                .whereField("created_at", isGreaterThanOrEqualTo: Timestamp(date: dayStart))
+                .whereField("created_at", isLessThan: Timestamp(date: dayEnd)).getDocuments()
 
             let res       = try await reservationsSnap
             let sales     = try await salesSnap
             let workers   = try await workersSnap
             let advances  = try await advancesSnap
             let payments  = try await paymentsSnap
-            let positions = try await positionsSnap
+            let orders    = try await ordersSnap
+            // Charges du jour : lecture refusée à certains rôles, le rapport reste affiché.
+            let charges   = try? await db.collection("daily_charges")
+                .whereField("date", isEqualTo: today).getDocuments()
 
             let confirmed = res.documents.filter {
                 let s = $0["status"] as? String ?? ""
                 return s == "confirmed" || s == "checked-in"
             }
 
-            // Build position map for fallback price calculation
-            var positionMap: [String: QueryDocumentSnapshot] = [:]
-            for doc in positions.documents {
-                let key = (doc["type"] as? String ?? "").trimmingCharacters(in: .whitespaces).lowercased()
-                if !key.isEmpty { positionMap[key] = doc }
-            }
-
-            // Use totalPrice when set, otherwise fall back to position-based calculation
-            let reservationRevenue = confirmed.reduce(0.0) { sum, doc in
-                let totalPrice = doc["totalPrice"] as? Double ?? 0.0
-                if totalPrice > 0 { return sum + totalPrice }
-                let posType = (doc["positionType"] as? String ?? "").trimmingCharacters(in: .whitespaces).lowercased()
-                let pos = positionMap[posType]
-                let adultPx   = pos?["price"] as? Double ?? 0.0
-                let childPx   = pos?["childPrice"] as? Double ?? adultPx * 0.5
-                let adults    = Double(doc["adults"] as? Int ?? 0)
-                let children  = Double(doc["children"] as? Int ?? 0)
-                return sum + adults * adultPx + children * childPx
+            // Encaissé du jour : même règle que le web et Android.
+            let revenue = DailyRevenue.summary(
+                paidOrders: orders.documents.map(PaymentTableOrder.init(document:))
+                    .filter { $0.isPaid }
+                    .map { .init(table: $0.tableNumber, millimes: $0.grandTotalM ?? $0.totalPriceM) },
+                entrySales: sales.documents
+                    .filter { ($0["source"] as? String) == DailyRevenue.entrySource }
+                    .map { .init(table: FirestoreValue.string($0["tableLabel"]) ?? "",
+                                 millimes: FirestoreValue.millimes($0["totalPrice"]) ?? 0) }
+            )
+            let dailyCharges = (charges?.documents ?? []).reduce(0.0) {
+                $0 + (FirestoreValue.double($1["montant"]) ?? 0.0)
             }
 
             let productSalesRevenue = sales.documents.reduce(0.0) {
@@ -96,7 +100,7 @@ final class ReportsViewModel {
             let totalPayments = payments.documents.reduce(0.0) {
                 $0 + (($1["amount"] as? Double) ?? 0.0)
             }
-            let totalRevenue  = reservationRevenue + productSalesRevenue
+            let totalRevenue  = Money.millimesToDT(revenue.totalM)
             let totalExpenses = productCost + totalAdvances + totalPayments
             let totalClients  = confirmed.reduce(0) {
                 $0 + (($1["adults"] as? Int) ?? 0) + (($1["children"] as? Int) ?? 0)
@@ -116,10 +120,13 @@ final class ReportsViewModel {
                 date: today,
                 totalRevenue: totalRevenue,
                 totalExpenses: totalExpenses,
-                netProfit: totalRevenue - totalExpenses,
+                netProfit: totalRevenue - totalExpenses - dailyCharges,
                 totalReservations: res.documents.count,
                 totalArrivals: confirmed.count,
                 totalClients: totalClients,
+                tablesRevenue: Money.millimesToDT(revenue.tablesM),
+                separateEntries: Money.millimesToDT(revenue.separateEntriesM),
+                dailyCharges: dailyCharges,
                 totalProductSales: productSalesRevenue,
                 totalWorkerAdvances: totalAdvances,
                 totalWorkerPayments: totalPayments,
@@ -192,10 +199,13 @@ struct ReportsView: View {
     private func revenueSection(_ r: DailyReport) -> some View {
         ReportCard(title: "Revenus", icon: "chart.bar.fill", color: .lagoonTeal) {
             KpiRow(label: "Chiffre d'affaires", value: formatted(r.totalRevenue), highlight: true)
-            KpiRow(label: "Réservations", value: formatted(r.totalRevenue - r.totalProductSales))
-            KpiRow(label: "Ventes produits", value: formatted(r.totalProductSales))
+            KpiRow(label: "Tables payées", value: formatted(r.tablesRevenue))
+            if r.separateEntries > 0 {
+                KpiRow(label: "Entrées sans table", value: formatted(r.separateEntries))
+            }
             Divider()
             KpiRow(label: "Dépenses", value: formatted(r.totalExpenses), color: .red)
+            KpiRow(label: "Charges du jour", value: formatted(r.dailyCharges), color: .red)
             KpiRow(label: "Bénéfice net", value: formatted(r.netProfit),
                    color: r.netProfit >= 0 ? .green : .red, highlight: true)
         }
@@ -223,6 +233,7 @@ struct ReportsView: View {
         ReportCard(title: "Financier", icon: "creditcard.fill", color: .purple) {
             KpiRow(label: "Avances versées", value: formatted(r.totalWorkerAdvances), color: .red)
             KpiRow(label: "Salaires payés", value: formatted(r.totalWorkerPayments), color: .red)
+            KpiRow(label: "Ventes produits", value: formatted(r.totalProductSales))
             KpiRow(label: "Unités vendues", value: "\(r.totalProductUnitsSold)")
         }
     }

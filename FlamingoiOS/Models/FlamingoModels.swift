@@ -170,6 +170,8 @@ struct SaleRecord: Identifiable, Codable {
     var totalCostM: Int64?
     var totalPrice: Double?
     var totalPriceM: Int64?
+    var source: String?
+    var tableLabel: String?
     var date: String = ""
     var timestamp: Int64?
     var createdAt: Timestamp?

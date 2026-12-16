@@ -47,6 +47,7 @@ import { createStaffAccount, generateTemporaryPassword } from '../lib/staffAccou
 import { useAuth } from '../context/AuthContext';
 import { db } from '../lib/firebase';
 import { logAudit } from '../lib/auditLogger';
+import { localDay } from '@/lib/local-day';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { toast } from '@/components/ui/feedback';
 import { KpiCard } from '@/components/ui/page';
@@ -579,7 +580,12 @@ export default function Workers() {
     const { daysWorked, totalEarned } = recalculateWorkerStats(
       worker.id,
       worker.dailyWage || 0,
-      updatedAttendance
+      // From the month just saved, not from the screen's state, which may still be loading.
+      Object.entries(updatedDays).map(([day, dayStatus]) => ({
+        workerId: worker.id,
+        date: `${monthKey}-${day}`,
+        status: dayStatus,
+      }))
     );
 
     const toastMap: Record<string, [string, 'success' | 'info' | 'warning']> = {
@@ -615,7 +621,7 @@ export default function Workers() {
     await create('advances', {
       workerId: worker.id,
       amount,
-      date: today.toISOString().split('T')[0],
+      date: localDay(today),
       reason,
       timestamp: today.getTime()
     });
@@ -631,7 +637,7 @@ export default function Workers() {
     await create('penalties', {
       workerId: worker.id,
       amount,
-      date: today.toISOString().split('T')[0],
+      date: localDay(today),
       reason,
       timestamp: today.getTime()
     });
@@ -647,7 +653,7 @@ export default function Workers() {
     await create('payments', {
       workerId: worker.id,
       amount,
-      date: today.toISOString().split('T')[0],
+      date: localDay(today),
       method,
       timestamp: today.getTime()
     });
