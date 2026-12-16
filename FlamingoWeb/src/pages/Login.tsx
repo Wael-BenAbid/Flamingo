@@ -53,7 +53,7 @@ function getLoginErrorMessage(error: unknown): string {
 }
 
 export default function Login() {
-  const { user, role, loginWithEmailPassword, loginWithGoogle, loading, logout } = useAuth();
+  const { user, role, loginWithEmailPassword, loginWithGoogle, loading, accessBlocked, logout } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -70,6 +70,11 @@ export default function Login() {
       navigate(redirectTarget, { replace: true });
     }
   }, [loading, navigate, redirectTarget]);
+
+  // The account was refused after the password was accepted: give the form back.
+  useEffect(() => {
+    if (accessBlocked) setSubmitting(false);
+  }, [accessBlocked]);
 
   useEffect(() => {
     const savedEmail = localStorage.getItem('remember_email');
@@ -291,6 +296,13 @@ export default function Login() {
                 </Label>
               </div>
             </div>
+
+            {accessBlocked && !error && (
+              <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50/80 px-4 py-3 text-sm">
+                <AlertCircle className="h-4 w-4 text-red-600 mt-0.5 flex-shrink-0" />
+                <p className="text-red-700">Votre accès a été désactivé. Contactez un administrateur.</p>
+              </div>
+            )}
 
             {error && (
               <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50/80 px-4 py-3 text-sm">

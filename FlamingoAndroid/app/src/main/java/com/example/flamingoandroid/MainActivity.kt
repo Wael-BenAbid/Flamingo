@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.example.flamingoandroid.databinding.ActivityMainBinding
+import com.example.flamingoandroid.data.firebase.DeviceSession
 import com.example.flamingoandroid.data.firebase.FirebaseService
 import com.example.flamingoandroid.presentation.activities.AdminLoginActivity
 import com.example.flamingoandroid.presentation.activities.HomeActivity
@@ -33,14 +34,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun checkExistingAdminSession() {
         val currentUser = firebaseService.getCurrentUser() ?: run {
-            binding.tvMainStatus.text = getString(R.string.main_status_ready)
+            binding.tvMainStatus.text = intent.getStringExtra(DeviceSession.EXTRA_MESSAGE)
+                ?: getString(R.string.main_status_ready)
             return
         }
 
         // Email admin connu → naviguer directement sans requête Firestore
         if (firebaseService.isAdminEmail(currentUser.email)) {
-            startActivity(Intent(this, HomeActivity::class.java))
-            finish()
+            lifecycleScope.launch {
+                DeviceSession.register(currentUser)
+                // The owner may have closed the session meanwhile.
+                if (firebaseService.getCurrentUser() == null) return@launch
+                startActivity(Intent(this@MainActivity, HomeActivity::class.java))
+                finish()
+            }
             return
         }
 
@@ -48,6 +55,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnAdminLogin.isEnabled = false
 
         lifecycleScope.launch {
+            DeviceSession.register(currentUser)
             // Timeout 10s — évite le blocage infini si Firestore est injoignable
             val hasAccess = withTimeoutOrNull(10_000L) {
                 withContext(Dispatchers.IO) {

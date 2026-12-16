@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import FirebaseAuth
 import FirebaseFirestore
 
@@ -91,6 +92,14 @@ final class AuthService: ObservableObject {
     private let db   = Firestore.firestore()
     private var authStateHandle: AuthStateDidChangeListenerHandle?
 
+    // Device tracking (web "Tracking" page) and access turned off by the owner.
+    private var accessListeners: [ListenerRegistration] = []
+    private var reportTask: Task<Void, Never>?
+    private var trackedUid: String?
+    private var reportRefused = false
+    /// Same value as HEARTBEAT_MINUTES in FlamingoWeb/src/lib/tracking.ts.
+    private let heartbeatMinutes = 2
+
     private init() {
         authStateHandle = auth.addStateDidChangeListener { [weak self] _, user in
             Task { await self?.handleAuthStateChange(user: user) }
@@ -109,7 +118,10 @@ final class AuthService: ObservableObject {
         do {
             let result = try await auth.signIn(withEmail: email, password: password)
             // forceRefresh = true so newly-assigned Custom Claims are visible immediately.
-            currentRole = await resolveRole(for: result.user, forceRefresh: true)
+            await registerSession(user: result.user)
+            let role = await resolveRole(for: result.user, forceRefresh: true)
+            // The account may have been signed out meanwhile because its access is off.
+            currentRole = auth.currentUser == nil ? .none : role
         } catch {
             errorMessage = friendlyError(error)
         }
@@ -117,6 +129,7 @@ final class AuthService: ObservableObject {
     }
 
     func signOut() {
+        closeDevice()
         try? auth.signOut()
         currentUser = nil
         currentRole = .none
@@ -174,12 +187,161 @@ final class AuthService: ObservableObject {
     // MARK: – Helpers
 
     private func handleAuthStateChange(user: User?) async {
-        currentUser = user
         if let user {
-            currentRole = await resolveRole(for: user, forceRefresh: false)
+            // Before any screen reads data.
+            await registerSession(user: user)
+            guard auth.currentUser?.uid == user.uid else { return }
+            currentUser = user
+            watchAccess(user: user)
+            let role = await resolveRole(for: user, forceRefresh: false)
+            guard trackedUid == user.uid else { return }
+            currentRole = role
+            startReporting(user: user)
         } else {
+            currentUser = nil
             currentRole = .none
+            stopTracking()
         }
+    }
+
+    // MARK: – Device tracking
+    // Without the matching Firestore rules, every call is refused and the app works as before.
+
+    private var build: Int {
+        Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+    }
+
+    /// Records this sign-in and version, which the rules ask for while old versions are refused.
+    /// Must come before the first read; never holds the screen more than 3 seconds.
+    private func registerSession(user: User) async {
+        guard let token = try? await user.getIDTokenResult() else { return }
+        let session = "\(user.uid)_\(Int(token.authDate.timeIntervalSince1970))"
+        let key = "flamingo_session"
+        let known = "\(session):\(build)"
+        guard UserDefaults.standard.string(forKey: key) != known else { return }
+        let data: [String: Any] = [
+            "uid": user.uid, "platform": "ios", "build": build, "at": FieldValue.serverTimestamp(),
+        ]
+        let reference = db.collection("app_sessions").document(session)
+        // Resumed once, by the server's answer or by the timeout, both on the main actor.
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            var waiting: CheckedContinuation<Void, Never>? = continuation
+            let finish: @MainActor () -> Void = {
+                waiting?.resume()
+                waiting = nil
+            }
+            reference.setData(data) { error in
+                if error == nil { UserDefaults.standard.set(known, forKey: key) }
+                Task { @MainActor in finish() }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                finish()
+            }
+        }
+    }
+
+    /// Signs out as soon as the owner turns this account off or refuses this version.
+    private func watchAccess(user: User) {
+        let uid = user.uid
+        guard trackedUid != uid else { return }
+        stopTracking()
+        trackedUid = uid
+        // The phone's own copy may be older than a reactivation: only the server decides.
+        accessListeners.append(db.collection("blocked_users").document(uid)
+            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snapshot, _ in
+                guard let snapshot, snapshot.exists, !snapshot.metadata.isFromCache else { return }
+                Task { @MainActor in
+                    self?.closeSession(uid: uid, message: "Votre accès a été désactivé. Contactez un administrateur.")
+                }
+            })
+        // Never refused, so the owner can undo a mistake.
+        guard user.email?.lowercased() != FlamingoConfig.ownerEmail else { return }
+        let build = self.build
+        accessListeners.append(db.collection("app_access").document("mobile")
+            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snapshot, _ in
+                guard let snapshot, !snapshot.metadata.isFromCache, let data = snapshot.data(),
+                      data["enabled"] as? Bool == true, build < (data["ios"] as? Int ?? 0) else { return }
+                Task { @MainActor in
+                    self?.closeSession(uid: uid, message: "Cette version n'est plus acceptée. Installez la nouvelle version de Flamingo.")
+                }
+            })
+    }
+
+    private func closeSession(uid: String, message: String) {
+        guard trackedUid == uid else { return }
+        signOut()
+        errorMessage = message
+    }
+
+    private func startReporting(user: User) {
+        guard trackedUid == user.uid, reportTask == nil else { return }
+        reportTask = Task { [weak self] in
+            var first = true
+            while !Task.isCancelled {
+                guard let self, !self.reportRefused else { return }
+                if UIApplication.shared.applicationState == .active {
+                    self.report(user: user, first: first)
+                    first = false
+                }
+                try? await Task.sleep(nanoseconds: UInt64(self.heartbeatMinutes) * 60_000_000_000)
+            }
+        }
+    }
+
+    private func report(user: User, first: Bool) {
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
+        var data: [String: Any] = [
+            "uid": user.uid,
+            "installId": installId,
+            "platform": "ios",
+            "deviceName": UIDevice.current.model,
+            "name": String((user.displayName ?? "").prefix(100)),
+            "email": user.email.map { $0 as Any } ?? NSNull(),
+            "role": currentRole.rawValue,
+            "online": true,
+            "lastSeenAt": FieldValue.serverTimestamp(),
+            "appVersion": "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?") (\(build))",
+            "minutesByDay": [day.string(from: Date()): FieldValue.increment(Int64(first ? 0 : heartbeatMinutes))],
+        ]
+        if first { data["connectedAt"] = FieldValue.serverTimestamp() }
+        // Not awaited: offline, the write waits for the network.
+        deviceRef(user.uid).setData(data, merge: true) { [weak self] error in
+            guard error != nil else { return }
+            Task { @MainActor in self?.reportRefused = true }
+        }
+    }
+
+    /// Marks this phone as disconnected. Best effort: otherwise the page shows it offline after 5 minutes.
+    private func closeDevice() {
+        if let uid = trackedUid, !reportRefused {
+            deviceRef(uid).setData(
+                ["uid": uid, "online": false, "lastSeenAt": FieldValue.serverTimestamp()], merge: true)
+        }
+        stopTracking()
+    }
+
+    private func stopTracking() {
+        accessListeners.forEach { $0.remove() }
+        accessListeners = []
+        reportTask?.cancel()
+        reportTask = nil
+        trackedUid = nil
+        reportRefused = false
+    }
+
+    private func deviceRef(_ uid: String) -> DocumentReference {
+        db.collection("devices").document("\(uid)_\(installId)")
+    }
+
+    private var installId: String {
+        let key = "flamingo_install_id"
+        if let known = UserDefaults.standard.string(forKey: key) { return known }
+        let created = UUID().uuidString
+        UserDefaults.standard.set(created, forKey: key)
+        return created
     }
 
     private func friendlyError(_ error: Error) -> String {

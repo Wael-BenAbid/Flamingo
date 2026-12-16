@@ -6,7 +6,7 @@ import { AppLayout } from './components/layout/AppLayout';
 import { pageLoaders } from './components/layout/navigation';
 import { SplashScreen } from './components/layout/SplashScreen';
 import Login from './pages/Login';
-import { STAFF_FEATURE_ACCESS, ROLE_HOME_ROUTE, type StaffFeature, type StaffRole } from '../shared/constants';
+import { featuresFor, ROLE_HOME_ROUTE, type StaffFeature, type StaffRole } from '../shared/constants';
 
 // Each page is its own chunk (see pageLoaders), so the first screen only
 // downloads what it needs.
@@ -21,6 +21,7 @@ const Inventory = lazy(pageLoaders['/stock']);
 const MenuAndTablesManagement = lazy(pageLoaders['/menu-tables']);
 const Reports = lazy(pageLoaders['/reports']);
 const AuditLog = lazy(pageLoaders['/audit']);
+const Tracking = lazy(pageLoaders['/tracking']);
 const Settings = lazy(pageLoaders['/settings']);
 
 const FALLBACK_ROUTE_BY_FEATURE: Record<StaffFeature, string> = {
@@ -36,6 +37,7 @@ const FALLBACK_ROUTE_BY_FEATURE: Record<StaffFeature, string> = {
   placeOrder: '/place-order',
   payment: '/payment',
   auditLog: '/audit',
+  tracking: '/tracking',
 };
 
 /**
@@ -57,8 +59,8 @@ function AuthenticatedShell() {
 
 /** Sends the user to the first page their role allows when they open a page it does not. */
 function FeatureGate({ feature, children }: { feature: StaffFeature; children: React.ReactNode }) {
-  const { role } = useAuth();
-  const allowedFeatures = STAFF_FEATURE_ACCESS[role as StaffRole] || [];
+  const { user, role } = useAuth();
+  const allowedFeatures = featuresFor(role as StaffRole, user?.email);
 
   if (!allowedFeatures.includes(feature)) {
     const fallbackFeature = allowedFeatures[0];
@@ -92,6 +94,7 @@ export default function App() {
             <Route path="/place-order" element={<FeatureGate feature="placeOrder"><PlaceOrder /></FeatureGate>} />
             <Route path="/payment" element={<FeatureGate feature="payment"><Payment /></FeatureGate>} />
             <Route path="/audit" element={<FeatureGate feature="auditLog"><AuditLog /></FeatureGate>} />
+            <Route path="/tracking" element={<FeatureGate feature="tracking"><Tracking /></FeatureGate>} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />

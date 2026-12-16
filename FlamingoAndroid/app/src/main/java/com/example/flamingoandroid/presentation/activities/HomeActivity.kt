@@ -10,6 +10,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.example.flamingoandroid.MainActivity
 import com.example.flamingoandroid.R
+import com.example.flamingoandroid.data.firebase.DeviceSession
 import com.example.flamingoandroid.data.firebase.FirebaseService
 import com.example.flamingoandroid.databinding.ActivityHomeBinding
 import com.example.flamingoandroid.presentation.fragments.DashboardFragment
@@ -202,11 +203,14 @@ class HomeActivity : AppCompatActivity() {
     }
 
     fun logout() {
-        firebaseService.signOut()
-        val intent = Intent(this, MainActivity::class.java)
-        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        startActivity(intent)
-        finish()
+        lifecycleScope.launch {
+            DeviceSession.close()
+            firebaseService.signOut()
+            val intent = Intent(this@HomeActivity, MainActivity::class.java)
+            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            startActivity(intent)
+            finish()
+        }
     }
 
     private fun handleBackPressed() {
