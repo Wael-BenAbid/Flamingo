@@ -1,5 +1,7 @@
 package com.example.flamingoandroid.data.firebase
 
+import com.example.flamingoandroid.util.Attendance
+import com.example.flamingoandroid.util.DailyRevenue
 import com.example.flamingoandroid.data.models.*
 import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
@@ -296,23 +298,8 @@ class FirebaseService {
         ).await()
 
         val worker = getWorkerById(workerId) ?: Worker(id = workerId)
-        val records = observeWorkerAttendanceRecords(workerId).first()
-
-        val attendanceCount = records.sumOf { attendance ->
-            when (attendance.status.lowercase(Locale.getDefault())) {
-                "present" -> 1.0
-                "half" -> 0.5
-                else -> 0.0
-            }
-        }
-
-        val totalEarned = records.sumOf { attendance ->
-            when (attendance.status.lowercase(Locale.getDefault())) {
-                "present" -> worker.dailyWage
-                "half" -> worker.dailyWage * 0.5
-                else -> 0.0
-            }
-        }
+        val attendanceCount = Attendance.daysWorked(Attendance.daysFrom(monthRef.get().await().get("days")))
+        val totalEarned = attendanceCount * worker.dailyWage
 
         db.collection("workers")
             .document(workerId)
@@ -930,7 +917,7 @@ class FirebaseService {
 
         // Fetch paid table_orders to get custom adult/child prices from the payment page
         val isoFmt = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        val paidOrderMap = try {
+        val paidOrders = try {
             val parsedDate = isoFmt.parse(date) ?: java.util.Date()
             val cal = java.util.Calendar.getInstance().also { it.time = parsedDate }
             cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0)
@@ -944,24 +931,23 @@ class FirebaseService {
                 .whereLessThanOrEqualTo("created_at", endTs)
                 .get().await().documents
                 .filter { doc -> doc.getString("status") == "paid" }
-                .associate { doc -> (doc.getString("table_number") ?: "") to doc }
-        } catch (_: Exception) { emptyMap() }
+        } catch (_: Exception) { emptyList() }
 
         val confirmedReservations = reservations.filter {
             it.status.equals("confirmed", ignoreCase = true) || it.status.equals("checked-in", ignoreCase = true)
         }
 
         // Revenue = sum des grandTotal des tables payées (tout inclus : entrées + conso - remises)
-        val paidTablesRevenue = paidOrderMap.values.sumOf { doc ->
-            doc.getDouble("grandTotal") ?: 0.0
-        }
+        val totalRevenue = DailyRevenue.total(
+            paidOrders.map { doc -> doc.getString("table_number") to (doc.getDouble("grandTotal") ?: 0.0) },
+            sales.filter { it.source == DailyRevenue.ENTRY_SOURCE }.map { it.tableLabel to it.totalPrice },
+        )
 
         val totalProductCost    = sales.sumOf { it.totalCost }
         val totalProductSales   = sales.sumOf { it.totalPrice }  // info seulement
         val totalWorkerAdvances = advances.sumOf { it.amount }
         val totalWorkerPayments = payments.sumOf { it.amount }
         val totalDailyCharges   = dailyCharges.sumOf { it.montant }
-        val totalRevenue        = paidTablesRevenue
         val totalExpenses       = totalProductCost + totalWorkerAdvances + totalWorkerPayments
         val netProfit           = totalRevenue - totalExpenses - totalDailyCharges
         val totalClients        = confirmedReservations.sumOf { it.adults + it.children }

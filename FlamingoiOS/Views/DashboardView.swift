@@ -15,16 +15,28 @@ final class DashboardViewModel {
     var staffPresent: Int = 0
     var lowStockItems: Int = 0
     var tablesServed: Int = 0
-    var ordersRevenue: Double = 0
-    var netProfit: Double = 0
+    private var paidOrders: [DailyRevenue.Amount] = []
+    private var entrySales: [DailyRevenue.Amount] = []
+
+    /// Encaissé du jour : même règle que le web et Android.
+    var ordersRevenue: Double {
+        Money.millimesToDT(DailyRevenue.summary(paidOrders: paidOrders, entrySales: entrySales).totalM)
+    }
+
+    /// `nil` tant que les avances, salaires ou charges ne sont pas lus (ou interdits à ce rôle).
+    var netProfit: Double? {
+        guard let advances = totalWorkerAdvances, let payments = totalWorkerPayments,
+              let charges = totalDailyCharges else { return nil }
+        return ordersRevenue - totalProductCost - advances - payments - charges
+    }
     var todayReservations: Int = 0
     var cancelledToday: Int = 0
     var totalProductUnitsSold: Int = 0
     var totalProductSales: Double = 0
     var totalProductCost: Double = 0
-    var totalWorkerAdvances: Double = 0
-    var totalWorkerPayments: Double = 0
-    var totalDailyCharges: Double = 0
+    var totalWorkerAdvances: Double?
+    var totalWorkerPayments: Double?
+    var totalDailyCharges: Double?
     var dailyCharges: [DailyCharge] = []
     var isLoading = true
     var lastError: String? = nil
@@ -47,7 +59,8 @@ final class DashboardViewModel {
         listenToTableOrders()
         listenToSales()
         listenToDailyCharges()
-        listenToDailyReport()
+        listenToDayTotal(of: "advances") { $0.totalWorkerAdvances = $1 }
+        listenToDayTotal(of: "payments") { $0.totalWorkerPayments = $1 }
     }
 
     func stopListening() {
@@ -60,6 +73,7 @@ final class DashboardViewModel {
             .order(by: "date", descending: true)
             .addSnapshotListener { [weak self] snap, error in
                 guard let self else { return }
+                self.isLoading = false
                 if let error { self.lastError = error.localizedDescription; return }
                 let reservations = (snap?.documents ?? []).map(ReservationM.init(document:))
                 self.totalReservations = reservations.count
@@ -110,8 +124,8 @@ final class DashboardViewModel {
                 if let error { self.lastError = error.localizedDescription; return }
                 let orders = (snap?.documents ?? []).map(PaymentTableOrder.init(document:))
                 self.tablesServed = orders.filter { $0.isPaid }.count
-                self.ordersRevenue = orders.filter { $0.isPaid }
-                    .reduce(0) { sum, o in sum + Money.millimesToDT(o.grandTotalM ?? o.totalPriceM) }
+                self.paidOrders = orders.filter { $0.isPaid }
+                    .map { .init(table: $0.tableNumber, millimes: $0.grandTotalM ?? $0.totalPriceM) }
             }
         listeners.append(h)
     }
@@ -126,6 +140,9 @@ final class DashboardViewModel {
                 let sales = (snap?.documents.compactMap {
                     try? $0.data(as: SaleRecord.self)
                 } ?? [])
+                self.entrySales = sales.filter { $0.source == DailyRevenue.entrySource }
+                    .map { .init(table: $0.tableLabel ?? "",
+                                 millimes: $0.totalPriceM ?? Money.dtToMillimes($0.totalPrice ?? 0)) }
                 self.totalProductSales = sales.reduce(0) { sum, s in
                     sum + (s.totalPriceM.map { Money.millimesToDT($0) } ?? s.totalPrice ?? 0)
                 }
@@ -153,20 +170,16 @@ final class DashboardViewModel {
         listeners.append(h)
     }
 
-    private func listenToDailyReport() {
-        let today = todayString
-        let h = db.collection("dailyReports")
-            .whereField("date", isEqualTo: today)
-            .limit(to: 1)
-            .addSnapshotListener { [weak self] snap, error in
+    /// Total du jour d'une collection réservée à l'admin ; un refus laisse le total à `nil`.
+    private func listenToDayTotal(of collection: String,
+                                  store: @escaping @MainActor (DashboardViewModel, Double?) -> Void) {
+        let h = db.collection(collection)
+            .whereField("date", isEqualTo: todayString)
+            .addSnapshotListener { [weak self] snap, _ in
                 guard let self else { return }
-                if let error { self.lastError = error.localizedDescription; return }
-                if let doc = snap?.documents.first {
-                    self.netProfit = doc.get("netProfit") as? Double ?? 0
-                    self.totalWorkerAdvances = doc.get("totalWorkerAdvances") as? Double ?? 0
-                    self.totalWorkerPayments = doc.get("totalWorkerPayments") as? Double ?? 0
-                    self.totalDailyCharges = doc.get("totalDailyCharges") as? Double ?? 0
-                }
+                store(self, snap.map { $0.documents.reduce(0.0) { sum, doc in
+                    sum + (FirestoreValue.double(doc.get("amount")) ?? 0)
+                } })
             }
         listeners.append(h)
     }
@@ -220,7 +233,7 @@ struct DashboardView: View {
                                     title: "Chiffre d'affaires",
                                     // Encaissé du jour = tables payées (grandTotal), comme le bilan web.
                                     value: String(format: "%.2f DT", viewModel.ordersRevenue),
-                                    subtitle: "Bénéfice net: \(String(format: "%.2f DT", viewModel.netProfit))",
+                                    subtitle: "Bénéfice net: \(viewModel.netProfit.map { String(format: "%.2f DT", $0) } ?? "—")",
                                     icon: "chart.line.uptrend.xyaxis",
                                     color: .green,
                                     trend: .up
@@ -283,7 +296,7 @@ struct DashboardView: View {
                                                 .font(.caption.weight(.bold))
                                                 .foregroundStyle(.mist)
                                             Spacer()
-                                            Text(String(format: "%.2f DT", viewModel.totalDailyCharges))
+                                            Text(String(format: "%.2f DT", viewModel.totalDailyCharges ?? 0))
                                                 .font(.caption.monospaced().bold())
                                                 .foregroundStyle(.red)
                                         }

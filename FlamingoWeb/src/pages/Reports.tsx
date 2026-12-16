@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
+import { dailyRevenue } from '../lib/daily-revenue';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -72,6 +73,7 @@ interface SaleRecord {
   totalPrice: number;
   date: string;
   source?: string; // 'table_payment' | 'walkin_payment' | 'walkin_entry' | 'table_adjustment'
+  tableLabel?: string;
 }
 
 interface PaymentRecord {
@@ -340,20 +342,24 @@ export default function Reports() {
     });
 
     // ── Revenue = grandTotal des tables payées (entrées + conso - remises, tout inclus)
-    const paidTablesRevenue = dayTableOrders
-      .filter((o) => o.status === 'paid')
-      .reduce((s, o) => s + safeNum(o.grandTotal), 0);
-
     const daySales    = sales.filter((s) => s.date === selectedDate);
     const dayAdvances = advances.filter((a) => a.date === selectedDate);
     const dayPayments = payments.filter((p) => p.date === selectedDate);
     const dayPenalties= penalties.filter((p) => p.date === selectedDate);
 
     const saleRevenue = (x: SaleRecord) => safeNum(x.totalPrice || safeNum(x.quantity) * safeNum(x.unitSellPrice));
-    // Entrées walk-in sans table (ventes directes source='walkin_entry')
-    const walkInEntryRevenue = daySales
-      .filter((x) => x.source === 'walkin_entry')
-      .reduce((s, x) => s + saleRevenue(x), 0);
+    // Entrées sans réservation : déjà incluses dans le grandTotal de leur table,
+    // comptées à part seulement si la table n'a aucun paiement ce jour-là.
+    const revenue = dailyRevenue(
+      dayTableOrders
+        .filter((o) => o.status === 'paid')
+        .map((o) => ({ table: o.table_number || '', total: safeNum(o.grandTotal) })),
+      daySales
+        .filter((x) => x.source === 'walkin_entry')
+        .map((x) => ({ table: x.tableLabel || '', amount: saleRevenue(x) })),
+    );
+    const paidTablesRevenue  = revenue.tables;
+    const walkInEntryRevenue = revenue.separateEntries;
     // Coût des marchandises vendues (dépense, pas revenu)
     const productCost = daySales.reduce((s, x) => s + safeNum(x.totalCost || safeNum(x.quantity) * safeNum(x.unitBuyPrice)), 0);
 
@@ -367,7 +373,7 @@ export default function Reports() {
     const cancelledCount         = dayReservations.filter((r) => r.status === 'cancelled').length;
     const confirmedCount         = dayConfirmedReservations.length;
 
-    const totalRevenue  = paidTablesRevenue + walkInEntryRevenue;
+    const totalRevenue  = revenue.total;
     const totalExpenses = workerAdvancesTotal + workerPaymentsTotal + productCost;
     const netProfit     = totalRevenue - totalExpenses - totalDailyCharges;
 

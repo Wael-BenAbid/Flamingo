@@ -18,6 +18,7 @@ import { FloorPlan } from '@/components/orders/FloorPlan';
 import { TABLE_STATUS } from '@/components/orders/table-status';
 import { resolveLayout } from '@/lib/floor-plan';
 import { cn } from '@/lib/utils';
+import { localDay } from '@/lib/local-day';
 import { useAuth } from '../context/AuthContext';
 import { useFirestore } from '../hooks/useFirestore';
 import { db } from '../lib/firebase';
@@ -232,7 +233,7 @@ const unsubPositions = subscribe<PositionCategory>('positions', (data) => {
 
     void loadMenuFallback();
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = localDay();
     const unsubReservations = subscribe<ConfirmedReservation>(
       'reservations',
       (data) => {

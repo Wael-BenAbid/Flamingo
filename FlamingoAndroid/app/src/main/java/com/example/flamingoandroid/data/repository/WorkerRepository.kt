@@ -1,5 +1,6 @@
 package com.example.flamingoandroid.data.repository
 
+import com.example.flamingoandroid.util.Attendance
 import com.example.flamingoandroid.data.models.AdvanceRecord
 import com.example.flamingoandroid.data.models.AttendanceMonthRecord
 import com.example.flamingoandroid.data.models.AttendanceRecord
@@ -278,20 +279,12 @@ class WorkerRepository {
                 SetOptions.merge()
             ).await()
 
-        // 3. Recalculate cumulative salary counters
-        val worker  = getWorkerById(workerId) ?: Worker(id = workerId)
-        val records = observeAttendanceRecords(workerId).first()
-
-        val attendanceCount = records.sumOf { r ->
-            when (r.status.lowercase(Locale.getDefault())) {
-                "present" -> 1.0; "half" -> 0.5; else -> 0.0
-            }
-        }
-        val totalEarned = records.sumOf { r ->
-            when (r.status.lowercase(Locale.getDefault())) {
-                "present" -> worker.dailyWage; "half" -> worker.dailyWage * 0.5; else -> 0.0
-            }
-        }
+        // 3. Recalculate the salary counters from the calendar shared with the web
+        val worker = getWorkerById(workerId) ?: Worker(id = workerId)
+        val month = db.collection("workers").document(workerId)
+            .collection("attendance_months").document(monthKey).get().await()
+        val attendanceCount = Attendance.daysWorked(Attendance.daysFrom(month.get("days")))
+        val totalEarned = attendanceCount * worker.dailyWage
 
         db.collection("workers").document(workerId).update(
             mapOf(

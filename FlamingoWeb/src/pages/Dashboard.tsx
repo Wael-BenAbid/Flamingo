@@ -4,6 +4,7 @@ import { Timestamp, where } from 'firebase/firestore';
 import { useFirestore } from '../hooks/useFirestore';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import { localDay } from '@/lib/local-day';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -79,8 +80,6 @@ const RESERVATION_STATUS = [
 const formatDT = (value: number) =>
   value.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
 
-const isoDay = (d: Date) => d.toISOString().split('T')[0];
-
 export default function Dashboard() {
   const { subscribe } = useFirestore();
   const [loaded, setLoaded] = useState({ reservations: false, workers: false, inventory: false, orders: false });
@@ -116,7 +115,7 @@ export default function Dashboard() {
   const normalizeKey = (value: string) => value.trim().toLowerCase();
 
   const derivedStats = useMemo(() => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDay();
     const positionMap = new Map(positions.map((p) => [normalizeKey(p.type), p]));
     const todayReservations = reservations.filter((r) => r.date === today);
     const confirmedReservations = todayReservations.filter((r) => r.status === 'confirmed');
@@ -191,7 +190,7 @@ export default function Dashboard() {
     return Array.from({ length: 14 }, (_, i) => {
       const d = new Date(now);
       d.setDate(now.getDate() - (13 - i));
-      const key = isoDay(d);
+      const key = localDay(d);
       return {
         key,
         label: d.toLocaleDateString('fr-FR', { day: 'numeric' }),
@@ -210,7 +209,7 @@ export default function Dashboard() {
 
   // Today's reservations by status and by area.
   const todayBreakdown = useMemo(() => {
-    const today = isoDay(new Date());
+    const today = localDay();
     const todays = reservations.filter((r) => r.date === today);
     const byStatus = Object.fromEntries(
       RESERVATION_STATUS.map((s) => [s.key, todays.filter((r) => r.status === s.key).length]),

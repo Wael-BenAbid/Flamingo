@@ -31,6 +31,7 @@
 		A80400000000000000000004 /* Spacing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000004 /* Spacing.swift */; };
 		A80400000000000000000005 /* Typography.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000005 /* Typography.swift */; };
 		A80400000000000000000006 /* Money.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000006 /* Money.swift */; };
+		A804000000000000000000D1 /* DailyRevenue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A901000000000000000000D1 /* DailyRevenue.swift */; };
 		A80400000000000000000007 /* PaymentViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000007 /* PaymentViewModel.swift */; };
 		A80400000000000000000008 /* ArrivalsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000008 /* ArrivalsView.swift */; };
 		A80400000000000000000009 /* PaymentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90100000000000000000009 /* PaymentView.swift */; };
@@ -40,6 +41,7 @@
 		A80300000000000000000003 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = E00100000000000000000003 /* FirebaseFirestore */; };
 		A80300000000000000000004 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = E00100000000000000000004 /* FirebaseFunctions */; };
 		F80100000000000000000001 /* MoneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000001 /* MoneyTests.swift */; };
+		F801000000000000000000D1 /* DailyRevenueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F101000000000000000000D1 /* DailyRevenueTests.swift */; };
 		F80100000000000000000002 /* RoleResolutionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10100000000000000000002 /* RoleResolutionTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -81,10 +83,12 @@
 		A90100000000000000000004 /* Spacing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spacing.swift; sourceTree = "<group>"; };
 		A90100000000000000000005 /* Typography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Typography.swift; sourceTree = "<group>"; };
 		A90100000000000000000006 /* Money.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Money.swift; sourceTree = "<group>"; };
+		A901000000000000000000D1 /* DailyRevenue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyRevenue.swift; sourceTree = "<group>"; };
 		A90100000000000000000007 /* PaymentViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentViewModel.swift; sourceTree = "<group>"; };
 		A90100000000000000000008 /* ArrivalsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArrivalsView.swift; sourceTree = "<group>"; };
 		A90100000000000000000009 /* PaymentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentView.swift; sourceTree = "<group>"; };
 		F10100000000000000000001 /* MoneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyTests.swift; sourceTree = "<group>"; };
+		F101000000000000000000D1 /* DailyRevenueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyRevenueTests.swift; sourceTree = "<group>"; };
 		F10100000000000000000002 /* RoleResolutionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoleResolutionTests.swift; sourceTree = "<group>"; };
 		F10100000000000000000003 /* FlamingoiOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FlamingoiOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -140,6 +144,7 @@
 				A30100000000000000000003 /* FlamingoConfig.swift */,
 				A30100000000000000000004 /* FlamingoStore.swift */,
 				A90100000000000000000006 /* Money.swift */,
+				A901000000000000000000D1 /* DailyRevenue.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -213,6 +218,7 @@
 			isa = PBXGroup;
 			children = (
 				F10100000000000000000001 /* MoneyTests.swift */,
+				F101000000000000000000D1 /* DailyRevenueTests.swift */,
 				F10100000000000000000002 /* RoleResolutionTests.swift */,
 			);
 			path = Tests;
@@ -337,6 +343,7 @@
 				A80400000000000000000004 /* Spacing.swift in Sources */,
 				A80400000000000000000005 /* Typography.swift in Sources */,
 				A80400000000000000000006 /* Money.swift in Sources */,
+				A804000000000000000000D1 /* DailyRevenue.swift in Sources */,
 				A80400000000000000000007 /* PaymentViewModel.swift in Sources */,
 				A80400000000000000000008 /* ArrivalsView.swift in Sources */,
 				A80400000000000000000009 /* PaymentView.swift in Sources */,
@@ -348,6 +355,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F80100000000000000000001 /* MoneyTests.swift in Sources */,
+				F801000000000000000000D1 /* DailyRevenueTests.swift in Sources */,
 				F80100000000000000000002 /* RoleResolutionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

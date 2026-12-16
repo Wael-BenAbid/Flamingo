@@ -1,5 +1,6 @@
 package com.example.flamingoandroid.data.repository
 
+import com.example.flamingoandroid.util.DailyRevenue
 import com.example.flamingoandroid.data.models.AdvanceRecord
 import com.example.flamingoandroid.data.models.DailyReport
 import com.example.flamingoandroid.data.models.DashboardStats
@@ -65,12 +66,14 @@ class ReportRepository(
             val cancelledCount = reservations.count { it.status.equals("cancelled", ignoreCase = true) }
 
             // Revenue = sum of grandTotal from paid table orders (includes entry + food − discounts)
-            val paidTablesRevenue  = paidOrders.sumOf { it.getDouble("grandTotal") ?: 0.0 }
             val totalSalesRevenue  = sales.sumOf { it.totalPrice }  // kept for info only
             val totalSalesCost     = sales.sumOf { it.totalCost }
             val totalAdvances      = advances.sumOf { it.amount }
             val totalPayments      = payments.sumOf { it.amount }
-            val totalRevenue       = paidTablesRevenue
+            val totalRevenue       = DailyRevenue.total(
+                paidOrders.map { it.getString("table_number") to (it.getDouble("grandTotal") ?: 0.0) },
+                sales.filter { it.source == DailyRevenue.ENTRY_SOURCE }.map { it.tableLabel to it.totalPrice },
+            )
             val totalExpenses      = totalSalesCost + totalAdvances + totalPayments
             val totalClients       = confirmed.sumOf { it.adults + it.children }
             val totalUnitsSold     = sales.sumOf { it.quantity }
