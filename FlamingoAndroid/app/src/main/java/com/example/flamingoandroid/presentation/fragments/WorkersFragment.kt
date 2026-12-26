@@ -830,6 +830,7 @@ class WorkersFragment : Fragment() {
                 }
 
                 viewLifecycleOwner.lifecycleScope.launch {
+                    val isOwner = firebaseService.isOwner(firebaseService.getCurrentUser())
                     firebaseService.createStaffAuthAccount(email, password, selectedCategory)
                         .onSuccess { account ->
                             firebaseService.addWorker(
@@ -838,14 +839,16 @@ class WorkersFragment : Fragment() {
                                     uid         = account.uid,
                                     fullName    = fullName,
                                     category    = selectedCategory,
-                                    role        = account.role,
+                                    role        = if (isOwner) account.role else "",
                                     dailyWage   = wage,
                                     startDate   = selectedStartDate,
                                     email       = account.email
                                 )
                             ).onSuccess {
                                 viewModel.loadWorkers()
-                                Snackbar.make(binding.root, "✅ Compte créé pour $fullName", Snackbar.LENGTH_SHORT).show()
+                                val message = if (isOwner) "✅ Compte créé pour $fullName"
+                                    else "✅ Compte créé. Le propriétaire doit encore accepter $fullName."
+                                Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).show()
                             }.onFailure { error ->
                                 Snackbar.make(binding.root, error.message ?: "Erreur lors de l'enregistrement", Snackbar.LENGTH_LONG).show()
                             }

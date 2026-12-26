@@ -48,12 +48,11 @@ import {
 import type { Worker as WorkerType } from '../types/workers';
 import { WorkerCategory } from '../types/workers';
 import { USER_ROLES, type StaffRole } from '../../shared/constants';
-import { createStaffAccount, generateTemporaryPassword } from '../lib/staffAccounts';
+import { createStaffAccount, generateTemporaryPassword, sendPasswordReset } from '../lib/staffAccounts';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../lib/firebase';
 import { logAudit } from '../lib/auditLogger';
 import { localDay } from '@/lib/local-day';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import { toast } from '@/components/ui/feedback';
 import { KpiCard } from '@/components/ui/page';
 
@@ -83,9 +82,11 @@ function getRoleFromCategory(category?: string): Exclude<StaffRole, 'none'> {
   }
 }
 
+const hasRole = (worker?: Worker) => Boolean(worker?.role && worker.role !== USER_ROLES.NONE);
+
 export default function Workers() {
   const { create, update, subscribe, remove } = useFirestore();
-  const { user, role, loading } = useAuth();
+  const { user, role, isOwner, loading } = useAuth();
   const canManageWorkers = role === USER_ROLES.ADMIN || role === USER_ROLES.RESPONSABLE;
   const canViewOwnWorker = role === USER_ROLES.SERVEUR;
   const [workers, setWorkers] = useState<Worker[]>([]);
@@ -277,22 +278,17 @@ export default function Workers() {
 
       if (editingWorkerId) {
         const existingWorker = workers.find((worker) => worker.id === editingWorkerId);
-        const role = roleFromCategory;
+        // Editing a record never opens an access: the role only follows the category of
+        // someone the owner already accepted, and only when the owner makes the change.
+        const { role: _shown, ...details } = newWorker;
+        const followsCategory = isOwner && hasRole(existingWorker) && newWorker.category !== existingWorker?.category;
 
         await update('workers', editingWorkerId, {
-          ...newWorker,
+          ...details,
           email: newWorker.email || existingWorker?.email,
-          role,
-          uid: existingWorker?.uid,
+          ...(followsCategory ? { role: roleFromCategory } : {}),
+          uid: existingWorker?.uid ?? null,
         });
-
-        if (passwordValue && passwordValue.length >= 6 && existingWorker?.uid) {
-          const functions = getFunctions();
-          const updateStaffAccount = httpsCallable(functions, 'updateStaffAccount');
-          await updateStaffAccount({ uid: existingWorker.uid, password: passwordValue });
-        } else if (passwordValue && passwordValue.length < 6) {
-          addToast('Mot de passe trop court (minimum 6 caractères) — profil mis à jour sans changement de mot de passe', 'warning');
-        }
 
         logAudit(user, role, 'update-worker', {
           collection: 'workers',
@@ -320,7 +316,6 @@ export default function Workers() {
         return;
       }
 
-      const role = roleFromCategory;
       const trimmedEmail = newWorker.email?.trim() || '';
       const trimmedPassword = passwordValue;
 
@@ -343,13 +338,14 @@ export default function Workers() {
         email: trimmedEmail,
         password: trimmedPassword,
         displayName: newWorker.fullName,
-        role,
+        role: roleFromCategory,
         category: newWorker.category,
       });
 
+      const { role: _shown, ...details } = newWorker;
       await setDoc(doc(db, 'workers', account.uid), {
-        ...newWorker,
-        role,
+        ...details,
+        ...(isOwner ? { role: roleFromCategory } : {}),
         email: account.email,
         uid: account.uid,
         createdAt: new Date().toISOString()
@@ -392,11 +388,31 @@ export default function Workers() {
         documentId: account.uid,
         details: { name: newWorker.fullName, category: newWorker.category, email: account.email },
       });
-      addToast(`✅ ${newWorker.fullName} créé avec succès`, 'success');
+      addToast(
+        isOwner
+          ? `✅ ${newWorker.fullName} créé avec succès`
+          : `✅ ${newWorker.fullName} créé. Le propriétaire doit encore accepter son accès.`,
+        'success',
+      );
     } catch (error) {
       addToast(error instanceof Error ? error.message : 'Erreur lors de la création/mise à jour', 'error');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    // The address of the account, not the one being typed.
+    const email = workers.find((worker) => worker.id === editingWorkerId)?.email;
+    if (!email) {
+      addToast("Ce travailleur n'a pas d'e-mail enregistré", 'warning');
+      return;
+    }
+    try {
+      await sendPasswordReset(email);
+      addToast(`E-mail envoyé à ${email}`, 'success');
+    } catch (error) {
+      addToast(error instanceof Error ? error.message : "L'e-mail n'a pas été envoyé", 'error');
     }
   };
 
@@ -415,9 +431,10 @@ export default function Workers() {
     try {
       const role = getRoleFromCategory(newWorker.category as string | undefined);
       const trimmedEmail = newWorker.email?.trim() || '';
+      const { role: _shown, ...details } = newWorker;
       await setDoc(doc(db, 'workers', uid), {
-        ...newWorker,
-        role,
+        ...details,
+        ...(isOwner ? { role } : {}),
         email: trimmedEmail,
         uid,
         createdAt: new Date().toISOString()
@@ -847,6 +864,15 @@ export default function Workers() {
                   />
                 </div>
 
+                {editingWorkerId ? (
+                  <div className="space-y-2">
+                    <Label>Mot de passe du compte</Label>
+                    <Button type="button" variant="outline" onClick={() => void handlePasswordReset()} disabled={!newWorker.email}>
+                      Envoyer un e-mail pour le changer
+                    </Button>
+                    <p className="text-xs text-slate-500">L'employé choisit lui-même son nouveau mot de passe depuis cet e-mail.</p>
+                  </div>
+                ) : (
                 <div className="space-y-2">
                   <Label>Mot de passe du compte</Label>
                   <div className="flex gap-2">
@@ -854,7 +880,7 @@ export default function Workers() {
                       type="text"
                       value={accountPassword}
                       onChange={(e) => setAccountPassword(e.target.value)}
-                      placeholder={editingWorkerId ? 'Laissez vide pour ne pas changer' : 'Saisissez votre mot de passe'}
+                      placeholder="Saisissez votre mot de passe"
                       autoComplete="new-password"
                     />
                     <Button type="button" variant="outline" onClick={() => setAccountPassword(generateTemporaryPassword())}>
@@ -863,6 +889,7 @@ export default function Workers() {
                   </div>
                   <p className="text-xs text-slate-500">Ce mot de passe servira à la connexion du compte serveur, cuisinier ou responsable.</p>
                 </div>
+                )}
 
                 <div className="space-y-2">
                   <Label>Catégorie</Label>
@@ -881,7 +908,7 @@ export default function Workers() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-slate-500">Le rôle du compte sera automatiquement identique à cette catégorie.</p>
+                  <p className="text-xs text-slate-500">{isOwner ? 'Le rôle du compte sera automatiquement identique à cette catégorie.' : "Seul le propriétaire donne le rôle : l'employé attendra son accord."}</p>
                 </div>
 
                 <div className="space-y-2">
@@ -958,7 +985,7 @@ export default function Workers() {
                   </div>
                   <div className="space-y-1">
                     <Label>Email</Label>
-                    <Input type="email" value={newWorker.email || ''} onChange={(e) => setNewWorker({ ...newWorker, email: e.target.value })} placeholder="cuisiner@gmail.com" />
+                    <Input type="email" value={newWorker.email || ''} onChange={(e) => setNewWorker({ ...newWorker, email: e.target.value })} placeholder="exemple@flamingo.com" />
                   </div>
                   <div className="space-y-1">
                     <Label>Catégorie</Label>

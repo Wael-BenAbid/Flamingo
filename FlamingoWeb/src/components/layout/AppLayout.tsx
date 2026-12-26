@@ -390,7 +390,7 @@ function MobileTabBar({ items, onMore }: { items: NavItem[]; onMore: (() => void
 }
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, role, logout } = useAuth();
+  const { user, role, isOwner, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const reduceMotion = useReducedMotion();
@@ -400,7 +400,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
 
-  const allowed = featuresFor(role as StaffRole, user?.email);
+  const allowed = featuresFor(role as StaffRole, isOwner);
   const groups = groupsForFeatures(allowed);
   const flatItems = groups.flatMap((g) => g.items);
   const canOpenSettings = allowed.includes(SETTINGS_ITEM.feature);

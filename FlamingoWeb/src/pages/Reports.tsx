@@ -112,6 +112,7 @@ interface TableOrder {
   server_name?: string;
   source?: string;
   created_at?: any;
+  voidedAt?: unknown; // set when a payment was cancelled
   customAdultPrice?: number;  // actual price paid per adult (may differ from position catalog)
   customChildPrice?: number;  // actual price paid per child
 }
@@ -357,6 +358,7 @@ export default function Reports() {
       daySales
         .filter((x) => x.source === 'walkin_entry')
         .map((x) => ({ table: x.tableLabel || '', amount: saleRevenue(x) })),
+      dayTableOrders.filter((o) => o.voidedAt).map((o) => o.table_number || ''),
     );
     const paidTablesRevenue  = revenue.tables;
     const walkInEntryRevenue = revenue.separateEntries;

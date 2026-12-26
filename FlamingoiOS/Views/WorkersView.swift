@@ -19,7 +19,11 @@ final class WorkersViewModel {
         listener = db.collection("workers")
             .addSnapshotListener { [weak self] snap, error in
                 guard let self else { return }
-                if let error { self.errorMessage = error.localizedDescription; return }
+                if let error {
+                    self.errorMessage = error.localizedDescription
+                    self.isLoading = false
+                    return
+                }
                 self.workers = (snap?.documents.compactMap {
                     try? $0.data(as: Worker.self)
                 } ?? []).sorted { $0.fullName < $1.fullName }
@@ -32,22 +36,57 @@ final class WorkersViewModel {
         listener = nil
     }
 
+    /// Runs an action of a button and shows why it failed.
+    func perform(_ action: @escaping () async throws -> Void) {
+        errorMessage = nil
+        Task {
+            do { try await action() } catch { errorMessage = error.localizedDescription }
+        }
+    }
+
+    /// Adds a staff record. No role here: only the owner gives one, on the website.
+    func addWorker(fullName: String, category: WorkerCategory, dailyWage: Double, startDate: Date) async throws {
+        let now = Timestamp()
+        try await db.collection("workers").document().setData([
+            "fullName": fullName,
+            "category": category.rawValue,
+            "dailyWage": dailyWage,
+            "startDate": dayFormatter().string(from: startDate),
+            "isActive": true,
+            "createdAt": now,
+            "updatedAt": now
+        ])
+    }
+
     // Attendance
+    // The monthly document is the one salaries are computed from, on the web and Android too.
     func markPresence(worker: Worker, status: String) async throws {
         let today = isoToday()
-        try await Firestore.firestore().collection("attendance").document("\(worker.id)_\(today)").setData([
+        let month = String(today.prefix(7))
+        let now = Timestamp()
+        let workerRef = db.collection("workers").document(worker.id)
+        let batch = db.batch()
+        batch.setData([
             "workerId": worker.id,
             "date": today,
             "status": status,
             "time": timeNow(),
-            "createdAt": Timestamp()
-        ])
-        // Update worker presence
-        try await Firestore.firestore().collection("workers").document(worker.id).updateData([
+            "timestamp": Int64(Date().timeIntervalSince1970 * 1000),
+            "createdAt": now,
+            "updatedAt": now
+        ], forDocument: db.collection("attendance").document("\(worker.id)_\(today)"))
+        batch.setData([
+            "workerId": worker.id,
+            "month": month,
+            "days": [String(today.suffix(2)): status],
+            "updatedAt": now
+        ], forDocument: workerRef.collection("attendance_months").document(month), merge: true)
+        batch.updateData([
             "currentPresence": status,
             "lastPresenceDate": today,
-            "updatedAt": Timestamp()
-        ])
+            "updatedAt": now
+        ], forDocument: workerRef)
+        try await batch.commit()
     }
 
     // Financial
@@ -92,18 +131,78 @@ final class WorkersViewModel {
         try await batch.commit()
     }
 
-    private func isoToday() -> String {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: Date())
+    func loadMovements(worker: Worker) async throws -> [MoneyMovement] {
+        var movements: [MoneyMovement] = []
+        for kind in MoneyMovement.Kind.allCases {
+            let snapshot = try await db.collection(kind.rawValue)
+                .whereField("workerId", isEqualTo: worker.id).getDocuments()
+            movements += snapshot.documents.map { document in
+                MoneyMovement(
+                    id: document.documentID,
+                    kind: kind,
+                    amount: FirestoreValue.double(document["amount"]) ?? 0,
+                    date: document["date"] as? String ?? "",
+                    note: document["reason"] as? String ?? "")
+            }
+        }
+        return movements.sorted { $0.date > $1.date }
     }
 
-    private func timeNow() -> String {
+    private func dayFormatter() -> DateFormatter {
         let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }
+
+    private func isoToday() -> String { dayFormatter().string(from: Date()) }
+
+    private func timeNow() -> String {
+        let f = dayFormatter()
         f.dateFormat = "HH:mm:ss"
         return f.string(from: Date())
     }
 
+}
+
+/// An advance, a penalty or a payment of a worker.
+struct MoneyMovement: Identifiable {
+    /// The raw value is the Firestore collection.
+    enum Kind: String, CaseIterable {
+        case advance = "advances"
+        case penalty = "penalties"
+        case payment = "payments"
+
+        var label: String {
+            switch self {
+            case .advance: return "Avance"
+            case .penalty: return "Pénalité"
+            case .payment: return "Paiement"
+            }
+        }
+
+        var icon: String {
+            switch self {
+            case .advance: return "arrow.up.circle.fill"
+            case .penalty: return "exclamationmark.circle.fill"
+            case .payment: return "checkmark.circle.fill"
+            }
+        }
+
+        var color: Color {
+            switch self {
+            case .advance: return .orange
+            case .penalty: return .red
+            case .payment: return .green
+            }
+        }
+    }
+
+    let id: String
+    let kind: Kind
+    let amount: Double
+    let date: String
+    let note: String
 }
 
 // MARK: – View
@@ -112,7 +211,6 @@ struct WorkersView: View {
     @State private var viewModel = WorkersViewModel()
     @State private var showAddWorker = false
     @State private var selectedWorker: Worker?
-    @State private var errorAlert: String?
 
     var body: some View {
         NavigationStack {
@@ -147,7 +245,7 @@ struct WorkersView: View {
                             } else {
                                 LazyVStack(spacing: 10) {
                                     ForEach(viewModel.workers) { worker in
-                                        WorkerCard(worker: worker, viewModel: viewModel)
+                                        WorkerCard(worker: worker, viewModel: viewModel) { selectedWorker = worker }
                                     }
                                 }
                                 .padding(.horizontal)
@@ -169,22 +267,10 @@ struct WorkersView: View {
             .task { viewModel.startListening() }
             .onDisappear { viewModel.stopListening() }
             .sheet(isPresented: $showAddWorker) {
-                AddWorkerSheet(onDismiss: { showAddWorker = false })
+                AddWorkerSheet(viewModel: viewModel, onDismiss: { showAddWorker = false })
             }
             .sheet(item: $selectedWorker) { worker in
-                WorkerDetailSheet(
-                    worker: worker,
-                    onAddAdvance: { amount, reason in
-                        Task { try? await viewModel.addAdvance(worker: worker, amount: amount, reason: reason) }
-                    },
-                    onAddPenalty: { amount, reason in
-                        Task { try? await viewModel.addPenalty(worker: worker, amount: amount, reason: reason) }
-                    },
-                    onAddPayment: { amount, method in
-                        Task { try? await viewModel.addPayment(worker: worker, amount: amount, method: method) }
-                    },
-                    onDismiss: { selectedWorker = nil }
-                )
+                WorkerDetailSheet(worker: worker, viewModel: viewModel, onDismiss: { selectedWorker = nil })
             }
             .alert("Erreur", isPresented: Binding(
                 get: { viewModel.errorMessage != nil },
@@ -203,6 +289,7 @@ struct WorkersView: View {
 struct WorkerCard: View {
     let worker: Worker
     let viewModel: WorkersViewModel
+    let onFinances: () -> Void
 
     var presenceColor: Color {
         switch worker.currentPresence?.lowercased() {
@@ -249,7 +336,7 @@ struct WorkerCard: View {
 
             // Actions
             HStack(spacing: 8) {
-                Button { } label: {
+                Button { viewModel.perform { try await viewModel.markPresence(worker: worker, status: "present") } } label: {
                     Label("Présent", systemImage: "checkmark.circle.fill")
                         .font(.caption.weight(.semibold))
                         .frame(maxWidth: .infinity)
@@ -260,7 +347,7 @@ struct WorkerCard: View {
                 }
                 .buttonStyle(.plain)
 
-                Button { } label: {
+                Button { viewModel.perform { try await viewModel.markPresence(worker: worker, status: "absent") } } label: {
                     Label("Absent", systemImage: "xmark.circle.fill")
                         .font(.caption.weight(.semibold))
                         .frame(maxWidth: .infinity)
@@ -271,9 +358,7 @@ struct WorkerCard: View {
                 }
                 .buttonStyle(.plain)
 
-                Button {
-                    // TODO: show finance sheet
-                } label: {
+                Button(action: onFinances) {
                     Label("Finances", systemImage: "creditcard")
                         .font(.caption.weight(.semibold))
                         .frame(maxWidth: .infinity)
@@ -298,6 +383,7 @@ struct WorkerCard: View {
 // MARK: – Add Worker Sheet
 
 struct AddWorkerSheet: View {
+    let viewModel: WorkersViewModel
     let onDismiss: () -> Void
 
     @State private var fullName = ""
@@ -326,10 +412,14 @@ struct AddWorkerSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Enregistrer") {
-                        // TODO: save worker
+                        let name = fullName.trimmingCharacters(in: .whitespacesAndNewlines)
+                        viewModel.perform {
+                            try await viewModel.addWorker(
+                                fullName: name, category: category, dailyWage: dailyWage, startDate: startDate)
+                        }
                         onDismiss()
                     }
-                    .disabled(fullName.isEmpty)
+                    .disabled(fullName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
@@ -340,27 +430,25 @@ struct AddWorkerSheet: View {
 
 struct WorkerDetailSheet: View {
     let worker: Worker
-    let onAddAdvance: (Double, String) -> Void
-    let onAddPenalty: (Double, String) -> Void
-    let onAddPayment: (Double, String) -> Void
+    let viewModel: WorkersViewModel
     let onDismiss: () -> Void
 
-    @State private var advanceAmount = ""
-    @State private var advanceReason = ""
-    @State private var penaltyAmount = ""
-    @State private var penaltyReason = ""
-    @State private var paymentAmount = ""
-    @State private var paymentMethod = "cash"
-    @State private var showAdvance = false
-    @State private var showPenalty = false
-    @State private var showPayment = false
-    @State private var errorAlert: String?
+    @State private var movements: [MoneyMovement] = []
+    @State private var adding: MoneyMovement.Kind?
+    @State private var amount = ""
+    @State private var reason = ""
+    @State private var method = "cash"
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    private var parsedAmount: Double {
+        Double(amount.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")) ?? 0
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    // Header
                     VStack(spacing: 8) {
                         Text(worker.fullName)
                             .font(.title2.weight(.bold))
@@ -370,59 +458,27 @@ struct WorkerDetailSheet: View {
                     }
                     .padding(.top)
 
-                    // Finance Summary
                     HStack(spacing: 12) {
-                        FinanceStatCard(title: "Total avances", value: "0.00 DT", color: .orange)
-                        FinanceStatCard(title: "Total pénalités", value: "0.00 DT", color: .red)
-                        FinanceStatCard(title: "Total payé", value: "0.00 DT", color: .green)
+                        FinanceStatCard(title: "Total avances", value: total(.advance), color: .orange)
+                        FinanceStatCard(title: "Total pénalités", value: total(.penalty), color: .red)
+                        FinanceStatCard(title: "Total payé", value: total(.payment), color: .green)
                     }
 
-                    // Actions
                     VStack(spacing: 12) {
-                        Button { } label: {
-                            Label("Avance", systemImage: "arrow.up.circle.fill")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                                .background(.orange.opacity(0.15))
-                                .foregroundStyle(.orange)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        ForEach(MoneyMovement.Kind.allCases, id: \.self) { kind in
+                            addButton(kind)
                         }
-                        .buttonStyle(.plain)
-
-                        Button { } label: {
-                            Label("Pénalité", systemImage: "exclamationmark.circle.fill")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                                .background(.red.opacity(0.15))
-                                .foregroundStyle(.red)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                        }
-                        .buttonStyle(.plain)
-
-                        Button { } label: {
-                            Label("Paiement", systemImage: "checkmark.circle.fill")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                                .background(.green.opacity(0.15))
-                                .foregroundStyle(.green)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                        }
-                        .buttonStyle(.plain)
                     }
 
-                    // TODO: History list
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Historique")
-                            .font(.headline)
-                            .foregroundStyle(.pearl)
-                        Text("Aucun historique pour le moment")
-                            .foregroundStyle(.mist)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.vertical, 20)
+                    if let kind = adding { entryForm(kind) }
+
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.caption)
+                            .foregroundStyle(.red)
                     }
+
+                    history
                 }
                 .padding()
             }
@@ -432,12 +488,108 @@ struct WorkerDetailSheet: View {
                     Button("Fermer") { onDismiss() }
                 }
             }
-            .alert("Erreur", isPresented: .constant(false)) {
-                Button("OK") { }
-            } message: {
-                Text("")
+            .task { await reload() }
+        }
+    }
+
+    private func addButton(_ kind: MoneyMovement.Kind) -> some View {
+        Button {
+            adding = adding == kind ? nil : kind
+            amount = ""
+            reason = ""
+        } label: {
+            Label(kind.label, systemImage: kind.icon)
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(kind.color.opacity(0.15))
+                .foregroundStyle(kind.color)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func entryForm(_ kind: MoneyMovement.Kind) -> some View {
+        VStack(spacing: 12) {
+            TextField("Montant (DT)", text: $amount)
+                .keyboardType(.decimalPad)
+                .textFieldStyle(.roundedBorder)
+            if kind == .payment {
+                Picker("Mode", selection: $method) {
+                    Text("Espèces").tag("cash")
+                    Text("Virement").tag("transfer")
+                    Text("Chèque").tag("check")
+                }
+                .pickerStyle(.segmented)
+            } else {
+                TextField("Motif", text: $reason)
+                    .textFieldStyle(.roundedBorder)
+            }
+            Button("Enregistrer : \(kind.label)") { Task { await save(kind) } }
+                .buttonStyle(.borderedProminent)
+                .disabled(isSaving || parsedAmount <= 0)
+        }
+        .padding()
+        .background(Color.raised)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var history: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Historique")
+                .font(.headline)
+                .foregroundStyle(.pearl)
+            if movements.isEmpty {
+                Text("Aucun historique pour le moment")
+                    .foregroundStyle(.mist)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 20)
+            }
+            ForEach(movements) { movement in
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(movement.kind.label).foregroundStyle(movement.kind.color)
+                        Text(movement.note.isEmpty ? movement.date : "\(movement.date) · \(movement.note)")
+                            .font(.caption)
+                            .foregroundStyle(.mist)
+                    }
+                    Spacer()
+                    Text(String(format: "%.2f DT", movement.amount))
+                        .foregroundStyle(.pearl)
+                }
+                .padding(.vertical, 4)
             }
         }
+    }
+
+    private func total(_ kind: MoneyMovement.Kind) -> String {
+        let sum = movements.filter { $0.kind == kind }.reduce(0.0) { $0 + $1.amount }
+        return String(format: "%.2f DT", sum)
+    }
+
+    private func reload() async {
+        do {
+            movements = try await viewModel.loadMovements(worker: worker)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func save(_ kind: MoneyMovement.Kind) async {
+        isSaving = true
+        errorMessage = nil
+        do {
+            switch kind {
+            case .advance: try await viewModel.addAdvance(worker: worker, amount: parsedAmount, reason: reason)
+            case .penalty: try await viewModel.addPenalty(worker: worker, amount: parsedAmount, reason: reason)
+            case .payment: try await viewModel.addPayment(worker: worker, amount: parsedAmount, method: method)
+            }
+            adding = nil
+            await reload()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isSaving = false
     }
 }
 

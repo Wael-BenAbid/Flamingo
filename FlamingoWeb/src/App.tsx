@@ -59,8 +59,8 @@ function AuthenticatedShell() {
 
 /** Sends the user to the first page their role allows when they open a page it does not. */
 function FeatureGate({ feature, children }: { feature: StaffFeature; children: React.ReactNode }) {
-  const { user, role } = useAuth();
-  const allowedFeatures = featuresFor(role as StaffRole, user?.email);
+  const { role, isOwner } = useAuth();
+  const allowedFeatures = featuresFor(role as StaffRole, isOwner);
 
   if (!allowedFeatures.includes(feature)) {
     const fallbackFeature = allowedFeatures[0];

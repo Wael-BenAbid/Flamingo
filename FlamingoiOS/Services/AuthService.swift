@@ -44,7 +44,7 @@ enum OceanRole: String, CaseIterable {
         }
     }
 
-// Maps any raw Firestore / Custom Claims string to a canonical OceanRole.
+// Maps any raw Firestore string to a canonical OceanRole.
 // Handles legacy role names (cuisine → cuisinier, chef_serveur → serveur, etc.)
 // so the iOS app stays compatible during Firestore data migration.
 // Internal (pas private) pour être testée directement par RoleResolutionTests.
@@ -76,8 +76,21 @@ func normalizeRole(_ raw: String?) -> OceanRole {
     }
 }
 
-// Admin email whitelist — read from FlamingoConfig (single source of truth for iOS).
-private var adminEmails: Set<String> { Set(FlamingoConfig.adminEmails) }
+/// What the owner decided for an account. Same rules as FlamingoWeb/src/lib/access.ts.
+enum OceanAccess: Equatable {
+    case granted(OceanRole)
+    /// The owner gave no role yet.
+    case noRole
+    /// The server was not reached: the person may still have a role.
+    case unknown
+
+    static func of(isOwner: Bool, isAdmin: Bool, workerRole: String?, reached: Bool) -> OceanAccess {
+        if isOwner || isAdmin { return .granted(.admin) }
+        let role = normalizeRole(workerRole)
+        if role != .none { return .granted(role) }
+        return reached ? .noRole : .unknown
+    }
+}
 
 @MainActor
 final class AuthService: ObservableObject {
@@ -97,6 +110,7 @@ final class AuthService: ObservableObject {
     private var reportTask: Task<Void, Never>?
     private var trackedUid: String?
     private var reportRefused = false
+    private var isEntering = false
     /// Same value as HEARTBEAT_MINUTES in FlamingoWeb/src/lib/tracking.ts.
     private let heartbeatMinutes = 2
 
@@ -117,15 +131,11 @@ final class AuthService: ObservableObject {
         errorMessage = nil
         do {
             let result = try await auth.signIn(withEmail: email, password: password)
-            // forceRefresh = true so newly-assigned Custom Claims are visible immediately.
-            await registerSession(user: result.user)
-            let role = await resolveRole(for: result.user, forceRefresh: true)
-            // The account may have been signed out meanwhile because its access is off.
-            currentRole = auth.currentUser == nil ? .none : role
+            await enter(user: result.user)
         } catch {
             errorMessage = friendlyError(error)
+            isLoading = false
         }
-        isLoading = false
     }
 
     func signOut() {
@@ -135,52 +145,85 @@ final class AuthService: ObservableObject {
         currentRole = .none
     }
 
-    // MARK: – Role resolution
-    // Order: admin email whitelist → Custom Claims → Firestore fallback.
-    private func resolveRole(for user: User, forceRefresh: Bool) async -> OceanRole {
-        if let email = user.email, FlamingoConfig.isAdminEmail(email) {
-            return .admin
+    // MARK: – Access
+    // Nobody is known by e-mail address: the owner has an owners/{uid} document,
+    // administrators admin/{uid}, the others a role in workers/{uid}.
+
+    /// Opens the app with the role given by the owner, or asks the owner for one.
+    /// `currentUser` stays nil until then, so the sign-in screen remains visible.
+    private func enter(user: User) async {
+        // A sign-in calls this twice: from signIn and from the authentication listener.
+        guard !isEntering else { return }
+        isEntering = true
+        isLoading = true
+        defer {
+            isEntering = false
+            isLoading = false
         }
-        if let claimRole = await getRoleFromClaims(user: user, forceRefresh: forceRefresh) {
-            return claimRole
+        // Before any screen reads data.
+        await registerSession(user: user)
+        guard auth.currentUser?.uid == user.uid else { return }
+        watchAccess(user: user)
+        let access = await resolveAccess(uid: user.uid)
+        // The owner may have closed the session meanwhile.
+        guard trackedUid == user.uid else { return }
+
+        switch access {
+        case .granted(let role):
+            currentRole = role
+            currentUser = user
+            startReporting(user: user)
+        case .noRole:
+            let sent = await requestAccess(user: user)
+            closeSession(uid: user.uid, message: sent
+                ? "Demande envoyée. Le propriétaire doit l'accepter et choisir votre rôle. Reconnectez-vous ensuite."
+                : "Accès refusé : compte désactivé ou version trop ancienne. Contactez le propriétaire.")
+        case .unknown:
+            errorMessage = "Connexion lente. Vérifiez le réseau, puis réessayez."
         }
-        return await getRoleFromFirestore(uid: user.uid, email: user.email)
     }
 
-    private func getRoleFromClaims(user: User, forceRefresh: Bool) async -> OceanRole? {
+    private struct AccessDocument: Sendable {
+        var exists = false
+        var role: String?
+        var reached = true
+    }
+
+    private func readAccess(_ collection: String, uid: String) async -> AccessDocument {
         do {
-            let result = try await user.getIDTokenResult(forcingRefresh: forceRefresh)
-            guard let raw = result.claims["role"] as? String else { return nil }
-            let role = normalizeRole(raw)
-            return role == .none ? nil : role
+            let document = try await db.collection(collection).document(uid).getDocument()
+            return AccessDocument(exists: document.exists, role: document.data()?["role"] as? String)
         } catch {
-            return nil
+            // A refusal is an answer; anything else means the server was not reached.
+            let refused = (error as NSError).code == FirestoreErrorCode.permissionDenied.rawValue
+            return AccessDocument(reached: refused)
         }
     }
 
-    private func getRoleFromFirestore(uid: String, email: String?) async -> OceanRole {
+    private func resolveAccess(uid: String) async -> OceanAccess {
+        async let ownerRead = readAccess("owners", uid: uid)
+        async let adminRead = readAccess("admin", uid: uid)
+        async let workerRead = readAccess("workers", uid: uid)
+        let (owner, admin, worker) = await (ownerRead, adminRead, workerRead)
+        return OceanAccess.of(isOwner: owner.exists, isAdmin: admin.exists, workerRole: worker.role,
+                              reached: owner.reached && admin.reached && worker.reached)
+    }
+
+    /// Tells the owner, on the web "Tracking" page, that this person would like to enter.
+    private func requestAccess(user: User) async -> Bool {
         do {
-            let byUid = try? await db.collection("workers")
-                .whereField("uid", isEqualTo: uid).limit(to: 1).getDocuments()
-                .documents.first
-
-            let doc: DocumentSnapshot?
-            if byUid != nil {
-                doc = byUid
-            } else if let email {
-                doc = try? await db.collection("workers")
-                    .whereField("email", isEqualTo: email).limit(to: 1).getDocuments()
-                    .documents.first
-            } else {
-                doc = nil
-            }
-
-            guard let d = doc else { return .none }
-            let raw = (d.data()?["role"] as? String)
-                   ?? (d.data()?["category"] as? String)
-            return normalizeRole(raw)
+            let claims = try await user.getIDTokenResult().claims
+            try await db.collection("access_requests").document(user.uid).setData([
+                "uid": user.uid,
+                "name": String((user.displayName ?? "").prefix(100)),
+                "email": claims["email"] ?? NSNull(),
+                "emailVerified": claims["email_verified"] ?? false,
+                "platform": "ios",
+                "requestedAt": FieldValue.serverTimestamp(),
+            ])
+            return true
         } catch {
-            return .none
+            return false
         }
     }
 
@@ -188,15 +231,7 @@ final class AuthService: ObservableObject {
 
     private func handleAuthStateChange(user: User?) async {
         if let user {
-            // Before any screen reads data.
-            await registerSession(user: user)
-            guard auth.currentUser?.uid == user.uid else { return }
-            currentUser = user
-            watchAccess(user: user)
-            let role = await resolveRole(for: user, forceRefresh: false)
-            guard trackedUid == user.uid else { return }
-            currentRole = role
-            startReporting(user: user)
+            await enter(user: user)
         } else {
             currentUser = nil
             currentRole = .none
@@ -255,15 +290,15 @@ final class AuthService: ObservableObject {
                     self?.closeSession(uid: uid, message: "Votre accès a été désactivé. Contactez un administrateur.")
                 }
             })
-        // Never refused, so the owner can undo a mistake.
-        guard user.email?.lowercased() != FlamingoConfig.ownerEmail else { return }
         let build = self.build
         accessListeners.append(db.collection("app_access").document("mobile")
             .addSnapshotListener(includeMetadataChanges: true) { [weak self] snapshot, _ in
                 guard let snapshot, !snapshot.metadata.isFromCache, let data = snapshot.data(),
                       data["enabled"] as? Bool == true, build < (data["ios"] as? Int ?? 0) else { return }
                 Task { @MainActor in
-                    self?.closeSession(uid: uid, message: "Cette version n'est plus acceptée. Installez la nouvelle version de Flamingo.")
+                    // Never refused to the owner, who must be able to undo a mistake.
+                    guard let self, await !self.readAccess("owners", uid: uid).exists else { return }
+                    self.closeSession(uid: uid, message: "Cette version n'est plus acceptée. Installez la nouvelle version de Flamingo.")
                 }
             })
     }

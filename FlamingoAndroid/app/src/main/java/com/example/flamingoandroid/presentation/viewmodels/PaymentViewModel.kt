@@ -250,20 +250,30 @@ class PaymentViewModel(
     }
 
     /** Annuler un paiement — visible admin/responsable uniquement. Remet la table en état "ready". */
-    fun cancelPayment(tableLabel: String, order: TableOrder?) {
+    fun cancelPayment(tableLabel: String, order: TableOrder?, reservation: Reservation?) {
         viewModelScope.launch {
             try {
                 withTimeout(10_000) {
+                    val batch = db.batch()
                     order?.id?.takeIf { it.isNotBlank() }?.let { orderId ->
-                        db.collection("table_orders").document(orderId).update(
+                        batch.update(
+                            db.collection("table_orders").document(orderId),
                             mapOf(
                                 "status"     to "ready",
                                 "paidAt"     to null,
                                 "voidedAt"   to Timestamp.now(),
                                 "updated_at" to Timestamp.now(),
                             )
-                        ).await()
+                        )
                     }
+                    // Otherwise the website still shows the table as paid.
+                    reservation?.id?.takeIf { it.isNotBlank() }?.let { reservationId ->
+                        batch.update(
+                            db.collection("reservations").document(reservationId),
+                            mapOf("paidAt" to null, "grandTotal" to null)
+                        )
+                    }
+                    batch.commit().await()
                     _action.value = PaymentAction.Success(tableLabel)
                 }
             } catch (e: Exception) {

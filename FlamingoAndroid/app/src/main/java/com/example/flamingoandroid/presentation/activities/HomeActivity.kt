@@ -73,7 +73,7 @@ class HomeActivity : AppCompatActivity() {
         nameView.text = user?.displayName?.takeIf { it.isNotBlank() }
             ?: user?.email?.substringBefore("@")
             ?: "Admin"
-        emailView.text = user?.email ?: "admin@flamingo.com"
+        emailView.text = user?.email.orEmpty()
         roleView.text = StaffAccess.roleLabel(currentRole)
     }
 
@@ -105,8 +105,14 @@ class HomeActivity : AppCompatActivity() {
     private fun applyRolePermissions() {
         lifecycleScope.launch {
             val role = withContext(Dispatchers.IO) {
-                firebaseService.getCurrentUserRole(firebaseService.getCurrentUser()) ?: "admin"
-            }.normalizeStaffRole()
+                firebaseService.getCurrentUserRole(firebaseService.getCurrentUser())
+            }?.normalizeStaffRole()
+            if (role == null) {
+                // Never guess a role: the welcome screen checks again and explains.
+                startActivity(Intent(this@HomeActivity, MainActivity::class.java))
+                finish()
+                return@launch
+            }
             currentRole = role
             updateDrawerHeaderRole(role)
 

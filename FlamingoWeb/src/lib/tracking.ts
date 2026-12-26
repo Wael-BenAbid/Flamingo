@@ -1,5 +1,4 @@
 import type { Timestamp } from 'firebase/firestore';
-import { isAdminEmail } from '../../shared/constants';
 import { localDay } from './local-day';
 
 /** Every open app reports itself at this pace, on web, Android and iPhone. */
@@ -53,8 +52,6 @@ export interface Person {
   online: boolean;
   lastSeen: number;
   blocked: boolean;
-  /** Built-in administrators cannot be blocked, or nobody could undo it. */
-  permanent: boolean;
 }
 
 const millis = (t?: Timestamp | null) => t?.toMillis() ?? 0;
@@ -64,12 +61,14 @@ export function isOnline(device: Device, now: number): boolean {
 }
 
 /** Staff accounts, people seen on a device and blocked accounts, as one list. */
-export function listPeople(devices: Device[], staff: StaffMember[], blocked: BlockedUser[], now: number): Person[] {
+export function listPeople(
+  devices: Device[], staff: StaffMember[], blocked: BlockedUser[], now: number, admins: StaffMember[] = [],
+): Person[] {
   const people = new Map<string, Person>();
   const entry = (uid: string, name?: string | null, email?: string | null, role?: string) => {
     const known = people.get(uid);
     const person = known ?? {
-      uid, name: '', email: null, role: 'none', devices: [], online: false, lastSeen: 0, blocked: false, permanent: false,
+      uid, name: '', email: null, role: 'none', devices: [], online: false, lastSeen: 0, blocked: false,
     };
     person.name ||= name || '';
     person.email ||= email || null;
@@ -79,6 +78,8 @@ export function listPeople(devices: Device[], staff: StaffMember[], blocked: Blo
   };
 
   for (const s of staff) if (s.uid) entry(s.uid, s.fullName, s.email, s.role);
+  // Administrators are named in their own collection, which wins over the staff record.
+  for (const a of admins) entry(a.id, a.fullName, a.email).role = 'admin';
   for (const d of devices) {
     const person = entry(d.uid, d.name, d.email, d.role);
     person.devices.push(d);
@@ -89,7 +90,6 @@ export function listPeople(devices: Device[], staff: StaffMember[], blocked: Blo
 
   for (const person of people.values()) {
     person.name ||= person.email || 'Compte sans nom';
-    person.permanent = isAdminEmail(person.email);
     // Access is off: the last report may be recent, but the session is closed.
     if (person.blocked) person.online = false;
     person.devices.sort((a, b) => millis(b.lastSeenAt) - millis(a.lastSeenAt));

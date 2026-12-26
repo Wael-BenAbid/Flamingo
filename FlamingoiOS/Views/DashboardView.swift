@@ -17,10 +17,12 @@ final class DashboardViewModel {
     var tablesServed: Int = 0
     private var paidOrders: [DailyRevenue.Amount] = []
     private var entrySales: [DailyRevenue.Amount] = []
+    private var voidedTables: [String] = []
 
     /// Encaissé du jour : même règle que le web et Android.
     var ordersRevenue: Double {
-        Money.millimesToDT(DailyRevenue.summary(paidOrders: paidOrders, entrySales: entrySales).totalM)
+        Money.millimesToDT(DailyRevenue.summary(paidOrders: paidOrders, entrySales: entrySales,
+                                                  voidedTables: voidedTables).totalM)
     }
 
     /// `nil` tant que les avances, salaires ou charges ne sont pas lus (ou interdits à ce rôle).
@@ -124,6 +126,7 @@ final class DashboardViewModel {
                 if let error { self.lastError = error.localizedDescription; return }
                 let orders = (snap?.documents ?? []).map(PaymentTableOrder.init(document:))
                 self.tablesServed = orders.filter { $0.isPaid }.count
+                self.voidedTables = orders.filter { $0.voidedAt != nil }.map(\.tableNumber)
                 self.paidOrders = orders.filter { $0.isPaid }
                     .map { .init(table: $0.tableNumber, millimes: $0.grandTotalM ?? $0.totalPriceM) }
             }

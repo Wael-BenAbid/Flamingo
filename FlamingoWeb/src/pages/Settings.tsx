@@ -22,7 +22,6 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { OwnerAccess } from '@/components/OwnerAccess';
 import { useAuth } from '../context/AuthContext';
-import { isOwnerEmail } from '../../shared/constants';
 import { useFirestore } from '../hooks/useFirestore';
 import {
   Dialog,
@@ -41,7 +40,7 @@ import {
 } from '@/components/ui/select';
 
 export default function Settings() {
-  const { user } = useAuth();
+  const { user, isOwner } = useAuth();
   const { create, update, subscribe, remove } = useFirestore();
   const [positions, setPositions] = useState<any[]>([]);
   const [positionDocs, setPositionDocs] = useState<any[]>([]);
@@ -156,7 +155,7 @@ export default function Settings() {
 
         {/* Content Area */}
         <div className="lg:col-span-2 space-y-6">
-          {isOwnerEmail(user?.email) && <OwnerAccess />}
+          {isOwner && <OwnerAccess />}
           <Card className="border-none shadow-level-3 bg-white rounded-2xl overflow-hidden p-6">
             <CardHeader className="p-0 mb-6">
               <div className="flex items-center justify-between">

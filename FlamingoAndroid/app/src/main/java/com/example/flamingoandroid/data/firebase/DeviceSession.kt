@@ -45,8 +45,6 @@ object DeviceSession : Application.ActivityLifecycleCallbacks {
     /** Same value as HEARTBEAT_MINUTES in FlamingoWeb/src/lib/tracking.ts. */
     private const val HEARTBEAT_MINUTES = 2L
 
-    /** Same address as OWNER_EMAIL on the web: never refused, so the owner can undo a mistake. */
-    private const val OWNER_EMAIL = "waelbenabid1@gmail.com"
     private const val SESSION = "session"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -139,16 +137,18 @@ object DeviceSession : Application.ActivityLifecycleCallbacks {
                     closeSession(R.string.access_turned_off)
                 }
             }
-        if (!next.email.equals(OWNER_EMAIL, ignoreCase = true)) {
-            listeners += db.collection("app_access").document("mobile")
-                .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, _ ->
-                    if (snapshot == null || snapshot.metadata.isFromCache) return@addSnapshotListener
-                    val minimum = snapshot.getLong("android") ?: 0
-                    if (snapshot.getBoolean("enabled") == true && BuildConfig.VERSION_CODE < minimum) {
+        listeners += db.collection("app_access").document("mobile")
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, _ ->
+                if (snapshot == null || snapshot.metadata.isFromCache) return@addSnapshotListener
+                val minimum = snapshot.getLong("android") ?: 0
+                if (snapshot.getBoolean("enabled") != true || BuildConfig.VERSION_CODE >= minimum) return@addSnapshotListener
+                scope.launch {
+                    // Never refused to the owner, who must be able to undo a mistake.
+                    if (!FirebaseService().isOwner(next) && user?.uid == next.uid) {
                         closeSession(R.string.version_refused)
                     }
                 }
-        }
+            }
         if (visibleActivities > 0) startReporting()
     }
 

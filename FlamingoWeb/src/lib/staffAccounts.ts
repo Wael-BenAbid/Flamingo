@@ -1,5 +1,6 @@
 import { initializeApp, deleteApp } from 'firebase/app';
-import { createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
+import { createUserWithEmailAndPassword, getAuth, sendPasswordResetEmail } from 'firebase/auth';
+import { auth } from './firebase';
 
 export function generateTemporaryPassword(length = 10): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
@@ -50,6 +51,15 @@ async function createAuthUser(email: string, password: string): Promise<{ uid: s
     throw mapFirebaseError(error);
   } finally {
     await deleteApp(secondaryApp);
+  }
+}
+
+/** The person picks the new password from the e-mail Firebase sends. */
+export async function sendPasswordReset(email: string): Promise<void> {
+  try {
+    await sendPasswordResetEmail(auth, email.trim());
+  } catch (error) {
+    throw mapFirebaseError(error);
   }
 }
 

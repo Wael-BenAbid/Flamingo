@@ -5,7 +5,8 @@ import Foundation
 ///
 /// Un paiement enregistre son total complet (entrée + commandes − remise) dans `grandTotal`.
 /// Un client sans réservation crée aussi une vente `walkin_entry`, donc déjà incluse :
-/// elle ne compte à part que si sa table n'a aucun paiement ce jour-là.
+/// elle ne compte à part que si sa table n'a aucun paiement ce jour-là. Annuler un
+/// paiement garde cette vente : les tables annulées ne comptent donc jamais à part.
 enum DailyRevenue {
     static let entrySource = "walkin_entry"
 
@@ -20,11 +21,12 @@ enum DailyRevenue {
         var totalM: Int64 { tablesM + separateEntriesM }
     }
 
-    static func summary(paidOrders: [Amount], entrySales: [Amount]) -> Summary {
-        let paidTables = Set(paidOrders.map { key($0.table) })
+    static func summary(paidOrders: [Amount], entrySales: [Amount],
+                        voidedTables: [String] = []) -> Summary {
+        let settled = Set((paidOrders.map(\.table) + voidedTables).map(key))
         let tables = paidOrders.reduce(Int64(0)) { $0 + max(0, $1.millimes) }
         let entries = entrySales
-            .filter { !paidTables.contains(key($0.table)) }
+            .filter { !settled.contains(key($0.table)) }
             .reduce(Int64(0)) { $0 + max(0, $1.millimes) }
         return Summary(tablesM: tables, separateEntriesM: entries)
     }

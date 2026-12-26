@@ -53,14 +53,6 @@ cp FlamingoWeb/.env.example FlamingoWeb/.env
 | `VITE_FIREBASE_MESSAGING_SENDER_ID` | GCM Sender ID |
 | `VITE_FIREBASE_APP_ID` | App ID Web |
 
-### Cloud Functions (optionnel)
-
-Pour surcharger la liste des emails admin sans redéploiement :
-
-```bash
-firebase functions:config:set app.admin_emails="email1@x.com,email2@x.com"
-```
-
 ---
 
 ## Lancer les applications
@@ -120,11 +112,10 @@ firebase deploy --only hosting
 | **barman** | — | — | ✅ | — | ✅ | — | ✅ | — | — | — |
 | **serveur** | — | — | ✅ | ✅ | — | — | — | ✅ | ✅ | — |
 
-### Résolution des rôles (priorité décroissante)
+### Qui a accès
 
-1. **Whitelist emails admin** (`OceanConfig.adminEmails` / `AuthRepository.ADMIN_EMAILS`)
-2. **Firebase Custom Claims** (`role` claim dans l'ID token)
-3. **Firestore fallback** (`workers/{uid}.role`)
+Seul le **propriétaire** accepte les personnes et leur donne un rôle, depuis la page **Tracking** du site.
+Aucune adresse e-mail n'est écrite dans le code. Voir [docs/ACCES.md](docs/ACCES.md).
 
 ---
 
@@ -147,7 +138,10 @@ firebase deploy --only hosting
 | `payments` | Paiements de salaire |
 | `positions` | Types de placement (terrasse, salle…) |
 | `settings` | Configuration de l'application |
-| `admins` | Liste des UID administrateurs |
+| `owners` | Le propriétaire (console Firebase uniquement) |
+| `admin` | Administrateurs nommés par le propriétaire |
+| `access_requests` | Personnes qui attendent d'être acceptées |
+| `audit_logs` | Journal des actions |
 
 ---
 
@@ -177,7 +171,8 @@ Le pipeline GitHub Actions (`.github/workflows/ci.yml`) s'exécute à chaque pus
 - **FlamingoWeb** : type-check TypeScript + ESLint + build Vite
 - **Cloud Functions** : lint Node.js
 - **FlamingoAndroid** : compilation debug APK (JDK 17)
-- **Firestore Rules** : validation syntaxique
+- **Firestore Rules** : qui peut faire quoi, sur l'émulateur (`npm run test:rules`)
+- **E2E web** : paiement et acceptation d'une personne, sur l'émulateur
 
 Configurez les secrets GitHub suivants :
 
@@ -189,17 +184,3 @@ VITE_FIREBASE_STORAGE_BUCKET
 VITE_FIREBASE_MESSAGING_SENDER_ID
 VITE_FIREBASE_APP_ID
 ```
-
----
-
-## Emails administrateurs
-
-Les emails admin sont définis à **cinq endroits** qui doivent rester synchronisés :
-
-| Fichier | Constante |
-|---|---|
-| `FlamingoWeb/shared/constants.ts` | `ADMIN_EMAILS` |
-| `FlamingoiOS/Services/OceanConfig.swift` | `OceanConfig.adminEmails` |
-| `FlamingoAndroid/.../AuthRepository.kt` | `AuthRepository.ADMIN_EMAILS` |
-| `firestore.rules` | lignes 13-14 |
-| `functions/index.js` | `DEFAULT_ADMIN_EMAILS` (ou env `ADMIN_EMAILS`) |

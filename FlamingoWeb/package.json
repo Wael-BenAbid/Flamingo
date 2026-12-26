@@ -7,6 +7,7 @@
     "dev": "vite",
     "dev:custom": "node dev-server.mjs",
     "emulators": "firebase --config ../firebase.json emulators:start --only auth,firestore --project demo-flamingo",
+    "test:rules": "firebase --config ../firebase.json emulators:exec --only auth,firestore --project demo-flamingo \"node scripts/rules-check.mjs\"",
     "seed:emulators": "node scripts/seed-emulator.mjs",
     "dev:emulators": "vite --mode emulators",
     "build": "vite build",
@@ -14,7 +15,8 @@
     "preview": "vite preview",
     "type-check": "tsc --noEmit -p tsconfig.app.json",
     "test": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:emulators": "firebase --config ../firebase.json emulators:exec --only auth,firestore --project demo-flamingo \"node scripts/seed-emulator.mjs && playwright test --config playwright.emulators.config.ts\""
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",

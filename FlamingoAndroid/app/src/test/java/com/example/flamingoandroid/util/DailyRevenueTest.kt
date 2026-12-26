@@ -20,5 +20,11 @@ class DailyRevenueTest {
         assertEquals(314.0, DailyRevenue.total(orders, listOf("Table 3" to 60.0)), 0.0)
 
     @Test
+    fun entryOfACancelledPaymentIsDropped() {
+        assertEquals(0.0, DailyRevenue.total(emptyList(), listOf("Table 9" to 60.0), listOf("table 9")), 0.0)
+        assertEquals(314.0, DailyRevenue.total(orders, listOf("Table 3" to 60.0), listOf("Table 5")), 0.0)
+    }
+
+    @Test
     fun emptyDay() = assertEquals(0.0, DailyRevenue.total(emptyList(), emptyList()), 0.0)
 }

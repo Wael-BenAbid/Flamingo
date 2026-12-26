@@ -8,10 +8,9 @@ import com.example.flamingoandroid.databinding.ActivityMainBinding
 import com.example.flamingoandroid.data.firebase.DeviceSession
 import com.example.flamingoandroid.data.firebase.FirebaseService
 import com.example.flamingoandroid.presentation.activities.AdminLoginActivity
-import com.example.flamingoandroid.presentation.activities.HomeActivity
-import kotlinx.coroutines.Dispatchers
+import com.example.flamingoandroid.data.repository.Access
+import com.example.flamingoandroid.presentation.access.roleHomeIntent
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : AppCompatActivity() {
@@ -39,44 +38,32 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // Email admin connu → naviguer directement sans requête Firestore
-        if (firebaseService.isAdminEmail(currentUser.email)) {
-            lifecycleScope.launch {
-                DeviceSession.register(currentUser)
-                // The owner may have closed the session meanwhile.
-                if (firebaseService.getCurrentUser() == null) return@launch
-                startActivity(Intent(this@MainActivity, HomeActivity::class.java))
-                finish()
-            }
-            return
-        }
-
         binding.tvMainStatus.text = getString(R.string.main_status_checking)
         binding.btnAdminLogin.isEnabled = false
 
         lifecycleScope.launch {
             DeviceSession.register(currentUser)
             // Timeout 10s — évite le blocage infini si Firestore est injoignable
-            val hasAccess = withTimeoutOrNull(10_000L) {
-                withContext(Dispatchers.IO) {
-                    firebaseService.hasAdminAccess(currentUser)
-                }
-            }
+            val access = withTimeoutOrNull(10_000L) { firebaseService.getAccess(currentUser) }
+            // The owner may have closed the session meanwhile.
+            if (firebaseService.getCurrentUser() == null) return@launch
 
-            when {
-                hasAccess == true -> {
-                    startActivity(Intent(this@MainActivity, HomeActivity::class.java))
+            when (access) {
+                is Access.Granted -> {
+                    startActivity(roleHomeIntent(this@MainActivity, access.role, currentUser))
                     finish()
                 }
-                hasAccess == null -> {
-                    // Timeout réseau — ne pas déconnecter, laisser réessayer
-                    binding.btnAdminLogin.isEnabled = true
-                    binding.tvMainStatus.text = "Connexion lente — réessayez"
-                }
-                else -> {
+                Access.NoRole -> {
+                    val sent = firebaseService.requestAccess(currentUser)
                     firebaseService.signOut()
                     binding.btnAdminLogin.isEnabled = true
-                    binding.tvMainStatus.text = getString(R.string.main_status_ready)
+                    binding.tvMainStatus.text =
+                        getString(if (sent) R.string.access_requested else R.string.admin_login_not_authorized)
+                }
+                Access.Unknown, null -> {
+                    // Réseau — ne pas déconnecter, laisser réessayer
+                    binding.btnAdminLogin.isEnabled = true
+                    binding.tvMainStatus.text = getString(R.string.access_unknown)
                 }
             }
         }

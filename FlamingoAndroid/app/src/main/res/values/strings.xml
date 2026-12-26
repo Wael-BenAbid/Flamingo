@@ -25,6 +25,8 @@
     <string name="no_data">Aucune donnée trouvée</string>
     <string name="main_status_ready">Prêt à vous connecter.</string>
     <string name="access_turned_off">Votre accès a été désactivé. Contactez un administrateur.</string>
+    <string name="access_requested">Demande envoyée. Le propriétaire doit l\'accepter et choisir votre rôle. Reconnectez-vous ensuite.</string>
+    <string name="access_unknown">Connexion lente. Vérifiez le réseau, puis réessayez.</string>
     <string name="version_refused">Cette version n\'est plus acceptée. Installez la nouvelle version de Flamingo.</string>
     <string name="main_status_checking">Vérification de la session existante...</string>
     <string name="admin_login_ready">Connectez-vous avec votre e-mail, mot de passe ou Google du personnel autorisé.</string>
@@ -35,7 +37,7 @@
     <string name="admin_login_cancelled">Connexion annulée.</string>
     <string name="admin_login_missing_token">Impossible de récupérer le jeton Google.</string>
     <string name="admin_login_success">Connexion validée.</string>
-    <string name="admin_login_not_authorized">Ce compte n’est pas autorisé.</string>
+    <string name="admin_login_not_authorized">Accès refusé : compte désactivé ou version trop ancienne. Contactez le propriétaire.</string>
     <string name="admin_login_failed">La connexion a échoué.</string>
     <string name="admin_login_failed_with_code">La connexion Google a échoué (code %1$d).</string>
     <string name="admin_login_fill_credentials">Veuillez saisir vos identifiants.</string>
@@ -77,7 +79,6 @@
     <string name="login_title">Connexion Flamingo</string>
     <string name="flamingo_label">Flamingo</string>
     <string name="admin_flamingo">Admin Flamingo</string>
-    <string name="admin_email_placeholder">admin@flamingo.com</string>
     <!-- Dashboard (redesign) -->
     <string name="dashboard_revenue_today">Chiffre d\'affaires du jour</string>
     <string name="dashboard_entries">Entrées</string>

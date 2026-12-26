@@ -204,7 +204,7 @@ fun PaymentScreen(
                 )
             },
             onCancelPayment = {
-                viewModel.cancelPayment(tableLabel, order)
+                viewModel.cancelPayment(tableLabel, order, reservation)
             },
         )
     }

@@ -1,28 +1,16 @@
 import * as functions from 'firebase-functions';
-const DEFAULT_ADMIN_EMAILS = [
-  'waelbenabid1@gmail.com',
-  'abidos.games@gmail.com',
-  'admin@gmail.com',
-];
+import * as admin from 'firebase-admin';
 
-const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '')
-  .split(',')
-  .map((value) => value.trim().toLowerCase())
-  .filter(Boolean);
-
-export const ALLOWED_ADMIN_EMAILS = ADMIN_EMAILS.length > 0 ? ADMIN_EMAILS : DEFAULT_ADMIN_EMAILS;
-
-export function isAllowedAdminEmail(email: string): boolean {
-  return ALLOWED_ADMIN_EMAILS.includes((email || '').trim().toLowerCase());
-}
-
-export function assertAllowedAdminEmail(email: string): void {
-  if (!isAllowedAdminEmail(email)) {
-    throw new functions.https.HttpsError(
-      'permission-denied',
-      'Caller is not allowed to access staff accounts'
-    );
+/** Same rule as firestore.rules: the owner is the account with an owners/{uid} document. */
+export async function assertOwner(context: functions.https.CallableContext): Promise<string> {
+  if (!context.auth) {
+    throw new functions.https.HttpsError('unauthenticated', 'Authentication required');
   }
+  const owner = await admin.firestore().collection('owners').doc(context.auth.uid).get();
+  if (!owner.exists) {
+    throw new functions.https.HttpsError('permission-denied', 'Only the owner manages staff accounts');
+  }
+  return context.auth.uid;
 }
 
 export function assertStaffRole(context: any, allowedRoles: string[]): any {

@@ -27,7 +27,11 @@ final class ArrivalsViewModel {
             .whereField("date", isEqualTo: todayString)
             .addSnapshotListener { [weak self] snap, error in
                 guard let self else { return }
-                if let error { self.errorMessage = error.localizedDescription; return }
+                if let error {
+                    self.errorMessage = error.localizedDescription
+                    self.isLoading = false
+                    return
+                }
                 self.todayArrivals = (snap?.documents ?? [])
                     .map(ReservationM.init(document:))
                     .sorted { $0.time < $1.time }
@@ -40,6 +44,14 @@ final class ArrivalsViewModel {
         listener = nil
         todayArrivals = []
         isLoading = false
+    }
+
+    /// Runs an action of a button and shows why it failed.
+    func perform(_ action: @escaping () async throws -> Void) {
+        errorMessage = nil
+        Task {
+            do { try await action() } catch { errorMessage = error.localizedDescription }
+        }
     }
 
     func checkIn(reservation: ReservationM) async throws {
@@ -125,7 +137,6 @@ struct ArrivalRow: View {
     @Bindable var viewModel: ArrivalsViewModel
 
     @State private var showPositionPicker = false
-    @State private var selectedPositionType = ""
     @State private var selectedPositionNumber = ""
 
     private var statusColor: Color {
@@ -159,9 +170,7 @@ struct ArrivalRow: View {
             HStack(spacing: 12) {
                 if reservation.status.lowercased() == "pending" {
                     Button {
-                        Task {
-                            try? await viewModel.checkIn(reservation: reservation)
-                        }
+                        viewModel.perform { try await viewModel.checkIn(reservation: reservation) }
                     } label: {
                         Label("Arrivée", systemImage: "checkmark.circle.fill")
                             .font(.subheadline.weight(.semibold))
@@ -174,9 +183,7 @@ struct ArrivalRow: View {
                     .buttonStyle(.plain)
 
                     Button(role: .destructive) {
-                        Task {
-                            try? await viewModel.markAbsent(reservation: reservation)
-                        }
+                        viewModel.perform { try await viewModel.markAbsent(reservation: reservation) }
                     } label: {
                         Label("Absent", systemImage: "xmark.circle.fill")
                             .font(.subheadline.weight(.semibold))
@@ -191,7 +198,8 @@ struct ArrivalRow: View {
 
                 if reservation.status.lowercased() != "confirmed" && !reservation.positionType.isEmpty {
                     Button {
-                        // TODO: show position picker
+                        selectedPositionNumber = reservation.positionNumber ?? ""
+                        showPositionPicker = true
                     } label: {
                         Label("Modifier place", systemImage: "mappin.and.ellipse")
                             .font(.subheadline.weight(.semibold))
@@ -222,6 +230,20 @@ struct ArrivalRow: View {
         )
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
+        .alert("Modifier la place", isPresented: $showPositionPicker) {
+            TextField("Numéro", text: $selectedPositionNumber)
+            Button("Annuler", role: .cancel) { }
+            Button("Enregistrer") {
+                let number = selectedPositionNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !number.isEmpty else { return }
+                viewModel.perform {
+                    try await viewModel.updatePosition(
+                        reservation: reservation, positionType: reservation.positionType, positionNumber: number)
+                }
+            }
+        } message: {
+            Text("Nouveau numéro pour « \(reservation.positionType) »")
+        }
     }
 }
 
