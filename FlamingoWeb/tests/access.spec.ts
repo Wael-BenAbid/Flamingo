@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { APP_VERSIONS } from '../src/lib/appVersions'
 
 /** Only the owner accepts people. Runs on the emulators only (npm run test:e2e:emulators). */
 test.skip(!process.env.E2E_EMULATORS, 'Émulateurs uniquement')
@@ -54,11 +55,12 @@ test("le propriétaire rend la mise à jour de l'application obligatoire", async
   await login(page, 'proprietaire@flamingo.test')
   await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 })
   await page.goto('/settings')
+  const latest = APP_VERSIONS.android[APP_VERSIONS.android.length - 1].name
   const lock = page.getByRole('switch', { name: "Mise à jour de l'application obligatoire" })
   await expect(lock).not.toBeChecked()
-  await expect(page.getByLabel('Application Flamingo sur Android')).toContainText('Flamingo 1.3 (dernière)')
+  await expect(page.getByLabel('Application Flamingo sur Android')).toContainText(`Flamingo ${latest} (dernière)`)
   await lock.click()
-  await expect(page.getByText(/avant la version 1\.3/)).toBeVisible()
+  await expect(page.getByText(`avant la version ${latest}`)).toBeVisible()
   await page.getByRole('button', { name: 'Bloquer', exact: true }).click()
   await expect(lock).toBeChecked()
   await page.reload()
