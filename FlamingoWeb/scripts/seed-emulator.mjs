@@ -9,7 +9,7 @@
  *   npm run dev:emulators        # terminal 3
  *
  * Test accounts (password: flamingo123):
- *   admin@flamingo.test, responsable@flamingo.test,
+ *   proprietaire@flamingo.test, admin@flamingo.test, responsable@flamingo.test,
  *   serveur@flamingo.test, cuisine@flamingo.test
  *
  * Refuses to run unless both emulator hosts are set, so it can never write to
@@ -64,6 +64,8 @@ async function seed() {
   const respUid = await createUser('responsable@flamingo.test', 'Nadia Ben Salah');
   const serveurUid = await createUser('serveur@flamingo.test', 'Karim Jaziri');
   const cuisineUid = await createUser('cuisine@flamingo.test', 'Hedi Mansour');
+  const ownerUid = await createUser('proprietaire@flamingo.test', 'Leila Haddad');
+  await db.doc(`owners/${ownerUid}`).set({ createdAt: Timestamp.now() });
   await db.doc(`admin/${adminUid}`).set({ email: 'admin@flamingo.test', createdAt: Timestamp.now() });
 
   // ── Staff ───────────────────────────────────────────────────────────────

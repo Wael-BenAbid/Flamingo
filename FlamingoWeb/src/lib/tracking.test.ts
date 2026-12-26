@@ -32,6 +32,11 @@ describe('tracking', () => {
     expect(listPeople([], [], [{ id: 'x', email: 'a@b.c' }], NOW)[0]).toMatchObject({ name: 'a@b.c', blocked: true });
   });
 
+  it('shows an administrator as such, whatever the staff record says', () => {
+    const people = listPeople([], [{ id: 'u1', uid: 'u1', fullName: 'Karim', role: 'serveur' }], [], NOW, [{ id: 'u1' }, { id: 'u9', email: 'a@b.c' }]);
+    expect(people.map((p) => p.role)).toEqual(['admin', 'admin']);
+  });
+
   it('adds up usage over days, across a month change', () => {
     expect(lastDays(3, new Date(2026, 11, 1))).toEqual(['2026-11-29', '2026-11-30', '2026-12-01']);
     const d = device({ minutesByDay: { '2026-12-15': 30, '2026-12-16': 34, '2026-11-01': 500 } });

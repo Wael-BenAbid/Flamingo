@@ -11,11 +11,7 @@ cd functions
 npm install
 ```
 
-2. Set allowed admin emails as an environment variable (comma-separated):
-
-```bash
-firebase functions:config:set repo.admin_emails="waelbenabid1@gmail.com,abidos.games@gmail.com"
-```
+2. Only the owner may call it: the account must have an `owners/{uid}` document (see `docs/ACCES.md`).
 
 3. Deploy:
 

@@ -43,7 +43,7 @@ class ReportRepository(
             val salesDeferred        = async { inventoryRepo.getSalesByDate(date) }
             val advancesDeferred     = async { getAdvancesByDate(date) }
             val paymentsDeferred     = async { getPaymentsByDate(date) }
-            val tableOrdersDeferred  = async { getPaidTableOrdersForDate(date) }
+            val tableOrdersDeferred  = async { getTableOrdersForDate(date) }
             val dailyChargesDeferred = async {
                 try {
                     db.collection("daily_charges").whereEqualTo("date", date).get().await().documents
@@ -56,7 +56,8 @@ class ReportRepository(
             val sales         = salesDeferred.await()
             val advances      = advancesDeferred.await()
             val payments      = paymentsDeferred.await()
-            val paidOrders    = tableOrdersDeferred.await()
+            val dayOrders     = tableOrdersDeferred.await()
+            val paidOrders    = dayOrders.filter { it.getString("status") == "paid" }
             val totalDailyCharges = dailyChargesDeferred.await()
 
             val confirmed = reservations.filter {
@@ -73,6 +74,7 @@ class ReportRepository(
             val totalRevenue       = DailyRevenue.total(
                 paidOrders.map { it.getString("table_number") to (it.getDouble("grandTotal") ?: 0.0) },
                 sales.filter { it.source == DailyRevenue.ENTRY_SOURCE }.map { it.tableLabel to it.totalPrice },
+                dayOrders.filter { it.getTimestamp("voidedAt") != null }.map { it.getString("table_number") },
             )
             val totalExpenses      = totalSalesCost + totalAdvances + totalPayments
             val totalClients       = confirmed.sumOf { it.adults + it.children }
@@ -194,7 +196,7 @@ class ReportRepository(
 
     // ── PRIVATE HELPERS ───────────────────────────────────────────────
 
-    private suspend fun getPaidTableOrdersForDate(date: String): List<com.google.firebase.firestore.DocumentSnapshot> = try {
+    private suspend fun getTableOrdersForDate(date: String): List<com.google.firebase.firestore.DocumentSnapshot> = try {
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val cal = java.util.Calendar.getInstance().also { c -> fmt.parse(date)?.let { c.time = it } }
         cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0)
@@ -207,7 +209,6 @@ class ReportRepository(
             .whereGreaterThanOrEqualTo("created_at", startTs)
             .whereLessThanOrEqualTo("created_at", endTs)
             .get().await().documents
-            .filter { it.getString("status") == "paid" }
     } catch (_: Exception) { emptyList() }
 
     private suspend fun getAdvancesByDate(date: String): List<AdvanceRecord> = try {

@@ -197,13 +197,31 @@ jobs:
         working-directory: ./FlamingoWeb
         run: npm ci
 
+      # firebase-admin, utilisé par les données de démonstration.
+      - name: Install functions dependencies
+        working-directory: ./functions
+        run: npm ci
+
+      - name: Setup Java (Firestore emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
+
+      - name: Check Firestore rules on the emulator
+        working-directory: ./FlamingoWeb
+        run: npm run test:rules
+
       - name: Install Playwright
         working-directory: ./FlamingoWeb
         run: npx playwright install --with-deps chromium
 
-      - name: Run Playwright tests
+      - name: Run Playwright tests on the emulators
         working-directory: ./FlamingoWeb
-        run: npx playwright test
+        run: npm run test:e2e:emulators
 
       - name: Upload Playwright report
         if: always()
@@ -283,41 +301,19 @@ jobs:
       - name: Install Firebase CLI
         run: npm install -g firebase-tools
 
+      # Sans le secret FIREBASE_TOKEN, les fonctions ne sont pas déployées : l'application n'en dépend pas.
       - name: Deploy Functions
         run: |
-          cd functions
+          if [ -z "$FIREBASE_TOKEN" ]; then
+            echo "::notice::FIREBASE_TOKEN absent : fonctions non déployées."
+            exit 0
+          fi
+          npm --prefix functions ci
           firebase deploy --only functions --project flamingo-ea5e5
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
 
-  # Web Hosting Deploy (on main branch)
-  deploy-web:
-    runs-on: ubuntu-latest
-    needs: [web-tests]
-    if: github.ref == 'refs/heads/main'
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: FlamingoWeb/package-lock.json
-
-      - name: Install dependencies
-        working-directory: ./FlamingoWeb
-        run: npm ci
-
-      - name: Build production
-        working-directory: ./FlamingoWeb
-        run: npm run build
-
-      - name: Deploy to Firebase Hosting
-        run: |
-          firebase deploy --only hosting --project flamingo-ea5e5
-        env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+  # Le site est mis en ligne par deploy-web.yml.
 
   # Android Deploy (on main branch)
   deploy-android:
@@ -336,15 +332,29 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
 
+      - name: Provide google-services.json
+        working-directory: ./FlamingoAndroid
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          else
+            cp app/google-services.json.example app/google-services.json
+          fi
+
       - name: Build Release APK
         working-directory: ./FlamingoAndroid
-        run: ./gradlew assembleRelease
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
 
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
           name: android-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          # Signé ou non selon la configuration.
+          path: FlamingoAndroid/app/build/outputs/apk/release/*.apk
           retention-days: 30
 
   # Validation Job (runs after all tests pass)

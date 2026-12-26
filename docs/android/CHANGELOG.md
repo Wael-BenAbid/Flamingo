@@ -202,7 +202,7 @@ const firebaseConfig = getFirebaseConfig();
 ### Authentification
 - ✅ Google Sign-In (Web + Mobile)
 - ✅ Email/Password (Web + Mobile)
-- ✅ Admin hardcodé: `waelbenabid1@gmail.com`
+- ✅ Accès accepté par le propriétaire (voir `docs/ACCES.md`)
 
 ### Firestore Rules
 - ✅ Règles strictes (deny by default)

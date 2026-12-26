@@ -30,7 +30,8 @@ export async function logAudit(
       details: target.details ?? null,
       platform: 'web',
     });
-  } catch {
-    // Silently swallow — never fail the main operation for audit
+  } catch (error) {
+    // Never fail the main operation for audit, but leave a trace of the refusal.
+    console.warn('Journal non enregistré', error);
   }
 }

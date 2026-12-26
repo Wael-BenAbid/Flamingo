@@ -4,7 +4,6 @@ import com.example.flamingoandroid.data.models.CreatedStaffAccount
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -17,24 +16,16 @@ import java.util.Locale
  * AuthRepository — single source of truth for Firebase Authentication.
  *
  *  • Sign in / sign out
- *  • Role resolution (admin whitelist → Custom Claims → Firestore fallback)
+ *  • Role of the signed-in person (see AccessRepository)
  *  • Staff account creation via Identity Toolkit REST API
  */
 class AuthRepository {
 
     // Initialisés à la première utilisation : permet d'appeler les helpers purs
-    // (isAdminEmail, normalizeRole) dans des tests JVM sans runtime Android.
+    // (normalizeRole) dans des tests JVM sans runtime Android.
     private val auth by lazy { FirebaseAuth.getInstance() }
-    private val db   by lazy { FirebaseFirestore.getInstance() }
 
     companion object {
-        // Mirrors ADMIN_EMAILS in shared/constants.ts
-        val ADMIN_EMAILS: Set<String> = setOf(
-            "waelbenabid1@gmail.com",
-            "abidos.games@gmail.com",
-            "admin@gmail.com"
-        )
-
         /**
          * Normalise un rôle (ou une catégorie d'employé) vers les 5 rôles canoniques.
          * Miroir de normalizeRole() dans FlamingoWeb/src/context/AuthContext.tsx.
@@ -63,9 +54,6 @@ class AuthRepository {
 
     fun getCurrentUser(): FirebaseUser? = auth.currentUser
 
-    fun isAdminEmail(email: String?): Boolean =
-        email?.let { e -> ADMIN_EMAILS.any { it.equals(e.trim(), ignoreCase = true) } } == true
-
     // ── SIGN IN / OUT ──────────────────────────────────────────────────
 
     suspend fun signInWithEmailPassword(email: String, password: String) =
@@ -78,45 +66,11 @@ class AuthRepository {
 
     fun signOut() = auth.signOut()
 
-    // ── ROLE RESOLUTION ────────────────────────────────────────────────
-    // Priority: admin email whitelist → Firebase Custom Claims → Firestore fallback.
+    // ── ROLE ───────────────────────────────────────────────────────────
 
-    suspend fun hasAdminAccess(user: FirebaseUser?): Boolean {
-        if (user == null) return false
-        if (isAdminEmail(user.email)) return true
-        return try {
-            db.collection("admins").document(user.uid).get().await().exists() ||
-            db.collection("workers").whereEqualTo("uid", user.uid)
-                .limit(1).get().await().documents.any { normalizeRole(it.getString("role")) == "admin" }
-        } catch (_: Exception) { false }
-    }
-
-    suspend fun getCurrentUserRole(user: FirebaseUser?, forceRefresh: Boolean = false): String? {
-        if (user == null) return null
-        if (isAdminEmail(user.email)) return "admin"
-        val claimRole = getRoleFromClaims(user, forceRefresh)
-        if (!claimRole.isNullOrBlank()) return claimRole
-        return getRoleFromFirestore(user)
-    }
-
-    private suspend fun getRoleFromClaims(user: FirebaseUser, forceRefresh: Boolean): String? = try {
-        val token = user.getIdToken(forceRefresh).await()
-        normalizeRole(token.claims["role"] as? String)
-    } catch (_: Exception) { null }
-
-    private suspend fun getRoleFromFirestore(user: FirebaseUser): String? = try {
-        // GET par UID (pas LIST) : la règle Firestore autorise le propriétaire à lire son propre doc.
-        val byUidDoc = db.collection("workers").document(user.uid).get().await()
-        if (byUidDoc.exists()) {
-            normalizeRole(byUidDoc.getString("role") ?: byUidDoc.getString("category"))
-        } else {
-            user.email?.let { email ->
-                db.collection("workers").whereEqualTo("email", email.trim())
-                    .limit(1).get().await().documents.firstOrNull()
-                    ?.let { normalizeRole(it.getString("role") ?: it.getString("category")) }
-            }
-        }
-    } catch (_: Exception) { null }
+    /** Role given by the owner; null when there is none or when it could not be read. */
+    suspend fun getCurrentUserRole(user: FirebaseUser?): String? =
+        user?.let { (AccessRepository().getAccess(it.uid) as? Access.Granted)?.role }
 
     // ── STAFF ACCOUNT CREATION ─────────────────────────────────────────
 

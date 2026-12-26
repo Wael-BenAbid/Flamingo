@@ -109,31 +109,10 @@ export const ATTENDANCE_STATUS = {
   OFF: 'off'
 } as const;
 
-// Admin emails
-export const ADMIN_EMAILS = [
-  'waelbenabid1@gmail.com',
-  'abidos.games@gmail.com',
-  'admin@gmail.com',
-  'm.aminejaouani@gmail.com',
-] as const;
-
-/** Sees the tracking page and decides which mobile versions may work. Same address in firestore.rules. */
-export const OWNER_EMAIL = 'waelbenabid1@gmail.com';
-
-export const isOwnerEmail = (email: string | null | undefined): boolean =>
-  email?.toLowerCase() === OWNER_EMAIL;
-
 /** Pages a person may open: those of the role, plus the owner's own. */
-export const featuresFor = (role: StaffRole, email: string | null | undefined): StaffFeature[] => {
+export const featuresFor = (role: StaffRole, isOwner: boolean): StaffFeature[] => {
   const features = STAFF_FEATURE_ACCESS[role] || [];
-  return isOwnerEmail(email) ? [...features, 'tracking'] : features;
-};
-
-/**
- * Utility: Check if user is admin
- */
-export const isAdminEmail = (email: string | null): boolean => {
-  return email ? ADMIN_EMAILS.some((adminEmail) => adminEmail.toLowerCase() === email.toLowerCase()) : false;
+  return isOwner ? [...features, 'tracking'] : features;
 };
 
 /**

@@ -70,14 +70,16 @@ final class ReportsViewModel {
             }
 
             // Encaissé du jour : même règle que le web et Android.
+            let dayOrders = orders.documents.map(PaymentTableOrder.init(document:))
             let revenue = DailyRevenue.summary(
-                paidOrders: orders.documents.map(PaymentTableOrder.init(document:))
+                paidOrders: dayOrders
                     .filter { $0.isPaid }
                     .map { .init(table: $0.tableNumber, millimes: $0.grandTotalM ?? $0.totalPriceM) },
                 entrySales: sales.documents
                     .filter { ($0["source"] as? String) == DailyRevenue.entrySource }
                     .map { .init(table: FirestoreValue.string($0["tableLabel"]) ?? "",
-                                 millimes: FirestoreValue.millimes($0["totalPrice"]) ?? 0) }
+                                 millimes: FirestoreValue.millimes($0["totalPrice"]) ?? 0) },
+                voidedTables: dayOrders.filter { $0.voidedAt != nil }.map(\.tableNumber)
             )
             let dailyCharges = (charges?.documents ?? []).reduce(0.0) {
                 $0 + (FirestoreValue.double($1["montant"]) ?? 0.0)

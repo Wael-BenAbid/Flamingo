@@ -22,6 +22,11 @@ describe('dailyRevenue', () => {
     expect(dailyRevenue(orders, [{ table: 'Table 3', amount: 60 }]).total).toBe(314);
   });
 
+  it('drops the entry of a cancelled payment', () => {
+    expect(dailyRevenue([], [{ table: 'Table 9', amount: 60 }], ['table 9']).total).toBe(0);
+    expect(dailyRevenue(orders, [{ table: 'Table 3', amount: 60 }], ['Table 5']).total).toBe(314);
+  });
+
   it('handles an empty day', () => {
     expect(dailyRevenue([], []).total).toBe(0);
   });

@@ -1,6 +1,6 @@
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
-import { assertAllowedAdminEmail } from '../../config/admin';
+import { assertOwner } from '../../config/admin';
 import { resolveStaffRole } from '../../utils/roleUtils';
 import { mapErrorToHttpsError } from '../../utils/errors';
 
@@ -65,10 +65,6 @@ async function updateStaffAccountCore(data: any) {
 }
 
 export const updateStaffAccount = functions.https.onCall(async (data, context) => {
-  if (!context.auth || !context.auth.token || !context.auth.token.email) {
-    throw new functions.https.HttpsError('unauthenticated', 'Authentication required');
-  }
-
-  assertAllowedAdminEmail(context.auth.token.email);
+  await assertOwner(context);
   return updateStaffAccountCore(data);
 });

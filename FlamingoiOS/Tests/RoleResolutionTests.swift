@@ -128,17 +128,24 @@ final class RoleResolutionTests: XCTestCase {
         XCTAssertTrue(OceanRole.none.allowedFeatures.isEmpty)
     }
 
-    // MARK: – Admin email check
+    // MARK: – Access given by the owner
 
-    func test_admin_emails_recognised() {
-        XCTAssertTrue(FlamingoConfig.isAdminEmail("waelbenabid1@gmail.com"))
-        XCTAssertTrue(FlamingoConfig.isAdminEmail("WAELBENABID1@GMAIL.COM"))
-        XCTAssertTrue(FlamingoConfig.isAdminEmail("abidos.games@gmail.com"))
+    func test_owner_and_admin_documents_give_admin() {
+        XCTAssertEqual(OceanAccess.of(isOwner: true, isAdmin: false, workerRole: nil, reached: true), .granted(.admin))
+        XCTAssertEqual(OceanAccess.of(isOwner: false, isAdmin: true, workerRole: "serveur", reached: true), .granted(.admin))
     }
 
-    func test_non_admin_email_rejected() {
-        XCTAssertFalse(FlamingoConfig.isAdminEmail("random@example.com"))
-        XCTAssertFalse(FlamingoConfig.isAdminEmail(""))
+    func test_worker_role_is_used() {
+        XCTAssertEqual(OceanAccess.of(isOwner: false, isAdmin: false, workerRole: "barman", reached: true), .granted(.barman))
+    }
+
+    func test_without_role_the_owner_must_accept() {
+        XCTAssertEqual(OceanAccess.of(isOwner: false, isAdmin: false, workerRole: nil, reached: true), .noRole)
+        XCTAssertEqual(OceanAccess.of(isOwner: false, isAdmin: false, workerRole: "none", reached: true), .noRole)
+    }
+
+    func test_slow_network_is_not_a_refusal() {
+        XCTAssertEqual(OceanAccess.of(isOwner: false, isAdmin: false, workerRole: nil, reached: false), .unknown)
     }
 
     // MARK: – Helper (appelle la vraie fonction de production)

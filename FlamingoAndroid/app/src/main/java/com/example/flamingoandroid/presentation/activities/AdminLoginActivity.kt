@@ -11,7 +11,8 @@ import androidx.lifecycle.lifecycleScope
 import com.example.flamingoandroid.R
 import com.example.flamingoandroid.data.firebase.FirebaseService
 import com.example.flamingoandroid.databinding.ActivityAdminLoginBinding
-import com.example.flamingoandroid.presentation.access.StaffAccess
+import com.example.flamingoandroid.data.repository.Access
+import com.example.flamingoandroid.presentation.access.roleHomeIntent
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -19,14 +20,11 @@ import com.google.android.gms.common.SignInButton
 import com.google.android.gms.common.api.ApiException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-
-// Role → destination mapping:
-//   cuisine            → KitchenDashboardActivity (direct kitchen view)
-//   all other roles    → HomeActivity (drawer nav, initial section set by StaffAccess.defaultSection)
 
 class AdminLoginActivity : AppCompatActivity() {
 
@@ -83,26 +81,33 @@ class AdminLoginActivity : AppCompatActivity() {
         binding.tilPassword.error = null
     }
 
-    // Routing direct par rôle — évite le flash Dashboard et tout accès non autorisé :
-    //   serveur    → TableOrderingActivity  (prendre commande)
-    //   cuisinier  → KitchenDashboardActivity (commandes cuisine)
-    //   barman     → KitchenDashboardActivity (commandes cuisine)
-    //   autres     → HomeActivity (section définie par StaffAccess.defaultSection)
-    private fun navigateToRoleHome(role: String) {
-        val user = firebaseService.getCurrentUser()
-        val normalizedRole = StaffAccess.normalize(role)
-        val intent = when (normalizedRole) {
-            StaffAccess.ROLE_SERVEUR -> Intent(this, TableOrderingActivity::class.java)
-                .putExtra(TableOrderingActivity.EXTRA_SERVER_ID, user?.uid.orEmpty())
-                .putExtra(TableOrderingActivity.EXTRA_SERVER_NAME,
-                    user?.displayName?.takeIf { it.isNotBlank() }
-                        ?: user?.email?.substringBefore("@") ?: "Serveur")
-            StaffAccess.ROLE_CUISINIER -> Intent(this, KitchenDashboardActivity::class.java)
-            StaffAccess.ROLE_BARMAN -> Intent(this, HomeActivity::class.java)
-            else -> Intent(this, HomeActivity::class.java)
+    /** Opens the first screen of the role, or asks the owner for one. */
+    private suspend fun enter(user: FirebaseUser) {
+        val access = withTimeoutOrNull(10_000L) { firebaseService.getAccess(user) }
+        // The owner may have closed the session meanwhile.
+        if (firebaseService.getCurrentUser() == null) {
+            setLoading(false)
+            return
         }
-        startActivity(intent)
-        finish()
+        when (access) {
+            is Access.Granted -> {
+                setStatus(getString(R.string.admin_login_success), false)
+                startActivity(roleHomeIntent(this, access.role, user))
+                finish()
+            }
+            Access.NoRole -> {
+                val sent = firebaseService.requestAccess(user)
+                firebaseService.signOut()
+                googleSignInClient.signOut()
+                setLoading(false)
+                setStatus(getString(if (sent) R.string.access_requested else R.string.admin_login_not_authorized), !sent)
+            }
+            Access.Unknown, null -> {
+                // Réseau — ne pas déconnecter, laisser réessayer
+                setLoading(false)
+                setStatus(getString(R.string.access_unknown), true)
+            }
+        }
     }
 
     private fun checkExistingAdminSession() {
@@ -111,41 +116,10 @@ class AdminLoginActivity : AppCompatActivity() {
             return
         }
 
-        // Si l'email est admin, naviguer directement sans aucune requête Firestore
-        if (firebaseService.isAdminEmail(currentUser.email)) {
-            navigateToRoleHome("admin")
-            return
-        }
-
         setLoading(true)
         setStatus(getString(R.string.admin_login_checking), false)
 
-        lifecycleScope.launch {
-            // Timeout 10s pour éviter un blocage infini si Firestore est injoignable
-            val currentRole = withTimeoutOrNull(10_000L) {
-                withContext(Dispatchers.IO) {
-                    firebaseService.getCurrentUserRole(currentUser, forceRefresh = false)
-                }
-            }
-
-            when {
-                !currentRole.isNullOrBlank() && currentRole != StaffAccess.ROLE_NONE -> {
-                    navigateToRoleHome(currentRole)
-                }
-                currentRole == null -> {
-                    // Timeout ou erreur réseau — ne pas déconnecter, laisser réessayer
-                    setLoading(false)
-                    setStatus("Connexion lente — réessayez ou vérifiez le réseau", true)
-                }
-                else -> {
-                    // Rôle vide ou none → compte non autorisé
-                    firebaseService.signOut()
-                    googleSignInClient.signOut()
-                    setLoading(false)
-                    setStatus(getString(R.string.admin_login_not_authorized), true)
-                }
-            }
-        }
+        lifecycleScope.launch { enter(currentUser) }
     }
 
     private fun startEmailPasswordSignIn() {
@@ -178,22 +152,9 @@ class AdminLoginActivity : AppCompatActivity() {
                 firebaseService.signInWithEmailPassword(email, password)
             }
 
-            if (authResult.isSuccess) {
-                val user = authResult.getOrNull()?.user
-                // forceRefresh = true: the token just issued may carry a freshly-set Custom Claim.
-                val currentRole = withContext(Dispatchers.IO) {
-                    firebaseService.getCurrentUserRole(user, forceRefresh = true)
-                }
-
-                if (!currentRole.isNullOrBlank() && currentRole != StaffAccess.ROLE_NONE) {
-                    setStatus(getString(R.string.admin_login_success), false)
-                    navigateToRoleHome(currentRole)
-                } else {
-                    firebaseService.signOut()
-                    googleSignInClient.signOut()
-                    setLoading(false)
-                    setStatus(getString(R.string.admin_login_not_authorized), true)
-                }
+            val user = authResult.getOrNull()?.user
+            if (user != null) {
+                enter(user)
             } else {
                 setLoading(false)
                 setStatus(
@@ -232,21 +193,9 @@ class AdminLoginActivity : AppCompatActivity() {
                     firebaseService.signInWithGoogle(idToken)
                 }
 
-                if (authResult.isSuccess) {
-                    val user = authResult.getOrNull()?.user
-                    val currentRole = withContext(Dispatchers.IO) {
-                        firebaseService.getCurrentUserRole(user, forceRefresh = true)
-                    }
-
-                    if (!currentRole.isNullOrBlank() && currentRole != StaffAccess.ROLE_NONE) {
-                        setStatus(getString(R.string.admin_login_success), false)
-                        navigateToRoleHome(currentRole)
-                    } else {
-                        firebaseService.signOut()
-                        googleSignInClient.signOut()
-                        setLoading(false)
-                        setStatus(getString(R.string.admin_login_not_authorized), true)
-                    }
+                val user = authResult.getOrNull()?.user
+                if (user != null) {
+                    enter(user)
                 } else {
                     setLoading(false)
                     setStatus(

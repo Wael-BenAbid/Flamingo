@@ -177,14 +177,12 @@ class WorkerRepository {
 
     suspend fun addWorker(worker: Worker): Result<String> = try {
         val now  = Timestamp.now()
-        val role = worker.role.ifBlank { normalizeRole(worker.category) ?: "employee" }
         val id   = worker.uid.trim().ifBlank { worker.id.trim() }
 
         // HashMap pour écrire createdAt/updatedAt qui sont @Exclude sur le data class.
         val data = hashMapOf<String, Any?>(
             "fullName"        to worker.fullName,
             "category"        to worker.category,
-            "role"            to role,
             "email"           to worker.email,
             "uid"             to id.ifBlank { "" },
             "dailyWage"       to worker.dailyWage,
@@ -200,6 +198,8 @@ class WorkerRepository {
             "createdAt"       to now,
             "updatedAt"       to now,
         )
+        // Only the owner may give a role; without one, the person waits for the owner.
+        if (worker.role.isNotBlank()) data["role"] = worker.role
 
         if (id.isBlank()) {
             val ref = db.collection("workers").add(data).await()
@@ -211,13 +211,11 @@ class WorkerRepository {
     } catch (e: Exception) { Result.failure(e) }
 
     suspend fun updateWorker(id: String, worker: Worker): Result<Unit> = try {
-        val role = worker.role.ifBlank { normalizeRole(worker.category) ?: "serveur" }
         val now  = Timestamp.now()
         // HashMap pour écrire updatedAt (@Exclude sur le data class, jamais écrit via .set(Worker))
         val data = hashMapOf<String, Any?>(
             "fullName"         to worker.fullName,
             "category"         to worker.category,
-            "role"             to role,
             "email"            to worker.email,
             "uid"              to worker.uid.ifBlank { id },
             "dailyWage"        to worker.dailyWage,
@@ -232,7 +230,7 @@ class WorkerRepository {
             "isActive"         to worker.isActive,
             "updatedAt"        to now,
         )
-        db.collection("workers").document(id).set(data).await()
+        db.collection("workers").document(id).set(data, SetOptions.merge()).await()
         Result.success(Unit)
     } catch (e: Exception) { Result.failure(e) }
 

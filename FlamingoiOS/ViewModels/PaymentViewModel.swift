@@ -108,6 +108,8 @@ struct PaymentTableOrder: Identifiable {
     var source: String
     var createdAt: Timestamp?
     var paidAt: Timestamp?
+    /// Set when a payment of this order was cancelled.
+    var voidedAt: Timestamp?
 
     init(document: DocumentSnapshot) {
         let d = document.data() ?? [:]
@@ -128,6 +130,7 @@ struct PaymentTableOrder: Identifiable {
         source           = FirestoreValue.string(d["source"]) ?? ""
         createdAt        = FirestoreValue.timestamp(d["created_at"] ?? d["createdAt"])
         paidAt           = FirestoreValue.timestamp(d["paidAt"])
+        voidedAt         = FirestoreValue.timestamp(d["voidedAt"])
     }
 
     var isPaid: Bool { status == "paid" }

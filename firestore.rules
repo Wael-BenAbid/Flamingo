@@ -7,25 +7,17 @@ service cloud.firestore {
     }
 
     // --- HELPERS ---
-    // Built-in administrators: they can never be blocked, so access can always be restored.
-    function isPermanentAdmin() {
-      return request.auth.token.get('email', '') in [
-        'waelbenabid1@gmail.com',
-        'abidos.games@gmail.com',
-        'admin@gmail.com',
-        'm.aminejaouani@gmail.com'
-      ];
-    }
-
-    // The owner alone sees the tracking page and decides which mobile versions may work.
+    // No e-mail address appears here: people are recognised by their account id.
+    // The owner: owners/{uid} exists. Only the Firebase console can write it (docs/ACCES.md).
+    // The owner alone accepts people, gives roles and sees the tracking page.
     function isOwner() {
-      return request.auth != null && request.auth.token.get('email', '') == 'waelbenabid1@gmail.com';
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/owners/$(request.auth.uid));
     }
 
     // Access turned off from the web "Tracking" page: blocked_users/{uid} exists.
     function isBlocked() {
-      return !isPermanentAdmin() &&
-        exists(/databases/$(database)/documents/blocked_users/$(request.auth.uid));
+      return exists(/databases/$(database)/documents/blocked_users/$(request.auth.uid));
     }
 
     // "Old mobile versions" switch (web settings, owner only). Each sign-in of a recent
@@ -42,65 +34,41 @@ service cloud.firestore {
       return request.auth != null && (isOwner() || (!isBlocked() && isVersionAllowed()));
     }
 
+    // admin/{uid} is written by the owner only.
     function isAdmin() {
       return isSignedIn() && (
-        // Admins permanents
-        isPermanentAdmin() ||
-        // Admins dynamiques via collection Firestore "admins/{uid}"
-        request.auth.token.role == 'admin' ||
+        isOwner() ||
         exists(/databases/$(database)/documents/admin/$(request.auth.uid))
       );
     }
 
+    // Role given by the owner in workers/{uid}. Having an account is not enough:
+    // without a role, a person can only ask for access.
     // Every caller checks isSignedIn() first; repeating it here would exceed the
     // 1000 expressions Firestore allows per request.
-    function ownWorkerDocHasRole(role) {
-      return exists(/databases/$(database)/documents/workers/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/workers/$(request.auth.uid)).data.role == role;
+    function ownRole() {
+      return exists(/databases/$(database)/documents/workers/$(request.auth.uid)) ?
+        get(/databases/$(database)/documents/workers/$(request.auth.uid)).data.get('role', 'none') : 'none';
     }
 
-    // Canonical 5-role claim system (no legacy aliases).
-    function hasStaffClaimRole() {
-      return isSignedIn() && (
-        request.auth.token.role in ['responsable', 'serveur', 'cuisinier', 'barman']
-      );
-    }
+    function isResponsable() { return isSignedIn() && ownRole() == 'responsable'; }
+    function isCuisinier() { return isSignedIn() && ownRole() == 'cuisinier'; }
+    function isBarman() { return isSignedIn() && ownRole() == 'barman'; }
 
-    function isResponsable() {
-      return isSignedIn() && (
-        request.auth.token.role == 'responsable' ||
-        ownWorkerDocHasRole('responsable')
-      );
-    }
-
-    function isServeur() {
-      return isSignedIn() && (
-        request.auth.token.role == 'serveur' ||
-        ownWorkerDocHasRole('serveur')
-      );
-    }
-
-    function isCuisinier() {
-      return isSignedIn() && (
-        request.auth.token.role == 'cuisinier' ||
-        ownWorkerDocHasRole('cuisinier')
-      );
-    }
-
-    function isBarman() {
-      return isSignedIn() && (
-        request.auth.token.role == 'barman' ||
-        ownWorkerDocHasRole('barman')
-      );
-    }
-
-    // Any authenticated employee (any role except none).
+    // Accepted by the owner, whatever the role.
     function isEmployee() {
-      return isSignedIn() && (
-        exists(/databases/$(database)/documents/workers/$(request.auth.uid)) ||
-        hasStaffClaimRole()
-      );
+      return isSignedIn() && !(ownRole() in ['none', '', null]);
     }
+
+    function isStaff() {
+      return isAdmin() || isEmployee();
+    }
+
+    function isManager() {
+      return isAdmin() || isResponsable();
+    }
+
+    function isNoRole(role) { return role in ['none', '', null]; }
 
     function isValidId(id) {
       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
@@ -184,7 +152,7 @@ service cloud.firestore {
       return isValidId(data.server_id) &&
              data.server_name is string && data.server_name.size() > 0 && data.server_name.size() <= 100 &&
              data.table_number is string && data.table_number.size() > 0 && data.table_number.size() <= 100 &&
-             data.status in ['pending', 'preparing', 'ready', 'paid'] &&
+             data.status in ['pending', 'preparing', 'ready'] &&
              data.items is list && data.items.size() > 0 && data.items.size() <= 100 &&
              data.total_price is number && data.total_price >= 0 &&
              data.created_at is timestamp &&
@@ -211,6 +179,38 @@ service cloud.firestore {
              data.total_price is number && data.total_price >= 0 &&
              data.created_at is timestamp &&
              data.updated_at is timestamp;
+    }
+
+    // Fields of a payment on an order. A paid order always says how much and when.
+    function isValidPaymentUpdate(data) {
+      return data.status == 'paid' &&
+             data.grandTotal is number && data.grandTotal >= 0 &&
+             data.paidAt is timestamp;
+    }
+
+    // Only the correction lines written by a payment (discount, rounding) may be negative.
+    function isValidSale(data) {
+      return data.totalPrice is number &&
+             (data.totalPrice >= 0 ||
+              (data.get('source', '') == 'table_adjustment' && data.get('productId', '') == 'table-adjustment'));
+    }
+
+    function isValidAuditLog(data) {
+      return data.userId == request.auth.uid &&
+             data.action is string && data.action.size() <= 100 &&
+             data.collection is string && data.collection.size() <= 100 &&
+             data.timestamp is timestamp;
+    }
+
+    // Asked by a person who has an account but no role yet.
+    function isValidAccessRequest(data) {
+      return data.keys().hasOnly(['uid', 'name', 'email', 'emailVerified', 'platform', 'requestedAt']) &&
+             data.uid == request.auth.uid &&
+             data.name is string && data.name.size() <= 100 &&
+             data.email == request.auth.token.get('email', null) &&
+             data.emailVerified == request.auth.token.get('email_verified', false) &&
+             data.platform in ['web', 'android', 'ios'] &&
+             data.requestedAt == request.time;
     }
 
     // Validator for iOS kitchen-order schema (tableNumber, items, status, category).
@@ -241,10 +241,30 @@ service cloud.firestore {
 
     // --- COLLECTIONS ---
 
+    // The owner. Written from the Firebase console only.
+    match /owners/{userId} {
+      allow get: if request.auth != null && request.auth.uid == userId;
+      allow list, write: if false;
+    }
+
+    // People waiting for the owner to accept them.
+    match /access_requests/{userId} {
+      allow get: if isOwner() || (request.auth != null && request.auth.uid == userId);
+      allow list, delete: if isOwner();
+      allow create, update: if isSignedIn() && request.auth.uid == userId && isValidAccessRequest(incoming());
+    }
+
+    // Who did what. Nobody can change or erase an entry.
+    match /audit_logs/{entryId} {
+      allow read: if isManager();
+      allow create: if isStaff() && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+
     // Connected devices: each app reports its own, only the owner sees them.
     match /devices/{deviceId} {
       allow read, delete: if isOwner();
-      allow create, update: if isSignedIn() && isValidDevice(incoming()) &&
+      allow create, update: if isStaff() && isValidDevice(incoming()) &&
                                incoming().uid == request.auth.uid &&
                                deviceId == incoming().uid + '_' + incoming().installId;
     }
@@ -282,39 +302,36 @@ service cloud.firestore {
 
     // Reservations
     match /reservations/{reservationId} {
-      allow get: if isSignedIn() && isValidId(reservationId);
-      allow list: if isSignedIn() && (isAdmin() || isEmployee());
-      allow create: if (isAdmin() || isEmployee()) && isValidReservation(incoming());
-      allow update: if (isAdmin() || isEmployee()) && (
-        // Admin ou Responsable : mise à jour complète
-        isAdmin() || isResponsable() ||
-        (isEmployee() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])) ||
-        // Paiement : mise à jour financière uniquement
-        incoming().diff(existing()).affectedKeys().hasOnly(['paidAt', 'grandTotal']) ||
-        incoming().diff(existing()).affectedKeys().hasOnly(['paidAt', 'grandTotal', 'updatedAt'])
-      );
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidReservation(incoming());
+      allow update: if isManager() ||
+        // Other staff: status and notes, or a first payment. A paid reservation is theirs no more.
+        (isEmployee() && existing().get('paidAt', null) == null && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'checkIn', 'updatedAt']) ||
+          (ownRole() == 'serveur' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['paidAt', 'grandTotal', 'updatedAt']) &&
+           incoming().grandTotal is number && incoming().grandTotal >= 0)
+        ));
       allow delete: if isAdmin();
     }
 
     // Workers
     match /workers/{workerId} {
-      allow get: if isValidId(workerId) && (
-        isAdmin() ||
-        isResponsable() ||
-        hasStaffClaimRole() ||
-        (isSignedIn() && resource.data.uid == request.auth.uid) ||
-        (isSignedIn() && resource.data.email == request.auth.token.email)
-      );
-      allow list: if isAdmin() || isResponsable() || hasStaffClaimRole();
-      allow create: if isAdmin() && isValidWorker(incoming());
-      allow update: if isAdmin() && isValidWorker(incoming());
+      // Everyone may read their own record, even before it exists: the apps look for the role there.
+      allow get: if (isSignedIn() && request.auth.uid == workerId) || isManager();
+      allow list: if isManager();
+      // An administrator manages the staff, but only the owner gives or changes a role.
+      allow create: if isAdmin() && isValidWorker(incoming()) &&
+                       (isOwner() || isNoRole(incoming().get('role', null)));
+      allow update: if isAdmin() && isValidWorker(incoming()) &&
+                       (isOwner() || incoming().get('role', null) == existing().get('role', null));
       allow delete: if isAdmin();
     }
 
     // Attendance
     match /attendance/{recordId} {
-      allow get: if isValidId(recordId) && (isAdmin() || isResponsable() || hasStaffClaimRole());
-      allow list: if isAdmin() || isResponsable() || hasStaffClaimRole();
+      allow get: if isValidId(recordId) && isManager();
+      allow list: if isManager();
       allow create: if isAdmin() && isValidId(recordId) && isValidAttendance(incoming());
       allow update: if isAdmin() && isValidAttendance(incoming());
       allow delete: if isAdmin();
@@ -322,8 +339,8 @@ service cloud.firestore {
 
     match /workers/{workerId}/attendance_months/{monthId} {
       allow get: if isValidId(workerId) && monthId.matches('^[0-9]{4}-[0-9]{2}$') &&
-                    (isAdmin() || isResponsable() || hasStaffClaimRole());
-      allow list: if isAdmin() || isResponsable() || hasStaffClaimRole();
+                    (isManager() || (isSignedIn() && request.auth.uid == workerId));
+      allow list: if isManager();
       allow create: if isAdmin() && isValidId(workerId) &&
                        monthId.matches('^[0-9]{4}-[0-9]{2}$') && isValidAttendanceMonth(incoming());
       allow update: if isAdmin() && isValidId(workerId) &&
@@ -370,22 +387,20 @@ service cloud.firestore {
     // Sales
     match /sales/{saleId} {
       allow get, list: if isAdmin() || isResponsable();
-      allow create: if isAdmin() || isResponsable() || isCuisinier() || isBarman() || isServeur();
+      allow create: if isStaff() && isValidSale(incoming());
       allow update, delete: if isAdmin();
     }
 
     // Menu categories — read for all signed-in users, write Admin/Responsable
     match /menu_categories/{categoryId} {
-      allow get: if isSignedIn() && isValidId(categoryId);
-      allow list: if isSignedIn();
+      allow read: if isStaff();
       allow create: if isAdmin() || (isResponsable() && isValidMenuCategory(incoming()));
       allow update: if isAdmin() || (isResponsable() && isValidMenuCategory(incoming()));
       allow delete: if isAdmin();
     }
 
     match /menu_items/{itemId} {
-      allow get: if isSignedIn() && isValidId(itemId);
-      allow list: if isSignedIn();
+      allow read: if isStaff();
       allow create: if isAdmin() || (isResponsable() && isValidMenuItem(incoming()));
       allow update: if isAdmin() || (isResponsable() && isValidMenuItem(incoming()));
       allow delete: if isAdmin();
@@ -398,56 +413,47 @@ service cloud.firestore {
 
     // Settings — read all, write Admin
     match /settings/{settingId} {
-      allow read: if isSignedIn();
+      allow read: if isStaff();
       allow write: if isAdmin();
     }
 
-    // Admins list — read only (collection named "admin")
+    // Administrators, named by the owner.
     match /admin/{userId} {
-      allow read: if isSignedIn();
-      allow write: if false;
+      allow get: if isOwner() || (request.auth != null && request.auth.uid == userId);
+      allow list: if isOwner();
+      allow write: if isOwner() && isValidId(userId);
     }
 
     // Positions & Rates
     match /positions/{positionId} {
-      allow get: if isSignedIn() && isValidId(positionId);
-      allow list: if isSignedIn();
+      allow read: if isStaff();
       allow create: if isAdmin() && isValidPosition(incoming());
       allow update: if isAdmin() && isValidPosition(incoming());
       allow delete: if isAdmin();
     }
 
     // Table orders — Web POS schema (server_id, server_name, table_number, status, items, total_price).
-    // Any signed-in employee can create/read/update status or modify items; delete is Admin only.
+    // Staff create and serve orders; an order already paid belongs to the managers.
     // Walk-in orders (source == 'walkin') use a relaxed validator: no server_id, items may be empty.
     match /table_orders/{orderId} {
-      allow get: if isSignedIn() && isValidId(orderId);
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() && (
+      allow read: if isStaff();
+      allow create: if isStaff() && (
         isValidTableOrder(incoming()) ||
-        isValidWalkInOrder(incoming()) ||
-        isValidReservationPaymentOrder(incoming())
+        ((isManager() || ownRole() == 'serveur') && isValidPaymentUpdate(incoming()) &&
+         (isValidWalkInOrder(incoming()) || isValidReservationPaymentOrder(incoming())))
       );
-      allow update: if isSignedIn() && (
-        // Admin : mise à jour libre sans validation stricte (walk-in, server_id vide, etc.)
-        isAdmin() ||
-        isResponsable() ||
-        // Changement de statut seul (cuisine/bar)
-        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at']) ||
-        // Modification des articles (avec ou sans mise à jour du serveur)
-        incoming().diff(existing()).affectedKeys().hasOnly(['items', 'total_price', 'updated_at']) ||
-        incoming().diff(existing()).affectedKeys().hasOnly(['items', 'total_price', 'updated_at', 'server_id', 'server_name']) ||
-        // Paiement : status + champs financiers (Android & Web payment flow)
-        incoming().diff(existing()).affectedKeys().hasOnly(
-          ['status', 'paidAt', 'grandTotal', 'discountPercent', 'discountAmount', 'remarque',
-           'updated_at', 'customAdultPrice', 'customChildPrice', 'adjustedOrderTotal',
-           'items', 'adults', 'children', 'clientName']
-        ) ||
-        // Annulation de paiement (void)
-        incoming().diff(existing()).affectedKeys().hasOnly(
-          ['status', 'paidAt', 'voidedAt', 'updated_at']
-        )
-      );
+      allow update: if isManager() || (isEmployee() && existing().status != 'paid' && (
+        // Status alone (kitchen, bar) or items
+        (incoming().status != 'paid' &&
+         incoming().diff(existing()).affectedKeys().hasOnly(
+           ['status', 'items', 'total_price', 'updated_at', 'server_id', 'server_name'])) ||
+        // Payment (iPhone waiters)
+        (ownRole() == 'serveur' && isValidPaymentUpdate(incoming()) &&
+         incoming().diff(existing()).affectedKeys().hasOnly(
+           ['status', 'paidAt', 'grandTotal', 'discountPercent', 'discountAmount', 'remarque',
+            'updated_at', 'customAdultPrice', 'customChildPrice', 'adjustedOrderTotal',
+            'items', 'adults', 'children', 'clientName']))
+      ));
       allow delete: if isAdmin();
     }
 
@@ -468,10 +474,9 @@ service cloud.firestore {
     // Kitchen orders — iOS schema (tableNumber, items, status, category, notes, createdAt).
     // Mirrors table_orders permissions but validates with the iOS-compatible isValidKitchenOrder.
     match /kitchenOrders/{orderId} {
-      allow get: if isSignedIn() && isValidId(orderId);
-      allow list: if isSignedIn();
-      allow create: if isSignedIn() && isValidKitchenOrder(incoming());
-      allow update: if isSignedIn() && (
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidKitchenOrder(incoming());
+      allow update: if isStaff() && (
         (isAdmin() && isValidKitchenOrder(incoming())) ||
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
       );

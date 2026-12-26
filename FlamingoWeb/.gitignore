@@ -9,3 +9,4 @@ devserver.err.log
 tsconfig.app.tsbuildinfo
 tsconfig.node.tsbuildinfo
 .DS_Store
+test-results/

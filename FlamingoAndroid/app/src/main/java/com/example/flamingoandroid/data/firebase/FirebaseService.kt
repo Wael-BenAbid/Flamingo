@@ -5,6 +5,8 @@ import com.example.flamingoandroid.util.MonthFinance
 import com.example.flamingoandroid.util.SalaryMovement
 import com.example.flamingoandroid.util.DailyRevenue
 import com.example.flamingoandroid.data.models.*
+import com.example.flamingoandroid.data.repository.Access
+import com.example.flamingoandroid.data.repository.AccessRepository
 import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -41,15 +43,9 @@ data class CreatedStaffAccount(
 class FirebaseService {
     private val auth = FirebaseAuth.getInstance()
     private val db = FirebaseFirestore.getInstance()
+    private val accessRepository = AccessRepository()
 
     companion object {
-        private val ADMIN_EMAILS = setOf(
-            "waelbenabid1@gmail.com",
-            "abidos.games@gmail.com",
-            "admin@gmail.com",
-            "m.aminejaouani@gmail.com"
-        )
-
         @Volatile
         private var INSTANCE: FirebaseService? = null
 
@@ -80,63 +76,15 @@ class FirebaseService {
                 "platform"     to "android",
             )
             db.collection("audit_logs").add(entry).await()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // Never fail the main operation for audit
+            android.util.Log.w("FirebaseService", "Audit entry refused: $action", e)
         }
     }
 
     // ==================== AUTHENTICATION ====================
 
     fun getCurrentUser() = auth.currentUser
-
-    fun isMainAdminEmail(email: String?): Boolean {
-        return isAdminEmail(email)
-    }
-
-    fun isAdminEmail(email: String?): Boolean {
-        return email?.let { candidate -> 
-            ADMIN_EMAILS.any { adminEmail -> adminEmail.equals(candidate, ignoreCase = true) }
-        } == true
-    }
-
-    private fun normalizeRoleValue(value: String?): String? {
-        val raw = value?.trim().orEmpty()
-        if (raw.isBlank()) return null
-        val s = raw.lowercase(Locale.getDefault())
-            .replace('é', 'e').replace('è', 'e').replace('ê', 'e')
-            .replace('à', 'a').replace('ç', 'c')
-            .replace(Regex("[\\s\\-]+"), "_")
-        return when {
-            s == "admin"                                                -> "admin"
-            s == "responsable" || s == "manager"                       -> "responsable"
-            s == "cuisinier" || s == "cuisine" || s == "cook"
-                || s == "kitchen" || s.startsWith("chef_cu")           -> "cuisinier"
-            s == "barman" || s == "bar" || s == "barmaid"
-                || s == "bartender"                                    -> "barman"
-            s == "serveur" || s == "server" || s == "waiter"
-                || s == "chef_serveur"                                 -> "serveur"
-            else                                                       -> null
-        }
-    }
-
-    private fun resolveRoleFromDoc(doc: com.google.firebase.firestore.DocumentSnapshot): String? {
-        val explicitRole = normalizeRoleValue(doc.getString("role"))
-        if (explicitRole != null) {
-            return explicitRole
-        }
-
-        val categoryRole = normalizeRoleValue(doc.getString("category"))
-        if (categoryRole != null) {
-            return categoryRole
-        }
-
-        val positionRole = normalizeRoleValue(doc.getString("position"))
-        if (positionRole != null) {
-            return positionRole
-        }
-
-        return if (doc.exists()) "employee" else null
-    }
 
     suspend fun signInWithGoogle(idToken: String): Result<com.google.firebase.auth.AuthResult> = try {
         val credential = com.google.firebase.auth.GoogleAuthProvider.getCredential(idToken, null)
@@ -159,70 +107,15 @@ class FirebaseService {
         auth.signOut()
     }
 
-    suspend fun hasAdminAccess(user: FirebaseUser?): Boolean = try {
-        if (user == null) {
-            false
-        } else if (isAdminEmail(user.email)) {
-            true
-        } else {
-            val normalizedEmail = user.email?.trim().orEmpty()
+    suspend fun getAccess(user: FirebaseUser): Access = accessRepository.getAccess(user.uid)
 
-            db.collection("admin").document(user.uid).get().await().exists() ||
-                (normalizedEmail.isNotBlank() && db.collection("admin").document(normalizedEmail).get().await().exists()) ||
-                db.collection("admin").whereEqualTo("uid", user.uid).limit(1).get().await().documents.isNotEmpty() ||
-                (normalizedEmail.isNotBlank() && db.collection("admin").whereEqualTo("email", normalizedEmail).limit(1).get().await().documents.isNotEmpty()) ||
-                db.collection("workers").whereEqualTo("uid", user.uid).limit(1).get().await().documents.any {
-                    normalizeRoleValue(it.getString("role")) == "admin"
-                } ||
-                (normalizedEmail.isNotBlank() && db.collection("workers").whereEqualTo("email", normalizedEmail).limit(1).get().await().documents.any {
-                    normalizeRoleValue(it.getString("role")) == "admin"
-                })
-        }
-    } catch (e: Exception) {
-        false
-    }
+    suspend fun isOwner(user: FirebaseUser?): Boolean = user != null && getAccess(user).isOwner
 
-    // Reads the `role` Custom Claim from the Firebase ID token — server-authoritative, no Firestore round-trip.
-    // forceRefresh = true is needed right after login to pick up freshly-set Claims before the cached token expires.
-    private suspend fun getRoleFromClaims(user: FirebaseUser, forceRefresh: Boolean): String? = try {
-        val tokenResult = user.getIdToken(forceRefresh).await()
-        normalizeRoleValue(tokenResult.claims["role"] as? String)
-    } catch (e: Exception) {
-        null
-    }
+    /** Role given by the owner; null when there is none or when it could not be read. */
+    suspend fun getCurrentUserRole(user: FirebaseUser?): String? =
+        user?.let { (getAccess(it) as? Access.Granted)?.role }
 
-    // Resolution priority: admin-email whitelist → Custom Claims → Firestore fallback.
-    // Pass forceRefresh = true immediately after sign-in so the freshest Claims are used for routing.
-    suspend fun getCurrentUserRole(user: FirebaseUser?, forceRefresh: Boolean = false): String? = try {
-        when {
-            user == null -> null
-            isAdminEmail(user.email) -> "admin"
-            else -> {
-                val claimRole = getRoleFromClaims(user, forceRefresh)
-                if (!claimRole.isNullOrBlank()) {
-                    claimRole
-                } else if (hasAdminAccess(user)) {
-                    "admin"
-                } else {
-                    // GET par UID : la règle Firestore autorise resource.data.uid == request.auth.uid
-                    // (contrairement à LIST qui exige isAdmin/isResponsable/hasStaffClaimRole)
-                    val byUidDoc = db.collection("workers").document(user.uid).get().await()
-                    if (byUidDoc.exists()) {
-                        resolveRoleFromDoc(byUidDoc)
-                    } else {
-                        // Fallback email — fonctionne si l'admin lit (lui a les droits list)
-                        user.email?.let { email ->
-                            db.collection("workers").whereEqualTo("email", email.trim())
-                                .limit(1).get().await().documents.firstOrNull()
-                                ?.let(::resolveRoleFromDoc)
-                        }
-                    }
-                }
-            }
-        }
-    } catch (e: Exception) {
-        null
-    }
+    suspend fun requestAccess(user: FirebaseUser) = accessRepository.requestAccess(user)
 
     // ==================== WORKERS ====================
     
@@ -236,7 +129,7 @@ class FirebaseService {
                 worker.copy(
                     id = doc.id,
                     uid = worker.uid.ifBlank { doc.id },
-                    role = worker.role.ifBlank { resolveRoleFromDoc(doc).orEmpty().ifBlank { resolveRoleFromCategory(worker.category) } }
+                    role = worker.role.ifBlank { "none" }
                 )
             }
     } catch (e: Exception) {
@@ -418,30 +311,6 @@ class FirebaseService {
         }
     }
 
-    private fun prepareWorkerForCreate(workerId: String, worker: Worker): Worker {
-        val resolvedRole = worker.role.ifBlank { resolveRoleFromCategory(worker.category) }
-        val now = Timestamp.now()
-
-        return worker.copy(
-            id = workerId,
-            uid = worker.uid.ifBlank { workerId },
-            role = resolvedRole,
-            createdAt = worker.createdAt ?: now,
-            updatedAt = now
-        )
-    }
-
-    private fun prepareWorkerForUpdate(workerId: String, worker: Worker): Worker {
-        val resolvedRole = worker.role.ifBlank { resolveRoleFromCategory(worker.category) }
-
-        return worker.copy(
-            id = workerId,
-            uid = worker.uid.ifBlank { workerId },
-            role = resolvedRole,
-            updatedAt = Timestamp.now()
-        )
-    }
-
     private fun readResponseBody(connection: HttpURLConnection, responseCode: Int): String {
         val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
         return stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
@@ -559,7 +428,6 @@ class FirebaseService {
 
     suspend fun addWorker(worker: Worker): Result<String> = try {
         val workerId = worker.uid.trim().ifBlank { worker.id.trim() }
-        val role = worker.role.ifBlank { resolveRoleFromCategory(worker.category) }
         val now = Timestamp.now()
 
         // Utiliser un HashMap pour s'assurer que tous les champs (y compris
@@ -568,7 +436,6 @@ class FirebaseService {
         val data = hashMapOf<String, Any?>(
             "fullName"        to worker.fullName,
             "category"        to worker.category,
-            "role"            to role,
             "email"           to worker.email,
             "uid"             to workerId.ifBlank { "" },
             "dailyWage"       to worker.dailyWage,
@@ -584,6 +451,8 @@ class FirebaseService {
             "createdAt"       to now,
             "updatedAt"       to now,
         )
+        // Only the owner may give a role; without one, the person waits for the owner.
+        if (worker.role.isNotBlank()) data["role"] = worker.role
 
         if (workerId.isBlank()) {
             val docRef = db.collection("workers").add(data).await()
@@ -599,11 +468,9 @@ class FirebaseService {
     }
 
     suspend fun updateWorker(workerId: String, worker: Worker): Result<Unit> = try {
-        val role = worker.role.ifBlank { resolveRoleFromCategory(worker.category) }
         val data = hashMapOf<String, Any?>(
             "fullName"         to worker.fullName,
             "category"         to worker.category,
-            "role"             to role,
             "email"            to worker.email,
             "uid"              to worker.uid.ifBlank { workerId },
             "dailyWage"        to worker.dailyWage,
@@ -618,7 +485,7 @@ class FirebaseService {
             "isActive"         to worker.isActive,
             "updatedAt"        to Timestamp.now(),
         )
-        db.collection("workers").document(workerId).set(data).await()
+        db.collection("workers").document(workerId).set(data, SetOptions.merge()).await()
         Result.success(Unit)
     } catch (e: Exception) {
         Result.failure(e)
@@ -967,7 +834,7 @@ class FirebaseService {
 
         // Fetch paid table_orders to get custom adult/child prices from the payment page
         val isoFmt = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        val paidOrders = run {
+        val dayOrders = run {
             val parsedDate = isoFmt.parse(date) ?: java.util.Date()
             val cal = java.util.Calendar.getInstance().also { it.time = parsedDate }
             cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0)
@@ -980,8 +847,8 @@ class FirebaseService {
                 .whereGreaterThanOrEqualTo("created_at", startTs)
                 .whereLessThanOrEqualTo("created_at", endTs)
                 .get().await().documents
-                .filter { doc -> doc.getString("status") == "paid" }
         }
+        val paidOrders = dayOrders.filter { it.getString("status") == "paid" }
 
         val confirmedReservations = reservations.filter {
             it.status.equals("confirmed", ignoreCase = true) || it.status.equals("checked-in", ignoreCase = true)
@@ -991,6 +858,7 @@ class FirebaseService {
         val totalRevenue = DailyRevenue.total(
             paidOrders.map { doc -> doc.getString("table_number") to (doc.getDouble("grandTotal") ?: 0.0) },
             sales.filter { it.source == DailyRevenue.ENTRY_SOURCE }.map { it.tableLabel to it.totalPrice },
+            dayOrders.filter { it.getTimestamp("voidedAt") != null }.map { it.getString("table_number") },
         )
 
         val totalProductCost    = sales.sumOf { it.totalCost }

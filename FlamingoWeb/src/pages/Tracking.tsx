@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
-import { Ban, Clock, Monitor, MonitorSmartphone, Search, ShieldCheck, Smartphone, Wifi } from 'lucide-react';
+import { Ban, Clock, Monitor, MonitorSmartphone, Search, Smartphone, Wifi } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { AccessRequests, RoleSelect } from '../components/AccessRequests';
+import { ROLE_LABEL, setPersonRole } from '../lib/access';
+import type { StaffRole } from '../../shared/constants';
 import { db } from '../lib/firebase';
 import { logAudit } from '../lib/auditLogger';
 import {
@@ -15,13 +18,6 @@ import { confirmAction, toast } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
 import { EmptyState, KpiCard, PageHeader, Panel, Segmented } from '@/components/ui/page';
 
-const ROLE_LABEL: Record<string, string> = {
-  admin: 'Administrateur',
-  responsable: 'Responsable',
-  cuisinier: 'Cuisinier',
-  barman: 'Barman',
-  serveur: 'Serveur',
-};
 const PLATFORM_LABEL = { web: 'Web', android: 'Android', ios: 'iPhone' } as const;
 
 type Filter = 'all' | 'online' | 'offline' | 'blocked';
@@ -49,6 +45,7 @@ export default function Tracking() {
   const devices = useLiveCollection<Device>('devices', attempt);
   const blocked = useLiveCollection<BlockedUser>('blocked_users', attempt);
   const staff = useLiveCollection<StaffMember>('workers', attempt);
+  const admins = useLiveCollection<StaffMember>('admin', attempt);
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [busyUid, setBusyUid] = useState<string | null>(null);
@@ -61,12 +58,12 @@ export default function Tracking() {
   }, []);
   useEffect(() => setNow(Date.now()), [devices.items]);
 
-  const failed = devices.failed || blocked.failed || staff.failed;
-  const loading = !failed && (!devices.items || !blocked.items || !staff.items);
+  const failed = devices.failed || blocked.failed || staff.failed || admins.failed;
+  const loading = !failed && (!devices.items || !blocked.items || !staff.items || !admins.items);
 
   const people = useMemo(
-    () => listPeople(devices.items ?? [], staff.items ?? [], blocked.items ?? [], now),
-    [devices.items, staff.items, blocked.items, now],
+    () => listPeople(devices.items ?? [], staff.items ?? [], blocked.items ?? [], now, admins.items ?? []),
+    [devices.items, staff.items, blocked.items, admins.items, now],
   );
 
   const days = useMemo(() => lastDays(7, new Date(now)), [now]);
@@ -130,6 +127,34 @@ export default function Tracking() {
     }
   };
 
+  const changeRole = async (person: Person, nextRole: StaffRole) => {
+    if (!user || nextRole === person.role) return;
+    const ok = await confirmAction({
+      title: `${person.name} : ${ROLE_LABEL[nextRole]} ?`,
+      description: nextRole === 'none'
+        ? "Cette personne n'aura plus accès à l'application et devra refaire une demande."
+        : nextRole === 'admin'
+          ? 'Un administrateur voit tout, salaires compris, et peut supprimer des données.'
+          : 'Le changement est immédiat sur le site, et à la prochaine ouverture sur téléphone.',
+      confirmLabel: 'Changer le rôle',
+      cancelLabel: 'Annuler',
+      destructive: nextRole === 'none',
+    });
+    if (!ok) return;
+    setBusyUid(person.uid);
+    try {
+      await setPersonRole(person, nextRole, (staff.items ?? []).some((s) => s.id === person.uid));
+      void logAudit(user, role, 'update-role', {
+        collection: 'workers', documentId: person.uid, details: { nom: person.name, role: nextRole },
+      });
+      toast.success(`${person.name} : ${ROLE_LABEL[nextRole]}`);
+    } catch {
+      toast.error("Le rôle n'a pas été changé", 'Vérifiez la connexion, puis réessayez.');
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
   return (
     <div className="space-y-6 pb-10">
       <PageHeader
@@ -148,6 +173,8 @@ export default function Tracking() {
         </div>
       ) : (
         <>
+          {!loading && <AccessRequests staff={staff.items ?? []} />}
+
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <KpiCard label="Personnes en ligne" value={count('online')} icon={Wifi} tone="success" loading={loading} />
             <KpiCard label="Appareils web" value={onlineWeb} hint="En ligne maintenant" icon={Monitor} loading={loading} />
@@ -197,6 +224,7 @@ export default function Tracking() {
                     isSelf={person.uid === user?.uid}
                     busy={busyUid === person.uid}
                     onToggle={() => void toggleAccess(person)}
+                    onRole={(next) => void changeRole(person, next)}
                   />
                 ))}
               </ul>
@@ -230,13 +258,14 @@ export default function Tracking() {
   );
 }
 
-function PersonRow({ person, now, today, isSelf, busy, onToggle }: {
+function PersonRow({ person, now, today, isSelf, busy, onToggle, onRole }: {
   person: Person;
   now: number;
   today: string;
   isSelf: boolean;
   busy: boolean;
   onToggle: () => void;
+  onRole: (role: StaffRole) => void;
 }) {
   const status = person.blocked
     ? { label: 'Accès désactivé', className: 'bg-error-soft text-error-ink' }
@@ -252,7 +281,7 @@ function PersonRow({ person, now, today, isSelf, busy, onToggle }: {
           <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs font-medium', status.className)}>{status.label}</span>
         </div>
         <p className="truncate text-sm text-muted-foreground">
-          {ROLE_LABEL[person.role] ?? 'Sans rôle'}{person.email ? ` · ${person.email}` : ''}
+          {ROLE_LABEL[person.role as StaffRole] ?? ROLE_LABEL.none}{person.email ? ` · ${person.email}` : ''}
         </p>
       </div>
 
@@ -285,11 +314,14 @@ function PersonRow({ person, now, today, isSelf, busy, onToggle }: {
       <div className="md:w-44 md:shrink-0 md:text-right">
         {isSelf ? (
           <p className="text-sm text-muted-foreground">Votre compte</p>
-        ) : person.permanent ? (
-          <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-            <ShieldCheck className="h-4 w-4" aria-hidden />Admin permanent
-          </p>
         ) : (
+          <div className="flex flex-wrap items-center gap-2 md:justify-end">
+          <RoleSelect
+            label={`Rôle de ${person.name}`}
+            value={person.role as StaffRole}
+            disabled={busy || person.blocked}
+            onChange={onRole}
+          />
           <Button
             variant="outline"
             className={cn(!person.blocked && 'text-error-ink hover:text-error-ink')}
@@ -299,6 +331,7 @@ function PersonRow({ person, now, today, isSelf, busy, onToggle }: {
           >
             {person.blocked ? "Réactiver l'accès" : "Désactiver l'accès"}
           </Button>
+          </div>
         )}
       </div>
     </li>

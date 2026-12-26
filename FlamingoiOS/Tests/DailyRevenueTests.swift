@@ -31,6 +31,14 @@ final class DailyRevenueTests: XCTestCase {
         XCTAssertEqual(result.totalM, 314_000)
     }
 
+    func testEntryOfACancelledPaymentIsDropped() {
+        let result = DailyRevenue.summary(
+            paidOrders: [],
+            entrySales: [amount("Table 9", 60)],
+            voidedTables: ["table 9"])
+        XCTAssertEqual(result.totalM, 0)
+    }
+
     func testEmptyDay() {
         XCTAssertEqual(DailyRevenue.summary(paidOrders: [], entrySales: []).totalM, 0)
     }

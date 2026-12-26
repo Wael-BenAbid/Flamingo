@@ -53,7 +53,7 @@ function getLoginErrorMessage(error: unknown): string {
 }
 
 export default function Login() {
-  const { user, role, loginWithEmailPassword, loginWithGoogle, loading, accessBlocked, logout } = useAuth();
+  const { user, role, loginWithEmailPassword, loginWithGoogle, loading, accessBlocked, accessUnknown, logout } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -120,21 +120,18 @@ export default function Login() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
         <Card className="w-full max-w-[520px] border border-black/5 shadow-xl">
           <CardHeader className="space-y-3">
-            <CardTitle className="text-2xl">Profil connecté, mais rôle manquant</CardTitle>
-            <CardDescription>
-              Votre compte est bien authentifié, mais l’application n’a trouvé aucun rôle exploitable dans le profil `workers`.
-            </CardDescription>
+            <CardTitle className="text-2xl">
+              {accessUnknown ? 'Rôle non vérifié' : 'En attente du propriétaire'}
+            </CardTitle>
+            <CardDescription>Connecté avec {user.email || 'votre compte'}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4 text-sm text-slate-600">
-            <p>
-              Vérifiez que le compte possède bien un document Firestore dans `workers` avec un champ `role`
-              ou `category` renseigné sur une valeur métier valide comme `cuisine`, `serveur` ou `responsable`.
-            </p>
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
-              En attendant, vous pouvez vous déconnecter puis réessayer avec le bon profil.
-            </div>
+          <CardContent className="text-sm text-slate-600" role="status">
+            {accessUnknown
+              ? 'La connexion est trop faible pour lire votre rôle. Vérifiez le réseau, puis réessayez.'
+              : "Votre demande d'accès est envoyée. Le propriétaire doit l'accepter et choisir votre rôle : cette page s'ouvrira alors toute seule."}
           </CardContent>
           <CardFooter className="justify-end gap-3">
+            {accessUnknown && <Button type="button" onClick={() => window.location.reload()}>Réessayer</Button>}
             <Button
               type="button"
               variant="outline"

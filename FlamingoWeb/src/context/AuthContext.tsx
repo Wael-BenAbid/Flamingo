@@ -8,10 +8,10 @@ import {
   signInWithEmailAndPassword,
   signOut
 } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { auth, db } from '../lib/firebase';
+import { auth } from '../lib/firebase';
+import { requestAccess, resolveAccess, watchAccess } from '../lib/access';
 import { closeDevice, registerSession, reportDevice, watchBlocked } from '../lib/deviceSession';
-import { isAdminEmail, USER_ROLES, type StaffRole } from '../../shared/constants';
+import { USER_ROLES, type StaffRole } from '../../shared/constants';
 
 export type UserRole = StaffRole;
 
@@ -26,6 +26,10 @@ interface AuthContextType {
   user: User | null;
   cachedPhotoURL: string | null;
   role: UserRole;
+  /** Alone accepts new people, gives roles and sees the tracking page. */
+  isOwner: boolean;
+  /** The role could not be read (no connection): the person may still have one. */
+  accessUnknown: boolean;
   loading: boolean;
   /** An administrator turned this account off; shown on the login page. */
   accessBlocked: boolean;
@@ -57,111 +61,12 @@ function setCachedProfile(profile: CachedUserProfile): void {
   }
 }
 
-function normalizeRoleCandidate(value: unknown): UserRole | null {
-  if (typeof value !== 'string') {
-    return null;
-  }
-
-  const normalized = value
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/\s+/g, '_')
-    .replace(/-/g, '_');
-
-  // Système 5 rôles — correspondance directe
-  switch (normalized) {
-    case USER_ROLES.ADMIN:       return USER_ROLES.ADMIN;
-    case USER_ROLES.RESPONSABLE: return USER_ROLES.RESPONSABLE;
-    case USER_ROLES.CUISINIER:   return USER_ROLES.CUISINIER;
-    case USER_ROLES.BARMAN:      return USER_ROLES.BARMAN;
-    case USER_ROLES.SERVEUR:     return USER_ROLES.SERVEUR;
-    case USER_ROLES.NONE:        return USER_ROLES.NONE;
-  }
-
-  // Migration automatique : anciens rôles → nouveaux équivalents
-  if (['administrator', 'administrateur'].includes(normalized))
-    return USER_ROLES.ADMIN;
-  if (['manager', 'gerant'].includes(normalized))
-    return USER_ROLES.RESPONSABLE;
-  // cuisine → cuisinier
-  if (['cuisine', 'chef_cuisinier', 'chef_cuisiner', 'chef_cuisine',
-       'cook', 'kitchen', 'cuisiners'].includes(normalized))
-    return USER_ROLES.CUISINIER;
-  // barman aliases
-  if (['bar', 'barmaid', 'bartender'].includes(normalized))
-    return USER_ROLES.BARMAN;
-  // chef_serveur, securite, nettoyage, employee → serveur
-  if (['server', 'waiter', 'garcon',
-       'chef_serveur', 'chef_serveur_', 'chef_serveurs',
-       'securite', 'security', 'garde',
-       'nettoyage', 'cleaning', 'menage',
-       'employee', 'employe', 'staff'].includes(normalized))
-    return USER_ROLES.SERVEUR;
-
-  return null;
-}
-
-function resolveRoleFromProfile(profile: Record<string, unknown> | null | undefined): UserRole | null {
-  if (!profile) {
-    return null;
-  }
-
-  const roleFromField = normalizeRoleCandidate(profile.role);
-  if (roleFromField) {
-    return roleFromField;
-  }
-
-  const roleFromCategory = normalizeRoleCandidate(profile.category);
-  if (roleFromCategory) {
-    return roleFromCategory;
-  }
-
-  return USER_ROLES.NONE;
-}
-
-async function resolveUserRole(user: User): Promise<UserRole> {
-  if (isAdminEmail(user.email)) {
-    return USER_ROLES.ADMIN;
-  }
-
-  try {
-    const tokenResult = await user.getIdTokenResult(true);
-    const roleFromClaim = normalizeRoleCandidate(tokenResult.claims.role);
-    if (roleFromClaim && roleFromClaim !== USER_ROLES.NONE) {
-      return roleFromClaim;
-    }
-  } catch {
-    // Keep falling through to Firestore lookup.
-  }
-
-  // Check admin collection (singular) — document ID = UID
-  try {
-    const adminDoc = await getDoc(doc(db, 'admin', user.uid));
-    if (adminDoc.exists()) {
-      return USER_ROLES.ADMIN;
-    }
-  } catch {
-    // Keep falling through.
-  }
-
-  try {
-    const workerDoc = await getDoc(doc(db, 'workers', user.uid));
-    if (workerDoc.exists()) {
-      return resolveRoleFromProfile(workerDoc.data()) || USER_ROLES.NONE;
-    }
-  } catch {
-    // Keep falling through to NONE.
-  }
-
-  return USER_ROLES.NONE;
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [cachedPhotoURL, setCachedPhotoURL] = useState<string | null>(getCachedProfile()?.photoURL || null);
   const [role, setRole] = useState<UserRole>('none');
+  const [isOwner, setIsOwner] = useState(false);
+  const [accessUnknown, setAccessUnknown] = useState(false);
   const [loading, setLoading] = useState(true);
   const [accessBlocked, setAccessBlocked] = useState(false);
 
@@ -177,6 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!nextUser) {
           setUser(null);
           setRole(USER_ROLES.NONE);
+          setIsOwner(false);
           setCachedPhotoURL(null);
           localStorage.removeItem(PROFILE_CACHE_KEY);
           if (isMounted && requestId === activeRequestId) {
@@ -197,14 +103,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCachedProfile(profileCache);
         setCachedPhotoURL(nextUser.photoURL);
         setRole(USER_ROLES.NONE);
+        setIsOwner(false);
+        setAccessUnknown(false);
 
         try {
           await registerSession(nextUser);
-          const resolvedRole = await resolveUserRole(nextUser);
+          const access = await resolveAccess(nextUser.uid);
           if (!isMounted || requestId !== activeRequestId) {
             return;
           }
-          setRole(resolvedRole);
+          setRole(access.role);
+          setIsOwner(access.isOwner);
+          setAccessUnknown(access.unknown);
         } finally {
           if (isMounted && requestId === activeRequestId) {
             setLoading(false);
@@ -229,8 +139,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, [user]);
 
+  // The owner may accept this person, or change the role, while the page is open.
   useEffect(() => {
-    if (!user || loading) return;
+    if (!user || loading || isOwner) return;
+    return watchAccess(user.uid, (nextRole) => {
+      setRole(nextRole);
+      setAccessUnknown(false);
+    });
+  }, [user, loading, isOwner]);
+
+  useEffect(() => {
+    if (!user || loading || accessUnknown || role !== USER_ROLES.NONE) return;
+    void requestAccess(user);
+  }, [user, loading, accessUnknown, role]);
+
+  useEffect(() => {
+    if (!user || loading || role === USER_ROLES.NONE) return;
     return reportDevice(user, role);
   }, [user, role, loading]);
 
@@ -257,7 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, cachedPhotoURL, role, loading, accessBlocked, login, loginWithGoogle, loginWithEmailPassword, logout }}>
+    <AuthContext.Provider value={{ user, cachedPhotoURL, role, isOwner, accessUnknown, loading, accessBlocked, login, loginWithGoogle, loginWithEmailPassword, logout }}>
       {children}
     </AuthContext.Provider>
   );

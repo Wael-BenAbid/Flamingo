@@ -2,8 +2,6 @@ package com.example.flamingoandroid
 
 import com.example.flamingoandroid.data.repository.AuthRepository
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -12,31 +10,6 @@ import org.junit.Test
  * Run with: ./gradlew test
  */
 class RoleResolutionTest {
-
-    private val repo = AuthRepository()
-
-
-    // ── Admin email whitelist ──────────────────────────────────────────
-
-    @Test
-    fun `admin emails are recognised`() {
-        assertTrue(AuthRepository.ADMIN_EMAILS.contains("waelbenabid1@gmail.com"))
-        assertTrue(AuthRepository.ADMIN_EMAILS.contains("abidos.games@gmail.com"))
-    }
-
-    @Test
-    fun `isAdminEmail is case-insensitive`() {
-        assertTrue(repo.isAdminEmail("WAELBENABID1@GMAIL.COM"))
-        assertTrue(repo.isAdminEmail("waelbenabid1@gmail.com"))
-        assertTrue(repo.isAdminEmail("  waelbenabid1@gmail.com  "))
-    }
-
-    @Test
-    fun `non-admin email is rejected`() {
-        assertFalse(repo.isAdminEmail("random@example.com"))
-        assertFalse(repo.isAdminEmail(null))
-        assertFalse(repo.isAdminEmail(""))
-    }
 
     // ── Normalisation des rôles (AuthRepository.normalizeRole) ─────────
 
