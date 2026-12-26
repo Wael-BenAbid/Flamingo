@@ -216,7 +216,16 @@ const walkIn = (id) => [
 const session = (who, platform, build) => commit(who.token, set(`app_sessions/${who.session}`, { uid: who.uid, platform, build, at: NOW }));
 await yes('propriétaire refuse les anciennes versions', commit(owner.token,
   set('app_access/mobile', { enabled: true, android: 4, ios: 3, updatedAt: NOW })));
-await yes('propriétaire sans version enregistrée', get(owner.token, 'table_orders'));
+await no('propriétaire sans version enregistrée', get(owner.token, 'table_orders'));
+await no('admin sans version enregistrée', get(admin.token, 'table_orders'));
+await yes('propriétaire avec une ancienne version', session(owner, 'android', 3));
+await no('propriétaire avec une ancienne version lit les commandes', get(owner.token, 'table_orders'));
+await yes('propriétaire bloqué change quand même le réglage', commit(owner.token,
+  set('app_access/mobile', { enabled: true, android: 4, ios: 3, updatedAt: NOW })));
+await yes('propriétaire sur le site', session(owner, 'web', 0));
+await yes('propriétaire sur le site lit les commandes', get(owner.token, 'table_orders'));
+await yes('admin avec une ancienne version', session(admin, 'android', 3));
+await no('admin avec une ancienne version lit les commandes', get(admin.token, 'table_orders'));
 await no('ancienne application sans version', get(waiter.token, 'table_orders'));
 await yes('ancienne version enregistrée', session(waiter, 'android', 3));
 await no('ancienne version lit les commandes', get(waiter.token, 'table_orders'));
