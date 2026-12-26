@@ -1,4 +1,4 @@
-import * as admin from 'firebase-admin';
+import { getFirestore } from 'firebase-admin/firestore';
 
 export interface ValidatedItem {
   item_id: string;
@@ -32,7 +32,7 @@ export async function validatePaymentPrices(
       continue;
     }
 
-    const menuItemSnap = await admin.firestore().collection('menu_items').doc(item.item_id).get();
+    const menuItemSnap = await getFirestore().collection('menu_items').doc(item.item_id).get();
     if (!menuItemSnap.exists) {
       errors.push(`Article introuvable dans le menu: ${item.name} (${item.item_id})`);
       continue;

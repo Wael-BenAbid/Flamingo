@@ -1,8 +1,8 @@
-import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
+import * as functions from 'firebase-functions/v1';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { assertStaffRole } from '../../config/admin';
 
-const db = admin.firestore();
+const db = getFirestore();
 
 export const voidPayment = functions.https.onCall(async (data, context) => {
   assertStaffRole(context, ['responsable', 'admin']);
@@ -13,7 +13,7 @@ export const voidPayment = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('invalid-argument', 'Order ID ou Reservation ID requis');
   }
 
-  const now = admin.firestore.FieldValue.serverTimestamp();
+  const now = FieldValue.serverTimestamp();
   const batch = db.batch();
 
   if (orderId) {

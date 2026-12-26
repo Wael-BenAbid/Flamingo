@@ -10,6 +10,9 @@ export default defineConfig({
     },
   },
   build: {
+    // Older staff phones and tablets: Vite 8 would otherwise drop them.
+    target: ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14'],
+    cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari14'],
     rollupOptions: {
       output: {
         // Long-lived vendor chunks: a new deploy of the app code doesn't make

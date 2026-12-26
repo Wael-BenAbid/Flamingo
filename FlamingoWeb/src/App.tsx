@@ -77,7 +77,7 @@ function FeatureGate({ feature, children }: { feature: StaffFeature; children: R
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
 

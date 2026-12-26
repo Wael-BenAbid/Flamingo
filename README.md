@@ -11,7 +11,7 @@ PROJET FLAMINGO/
 ├── FlamingoAndroid/          Kotlin + Jetpack Compose   (Android)
 ├── FlamingoiOS/              Swift + SwiftUI             (iOS)
 ├── FlamingoWeb/              React 18 + TypeScript + Vite (Web / Panel admin)
-├── functions/             Cloud Functions Node 18
+├── functions/             Cloud Functions Node 22
 ├── firestore.rules        Règles de sécurité Firestore
 └── firebase.json          Configuration Firebase CLI
 ```
@@ -26,7 +26,7 @@ PROJET FLAMINGO/
 
 | Outil | Version minimale |
 |---|---|
-| Node.js | 18 |
+| Node.js | 22 |
 | Java | 17 |
 | Android Studio | Giraffe (2022.3) |
 | Xcode | 15 |

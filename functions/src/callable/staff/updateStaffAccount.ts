@@ -1,5 +1,6 @@
-import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
+import * as functions from 'firebase-functions/v1';
+import { getAuth } from 'firebase-admin/auth';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { assertOwner } from '../../config/admin';
 import { resolveStaffRole } from '../../utils/roleUtils';
 import { mapErrorToHttpsError } from '../../utils/errors';
@@ -17,17 +18,17 @@ async function updateStaffAccountCore(data: any) {
   if (typeof password === 'string' && password.trim()) authUpdate.password = password.trim();
 
   try {
-    const workerSnapshot = await admin.firestore().collection('workers').where('uid', '==', uid).limit(1).get();
+    const workerSnapshot = await getFirestore().collection('workers').where('uid', '==', uid).limit(1).get();
     const workerDoc = workerSnapshot.docs[0];
     const existingWorker = workerDoc ? workerDoc.data() : null;
     const resolvedRole = resolveStaffRole({ role, category }, existingWorker && existingWorker.role);
 
     if (Object.keys(authUpdate).length > 0) {
-      await admin.auth().updateUser(uid, authUpdate);
+      await getAuth().updateUser(uid, authUpdate);
     }
 
     if (resolvedRole) {
-      await admin.auth().setCustomUserClaims(uid, { role: resolvedRole });
+      await getAuth().setCustomUserClaims(uid, { role: resolvedRole });
     }
 
     if (workerDoc) {
@@ -37,17 +38,17 @@ async function updateStaffAccountCore(data: any) {
         fullName: displayName || null,
         category: typeof category === 'string' ? category : existingWorker?.category || null,
         role: resolvedRole,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
         active: true,
       }, { merge: true });
     } else {
-      await admin.firestore().collection('workers').doc(uid).set({
+      await getFirestore().collection('workers').doc(uid).set({
         uid,
         email: email || null,
         fullName: displayName || null,
         category: typeof category === 'string' ? category : null,
         role: resolvedRole,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
         active: true,
       }, { merge: true });
     }

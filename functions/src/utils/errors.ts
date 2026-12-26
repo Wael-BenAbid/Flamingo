@@ -1,4 +1,4 @@
-import * as functions from 'firebase-functions';
+import * as functions from 'firebase-functions/v1';
 
 export function mapErrorToHttpsError(error: unknown): functions.https.HttpsError {
   if (error instanceof functions.https.HttpsError) {

@@ -1,4 +1,4 @@
-import * as admin from 'firebase-admin';
+import { Timestamp } from 'firebase-admin/firestore';
 
 export interface ValidationError {
   field: string;
@@ -81,12 +81,12 @@ export function validateDateString(dateString: string, fieldName: string): Valid
   return null;
 }
 
-export function validateTimestamp(timestamp: admin.firestore.Timestamp | null, fieldName: string): ValidationError | null {
+export function validateTimestamp(timestamp: Timestamp | null, fieldName: string): ValidationError | null {
   if (!timestamp) {
     return { field: fieldName, message: `${fieldName} est requis` };
   }
   
-  if (!(timestamp instanceof admin.firestore.Timestamp)) {
+  if (!(timestamp instanceof Timestamp)) {
     return { field: fieldName, message: `${fieldName} doit être un Timestamp Firestore` };
   }
   
