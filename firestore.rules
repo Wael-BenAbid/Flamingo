@@ -279,9 +279,10 @@ service cloud.firestore {
       allow create, update: if isOwner() && isValidId(userId) && userId != request.auth.uid;
     }
 
-    // Which mobile versions may work. Readable by a refused app, so it can explain why.
+    // Which mobile versions may work. Readable without signing in: an old
+    // app must say so before anyone tries to connect.
     match /app_access/mobile {
-      allow get: if request.auth != null;
+      allow get: if true;
       allow create, update: if isOwner() &&
         incoming().keys().hasOnly(['enabled', 'android', 'ios', 'updatedAt']) &&
         incoming().enabled is bool &&

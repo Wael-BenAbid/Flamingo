@@ -24,6 +24,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -54,10 +57,17 @@ object DeviceSession : Application.ActivityLifecycleCallbacks {
     private var user: FirebaseUser? = null
     private var role: String? = null
     private var visibleActivities = 0
+    private var visible: Activity? = null
     private var reporting: Job? = null
     private val listeners = mutableListOf<ListenerRegistration>()
     private var connected = false
     private var refused = false
+
+    private val _versionRefused = MutableStateFlow(false)
+
+    /** This version is older than the one the owner requires; known even without signing in. */
+    val versionRefused: StateFlow<Boolean> = _versionRefused.asStateFlow()
+    private var versionListener: ListenerRegistration? = null
 
     /** Why the session was closed, until the welcome screen shows it. */
     private var closedMessage: Int? = null
@@ -70,6 +80,37 @@ object DeviceSession : Application.ActivityLifecycleCallbacks {
         }
         application.registerActivityLifecycleCallbacks(this)
         FirebaseAuth.getInstance().addAuthStateListener { onUser(it.currentUser) }
+    }
+
+    /** Refused to everyone, signed in or not; the owner undoes a mistake from the website. */
+    private fun watchVersion() {
+        if (versionListener != null) return
+        versionListener = FirebaseFirestore.getInstance().collection("app_access").document("mobile")
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                if (error != null) {
+                    // The listener is finished: the next screen or sign-in starts another one.
+                    versionListener = null
+                    return@addSnapshotListener
+                }
+                if (snapshot == null) return@addSnapshotListener
+                // The phone's own copy counts too: a refused version stays refused offline.
+                val refused = snapshot.getBoolean("enabled") == true &&
+                    BuildConfig.VERSION_CODE < (snapshot.getLong("android") ?: 0)
+                _versionRefused.value = refused
+                if (!refused) return@addSnapshotListener
+                // That copy may be older than a change: only the server closes the session.
+                if (user != null && !snapshot.metadata.isFromCache) FirebaseAuth.getInstance().signOut()
+                visible?.let(::leaveWhenRefused)
+            }
+    }
+
+    /** The welcome screen is the only one left: it explains and offers no sign-in. */
+    private fun leaveWhenRefused(activity: Activity) {
+        if (activity is MainActivity) return
+        activity.startActivity(
+            Intent(activity, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
     }
 
     /**
@@ -137,15 +178,7 @@ object DeviceSession : Application.ActivityLifecycleCallbacks {
                     closeSession(R.string.access_turned_off)
                 }
             }
-        listeners += db.collection("app_access").document("mobile")
-            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, _ ->
-                if (snapshot == null || snapshot.metadata.isFromCache) return@addSnapshotListener
-                val minimum = snapshot.getLong("android") ?: 0
-                // Refused to everyone; the owner undoes a mistake from the website.
-                if (snapshot.getBoolean("enabled") == true && BuildConfig.VERSION_CODE < minimum) {
-                    closeSession(R.string.version_refused)
-                }
-            }
+        watchVersion()
         if (visibleActivities > 0) startReporting()
     }
 
@@ -207,12 +240,19 @@ object DeviceSession : Application.ActivityLifecycleCallbacks {
 
     override fun onActivityStarted(activity: Activity) {
         visibleActivities++
+        visible = activity
+        watchVersion()
+        if (versionRefused.value) {
+            leaveWhenRefused(activity)
+            return
+        }
         // Turned off while the app was in the background, where no screen can be opened.
         closedMessage?.let(::showWelcome) ?: startReporting()
     }
 
     override fun onActivityStopped(activity: Activity) {
         visibleActivities--
+        if (visible === activity) visible = null
         if (visibleActivities == 0) reporting?.cancel()
     }
 

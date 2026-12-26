@@ -27,7 +27,7 @@
     <string name="access_turned_off">Votre accès a été désactivé. Contactez un administrateur.</string>
     <string name="access_requested">Demande envoyée. Le propriétaire doit l\'accepter et choisir votre rôle. Reconnectez-vous ensuite.</string>
     <string name="access_unknown">Connexion lente. Vérifiez le réseau, puis réessayez.</string>
-    <string name="version_refused">Cette version n\'est plus acceptée. Installez la nouvelle version de Flamingo.</string>
+    <string name="version_refused">Vous êtes dans une version précédente de Flamingo (%1$s).\n\nL\'application ne marche plus. Installez la nouvelle version pour continuer.</string>
     <string name="main_status_checking">Vérification de la session existante...</string>
     <string name="admin_login_ready">Connectez-vous avec votre e-mail, mot de passe ou Google du personnel autorisé.</string>
     <string name="admin_login_checking">Vérification de votre session...</string>

@@ -242,12 +242,39 @@ struct RootView: View {
     var body: some View {
         // Pas de NavigationStack ici : chaque onglet de MainTabView a le sien.
         Group {
-            if auth.currentUser == nil {
+            if auth.versionRefused {
+                UpdateRequiredView()
+            } else if auth.currentUser == nil {
                 LoginView()
             } else {
                 MainTabView()
             }
         }
         .preferredColorScheme(.dark)
+    }
+}
+
+// MARK: – Version older than the one required by the owner
+
+struct UpdateRequiredView: View {
+    private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+
+    var body: some View {
+        ZStack {
+            Color.oceanNight.ignoresSafeArea()
+            VStack(spacing: 20) {
+                Image(systemName: "arrow.down.app.fill")
+                    .font(.system(size: 56))
+                    .foregroundColor(.warmAmber)
+                    .accessibilityHidden(true)
+                Text("Vous êtes dans une version précédente de Flamingo (\(version)).")
+                    .font(.title2.bold())
+                    .foregroundColor(.pearlWhite)
+                Text("L'application ne marche plus. Installez la nouvelle version pour continuer.")
+                    .foregroundColor(.pearlWhite)
+            }
+            .multilineTextAlignment(.center)
+            .padding(32)
+        }
     }
 }

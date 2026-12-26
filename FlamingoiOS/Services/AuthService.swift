@@ -100,6 +100,8 @@ final class AuthService: ObservableObject {
     @Published var currentRole: OceanRole = .none
     @Published var isLoading: Bool        = false
     @Published var errorMessage: String?  = nil
+    /// This version is older than the one the owner requires; known even without signing in.
+    @Published private(set) var versionRefused = false
 
     private let auth = Auth.auth()
     private let db   = Firestore.firestore()
@@ -107,6 +109,7 @@ final class AuthService: ObservableObject {
 
     // Device tracking (web "Tracking" page) and access turned off by the owner.
     private var accessListeners: [ListenerRegistration] = []
+    private var versionListener: ListenerRegistration?
     private var reportTask: Task<Void, Never>?
     private var trackedUid: String?
     private var reportRefused = false
@@ -118,6 +121,7 @@ final class AuthService: ObservableObject {
         authStateHandle = auth.addStateDidChangeListener { [weak self] _, user in
             Task { await self?.handleAuthStateChange(user: user) }
         }
+        watchVersion()
     }
 
     deinit {
@@ -160,6 +164,7 @@ final class AuthService: ObservableObject {
             isEntering = false
             isLoading = false
         }
+        watchVersion()
         // Before any screen reads data.
         await registerSession(user: user)
         guard auth.currentUser?.uid == user.uid else { return }
@@ -276,7 +281,32 @@ final class AuthService: ObservableObject {
         }
     }
 
-    /// Signs out as soon as the owner turns this account off or refuses this version.
+    /// Refused to everyone, signed in or not; the owner undoes a mistake from the website.
+    private func watchVersion() {
+        guard versionListener == nil else { return }
+        let build = self.build
+        versionListener = db.collection("app_access").document("mobile")
+            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snapshot, error in
+                if error != nil {
+                    // The listener is finished: the next sign-in starts another one.
+                    Task { @MainActor in self?.versionListener = nil }
+                    return
+                }
+                guard let snapshot else { return }
+                // The phone's own copy counts too: a refused version stays refused offline.
+                // It may be older than a change, so only the server closes the session.
+                let fromServer = !snapshot.metadata.isFromCache
+                let data = snapshot.data() ?? [:]
+                let refused = data["enabled"] as? Bool == true && build < (data["ios"] as? Int ?? 0)
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.versionRefused = refused
+                    if refused, fromServer, self.auth.currentUser != nil { self.signOut() }
+                }
+            }
+    }
+
+    /// Signs out as soon as the owner turns this account off.
     private func watchAccess(user: User) {
         let uid = user.uid
         guard trackedUid != uid else { return }
@@ -288,16 +318,6 @@ final class AuthService: ObservableObject {
                 guard let snapshot, snapshot.exists, !snapshot.metadata.isFromCache else { return }
                 Task { @MainActor in
                     self?.closeSession(uid: uid, message: "Votre accès a été désactivé. Contactez un administrateur.")
-                }
-            })
-        let build = self.build
-        accessListeners.append(db.collection("app_access").document("mobile")
-            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snapshot, _ in
-                guard let snapshot, !snapshot.metadata.isFromCache, let data = snapshot.data(),
-                      data["enabled"] as? Bool == true, build < (data["ios"] as? Int ?? 0) else { return }
-                Task { @MainActor in
-                    // Refused to everyone; the owner undoes a mistake from the website.
-                    self?.closeSession(uid: uid, message: "Cette version n'est plus acceptée. Installez la nouvelle version de Flamingo.")
                 }
             })
     }
