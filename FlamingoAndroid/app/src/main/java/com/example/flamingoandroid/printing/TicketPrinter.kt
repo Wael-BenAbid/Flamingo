@@ -39,6 +39,8 @@ object TicketPrinter {
     private const val KEY_ADDRESS = "address"
     private const val KEY_PAPER = "paper"
     private const val ANDROID_PRINTING = "android"
+    /** The kitchen's network printer, set on the kitchen page of this device. */
+    private const val KITCHEN_PRINTER = "kitchen"
     private val SERIAL_PORT: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private val busy = Mutex()
 
@@ -47,7 +49,7 @@ object TicketPrinter {
         when (val address = prefs(activity).getString(KEY_ADDRESS, null)) {
             null -> choosePrinter(activity) { print(activity, jobName, tickets) }
             ANDROID_PRINTING -> printWithAndroid(activity, jobName, tickets)
-            else -> printWithBluetooth(activity, address, jobName, tickets)
+            else -> printDirectly(activity, address, jobName, tickets)
         }
     }
 
@@ -68,11 +70,14 @@ object TicketPrinter {
         val adapter = activity.getSystemService(BluetoothManager::class.java)?.adapter
         val devices: List<BluetoothDevice> =
             if (adapter?.isEnabled == true) adapter.bondedDevices.orEmpty().sortedBy { it.name.orEmpty() } else emptyList()
-        val labels = devices.map { it.name ?: it.address } + "Impression Android (Wi-Fi ou PDF)"
+        val kitchen = KitchenStation.settings.value.address.isNotEmpty()
+        val addresses = devices.map { it.address } + listOfNotNull(KITCHEN_PRINTER.takeIf { kitchen }) + ANDROID_PRINTING
+        val labels = devices.map { it.name ?: it.address } +
+            listOfNotNull("Imprimante Wi-Fi de la cuisine".takeIf { kitchen }) + "Impression Android (Wi-Fi ou PDF)"
         MaterialAlertDialogBuilder(activity)
             .setTitle(if (devices.isEmpty()) "Aucune imprimante Bluetooth associée" else "Choisir l'imprimante")
             .setItems(labels.toTypedArray()) { _, which ->
-                choosePaper(activity, devices.getOrNull(which)?.address ?: ANDROID_PRINTING, onChosen)
+                choosePaper(activity, addresses[which], onChosen)
             }
             .setPositiveButton("Réglages Bluetooth") { _, _ ->
                 activity.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
@@ -96,8 +101,8 @@ object TicketPrinter {
             .show()
     }
 
-    private fun printWithBluetooth(activity: Activity, address: String, jobName: String, tickets: List<Ticket>) {
-        if (!hasBluetoothPermission(activity)) {
+    private fun printDirectly(activity: Activity, address: String, jobName: String, tickets: List<Ticket>) {
+        if (address != KITCHEN_PRINTER && !hasBluetoothPermission(activity)) {
             requestBluetoothPermission(activity)
             return
         }
@@ -115,7 +120,8 @@ object TicketPrinter {
             if (result.isSuccess || activity.isFinishing) return@launch
             MaterialAlertDialogBuilder(activity)
                 .setTitle("Imprimante injoignable")
-                .setMessage("Vérifiez qu'elle est allumée, chargée et proche du téléphone.")
+                .setMessage((result.exceptionOrNull() as? NetworkPrinter.NotReady)?.message
+                    ?: "Vérifiez qu'elle est allumée, chargée et proche du téléphone.")
                 .setPositiveButton("Réessayer") { _, _ -> print(activity, jobName, tickets) }
                 .setNeutralButton("Autre imprimante") { _, _ ->
                     choosePrinter(activity) { print(activity, jobName, tickets) }
@@ -127,6 +133,10 @@ object TicketPrinter {
 
     @SuppressLint("MissingPermission") // checked by the caller
     private suspend fun send(context: Context, address: String, tickets: List<ByteArray>) {
+        if (address == KITCHEN_PRINTER) {
+            NetworkPrinter.send(KitchenStation.settings.value.address, tickets.reduce(ByteArray::plus))
+            return
+        }
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
         check(adapter?.isEnabled == true) { "Bluetooth éteint" }
         adapter!!.getRemoteDevice(address).createRfcommSocketToServiceRecord(SERIAL_PORT).use { socket ->

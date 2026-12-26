@@ -42,6 +42,37 @@ object Tickets {
         }
     })
 
+    /** Automatic ticket: a new order, or only what changed in an order already printed. */
+    fun station(change: KitchenChange, station: Station): Ticket = Ticket(buildList {
+        val order = change.order
+        add(TicketLine.Text(station.label.uppercase(), centered = true, bold = true))
+        if (!change.isNew) {
+            val title = if (change.added.isEmpty()) "ANNULATION" else "MODIFICATION"
+            add(TicketLine.Text("*** $title ***", centered = true, bold = true, big = true))
+        }
+        add(TicketLine.Text(order.table_number.ifBlank { "Sans table" }, centered = true, bold = true, big = true))
+        order.created_at?.let { add(TicketLine.Row("Commande", time(it.toDate()))) }
+        order.scheduled_time?.takeIf { it.isNotBlank() }?.let { add(TicketLine.Row("A servir a", it, bold = true)) }
+        if (order.server_name.isNotBlank()) add(TicketLine.Row("Serveur", order.server_name))
+        add(TicketLine.Separator)
+        change.added.forEach {
+            add(TicketLine.Text("${if (change.isNew) "" else "+ "}${it.quantity} x ${it.name}", bold = true, big = true))
+            if (it.notes.isNotBlank()) add(TicketLine.Text("  > ${it.notes}"))
+        }
+        change.removed.forEach { add(TicketLine.Text("ANNULE ${it.quantity} x ${it.name}", bold = true, big = true)) }
+        if (order.remarque.isNotBlank()) {
+            add(TicketLine.Separator)
+            add(TicketLine.Text("Remarque : ${order.remarque}", bold = true))
+        }
+    })
+
+    fun test(station: Station, now: Date = Date()): Ticket = Ticket(buildList {
+        header("TICKET DE TEST")
+        add(TicketLine.Row("Imprimante", station.label))
+        add(TicketLine.Row("Date", time(now)))
+        add(TicketLine.Text("2 x Exemple", bold = true, big = true))
+    })
+
     /** For the client. The total is the one recorded on the order. */
     fun client(order: TableOrder): Ticket = Ticket(buildList {
         val paid = order.status == "paid"

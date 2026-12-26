@@ -176,6 +176,8 @@ fun KitchenDashboardScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            KitchenStationBar()
+
             // ── Totals (global + en attente + en préparation) ────────────
             if (filteredOrders.isNotEmpty()) {
                 if (itemTotals.isNotEmpty()) {
