@@ -1,11 +1,11 @@
-import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
+import * as functions from 'firebase-functions/v1';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { assertStaffRole } from '../../config/admin';
 import { validatePaymentPrices } from '../../services/validation/paymentValidator';
 import { validateEntryPrice } from '../../services/validation/entryValidator';
 import { validateDiscount } from '../../utils/validators';
 
-const db = admin.firestore();
+const db = getFirestore();
 
 export const validateAndProcessPayment = functions.https.onCall(async (data, context) => {
   const auth = assertStaffRole(context, ['serveur', 'responsable', 'admin']);
@@ -62,7 +62,7 @@ export const validateAndProcessPayment = functions.https.onCall(async (data, con
     throw new functions.https.HttpsError('invalid-argument', `Total final incohérent: attendu ${expectedFinalTotal.toFixed(2)}, reçu ${finalTotal.toFixed(2)}`);
   }
 
-  const now = admin.firestore.FieldValue.serverTimestamp();
+  const now = FieldValue.serverTimestamp();
   const todayStr = new Date().toISOString().split('T')[0];
   const batch = db.batch();
 

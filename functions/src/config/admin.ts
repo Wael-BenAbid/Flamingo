@@ -1,12 +1,12 @@
-import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
+import * as functions from 'firebase-functions/v1';
+import { getFirestore } from 'firebase-admin/firestore';
 
 /** Same rule as firestore.rules: the owner is the account with an owners/{uid} document. */
 export async function assertOwner(context: functions.https.CallableContext): Promise<string> {
   if (!context.auth) {
     throw new functions.https.HttpsError('unauthenticated', 'Authentication required');
   }
-  const owner = await admin.firestore().collection('owners').doc(context.auth.uid).get();
+  const owner = await getFirestore().collection('owners').doc(context.auth.uid).get();
   if (!owner.exists) {
     throw new functions.https.HttpsError('permission-denied', 'Only the owner manages staff accounts');
   }

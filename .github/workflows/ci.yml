@@ -9,7 +9,7 @@ on:
     branches: [main, develop]
 
 env:
-  NODE_VERSION: '20.x'
+  NODE_VERSION: '22.x'
   JAVA_VERSION: '17'
   GRADLE_VERSION: '9.4.1'
 

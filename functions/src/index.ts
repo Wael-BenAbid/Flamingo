@@ -1,6 +1,6 @@
-import * as admin from 'firebase-admin';
+import { initializeApp } from 'firebase-admin/app';
 
-admin.initializeApp();
+initializeApp();
 
 // Import and export callable functions
 export { createStaffAccount } from './callable/staff/createStaffAccount';

@@ -1,4 +1,4 @@
-import * as admin from 'firebase-admin';
+import { QuerySnapshot, getFirestore } from 'firebase-admin/firestore';
 
 export interface EntryValidationResult {
   errors: string[];
@@ -12,14 +12,14 @@ export async function validateEntryPrice(
   adultPrice: number,
   childPrice: number
 ): Promise<{ errors: string[]; position: any }> {
-  let positionSnap: admin.firestore.QuerySnapshot | null = null;
+  let positionSnap: QuerySnapshot | null = null;
 
   const parts = tableLabel.split(' ');
   if (parts.length >= 2) {
     const positionType = parts.slice(0, -1).join(' ');
     const countStr = parts[parts.length - 1];
     const count = countStr ? parseInt(countStr, 10) : 1;
-    positionSnap = await admin.firestore()
+    positionSnap = await getFirestore()
       .collection('positions')
       .where('type', '==', positionType)
       .where('count', '>=', count || 1)

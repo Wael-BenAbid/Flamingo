@@ -1,7 +1,7 @@
-import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
+import * as functions from 'firebase-functions/v1';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 
-const db = admin.firestore();
+const db = getFirestore();
 
 export const onWorkerCreated = functions.firestore
   .document('workers/{workerId}')
@@ -21,7 +21,7 @@ export const onWorkerCreated = functions.firestore
       workerId: workerData.uid,
       date: today,
       status: 'off',
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
     });
 
     // Create initial attendance_months document
@@ -35,7 +35,7 @@ export const onWorkerCreated = functions.firestore
       days: {
         [today.substring(8)]: 'off',
       },
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
 
     console.log(`Worker ${workerData.fullName} created with initial attendance records`);

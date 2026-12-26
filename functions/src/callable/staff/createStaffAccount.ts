@@ -1,5 +1,6 @@
-import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
+import * as functions from 'firebase-functions/v1';
+import { getAuth } from 'firebase-admin/auth';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { assertOwner } from '../../config/admin';
 import { resolveStaffRole } from '../../utils/roleUtils';
 import { generateTemporaryPassword } from '../../utils/passwordUtils';
@@ -19,24 +20,24 @@ async function createStaffAccountCore(data: any, createdByUid: string) {
   try {
     const resolvedRole = resolveStaffRole({ role, category }, 'none');
 
-    const userRecord = await admin.auth().createUser({
+    const userRecord = await getAuth().createUser({
       email: email.trim(),
       password,
       displayName: typeof displayName === 'string' ? displayName.trim() : undefined,
       emailVerified: false,
     });
 
-    await admin.auth().setCustomUserClaims(userRecord.uid, { role: resolvedRole });
+    await getAuth().setCustomUserClaims(userRecord.uid, { role: resolvedRole });
 
-    await admin.firestore().collection('workers').doc(userRecord.uid).set({
+    await getFirestore().collection('workers').doc(userRecord.uid).set({
       uid: userRecord.uid,
       email: email.trim(),
       fullName: typeof displayName === 'string' ? displayName.trim() : null,
       category: typeof category === 'string' ? category : null,
       role: resolvedRole,
       active: true,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
       createdBy: createdByUid || null,
     });
 
