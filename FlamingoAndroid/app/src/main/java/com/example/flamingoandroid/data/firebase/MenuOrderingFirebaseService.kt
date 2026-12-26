@@ -143,6 +143,29 @@ class MenuOrderingFirebaseService {
         awaitClose { registration.remove() }
     }
 
+    /**
+     * Every recent order whatever its status, for the automatic kitchen tickets: a cancelled
+     * order must be announced too. Goes back 6 hours so that midnight does not hide the evening.
+     */
+    fun observeStationOrders(): Flow<List<TableOrder>> = callbackFlow {
+        val sixHoursAgo = Timestamp(java.util.Date(System.currentTimeMillis() - 6 * 3_600_000L))
+        val registration = db.collection("table_orders")
+            .whereGreaterThanOrEqualTo("created_at", minOf(startOfTodayTimestamp(), sixHoursAgo))
+            .orderBy("created_at")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                trySend(snapshot?.documents.orEmpty().mapNotNull { doc ->
+                    // One malformed order must not stop the printer.
+                    runCatching { doc.toObject(TableOrder::class.java)?.copy(id = doc.id) }.getOrNull()
+                })
+            }
+
+        awaitClose { registration.remove() }
+    }
+
     suspend fun updateAppConfig(totalTablesCount: Int): Result<Unit> = try {
         db.collection("settings")
             .document("app_config")
