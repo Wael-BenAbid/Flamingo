@@ -63,7 +63,10 @@ test("le propriétaire rend la mise à jour de l'application obligatoire", async
   await expect(page.getByText(`avant la version ${latest}`)).toBeVisible()
   await page.getByRole('button', { name: 'Bloquer', exact: true }).click()
   await expect(lock).toBeChecked()
-  await page.reload()
+  // The website keeps working for the owner, who can undo the setting.
+  await page.goto('/workers')
+  await expect(page.getByText('Nadia Ben Salah').first()).toBeVisible({ timeout: 20_000 })
+  await page.goto('/settings')
   await expect(lock).toBeChecked()
   await lock.click()
   await expect(lock).not.toBeChecked()

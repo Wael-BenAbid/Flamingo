@@ -296,9 +296,8 @@ final class AuthService: ObservableObject {
                 guard let snapshot, !snapshot.metadata.isFromCache, let data = snapshot.data(),
                       data["enabled"] as? Bool == true, build < (data["ios"] as? Int ?? 0) else { return }
                 Task { @MainActor in
-                    // Never refused to the owner, who must be able to undo a mistake.
-                    guard let self, await !self.readAccess("owners", uid: uid).exists else { return }
-                    self.closeSession(uid: uid, message: "Cette version n'est plus acceptée. Installez la nouvelle version de Flamingo.")
+                    // Refused to everyone; the owner undoes a mistake from the website.
+                    self?.closeSession(uid: uid, message: "Cette version n'est plus acceptée. Installez la nouvelle version de Flamingo.")
                 }
             })
     }

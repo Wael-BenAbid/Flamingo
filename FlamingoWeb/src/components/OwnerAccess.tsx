@@ -77,7 +77,7 @@ export function OwnerAccess() {
     if (enabled) {
       const ok = await confirmAction({
         title: "Bloquer les anciennes versions de l'application ?",
-        description: `Flamingo ne marchera plus sur les téléphones Android avant la version ${versionName('android', android)}, ni sur les iPhone avant la version ${versionName('ios', ios)}, tant que l'application n'est pas mise à jour. Installez d'abord la nouvelle version sur les téléphones de l'équipe.`,
+        description: `Flamingo ne marchera plus sur les téléphones Android avant la version ${versionName('android', android)}, ni sur les iPhone avant la version ${versionName('ios', ios)}, tant que l'application n'est pas mise à jour. Tous les comptes sont concernés, même le vôtre. Installez d'abord la nouvelle version sur tous les téléphones.`,
         confirmLabel: 'Bloquer',
         cancelLabel: 'Annuler',
         destructive: true,
@@ -114,7 +114,7 @@ export function OwnerAccess() {
             <div>
               <Label htmlFor="block-old-versions" className="text-base font-semibold">Mise à jour de l'application obligatoire</Label>
               <p className="mt-1 text-sm text-muted-foreground">
-                Sans la version minimum de Flamingo, l'application ne marche plus : elle demande d'installer la nouvelle version. Le site web et votre compte restent toujours ouverts.
+                Sans la version minimum de Flamingo, l'application ne marche plus : elle demande d'installer la nouvelle version. Tous les comptes sont concernés, même les administrateurs et le vôtre. Le site web reste toujours ouvert.
               </p>
             </div>
             <Switch

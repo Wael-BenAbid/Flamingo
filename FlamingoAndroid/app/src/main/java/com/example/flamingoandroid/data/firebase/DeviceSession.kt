@@ -141,12 +141,9 @@ object DeviceSession : Application.ActivityLifecycleCallbacks {
             .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, _ ->
                 if (snapshot == null || snapshot.metadata.isFromCache) return@addSnapshotListener
                 val minimum = snapshot.getLong("android") ?: 0
-                if (snapshot.getBoolean("enabled") != true || BuildConfig.VERSION_CODE >= minimum) return@addSnapshotListener
-                scope.launch {
-                    // Never refused to the owner, who must be able to undo a mistake.
-                    if (!FirebaseService().isOwner(next) && user?.uid == next.uid) {
-                        closeSession(R.string.version_refused)
-                    }
+                // Refused to everyone; the owner undoes a mistake from the website.
+                if (snapshot.getBoolean("enabled") == true && BuildConfig.VERSION_CODE < minimum) {
+                    closeSession(R.string.version_refused)
                 }
             }
         if (visibleActivities > 0) startReporting()

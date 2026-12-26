@@ -31,7 +31,9 @@ service cloud.firestore {
     }
 
     function isSignedIn() {
-      return request.auth != null && (isOwner() || (!isBlocked() && isVersionAllowed()));
+      // An old version is refused to everyone, the owner included. The owner can still undo
+      // it from the site: app_access/mobile only asks for isOwner().
+      return request.auth != null && isVersionAllowed() && (isOwner() || !isBlocked());
     }
 
     // admin/{uid} is written by the owner only.
