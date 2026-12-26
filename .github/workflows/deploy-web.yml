@@ -48,3 +48,5 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           channelId: live
           projectId: flamingo-ea5e5
+          # Version fixée : une nouvelle version majeure a déjà bloqué la mise en ligne.
+          firebaseToolsVersion: '16'
