@@ -189,7 +189,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: '22.x' # exigé par firebase-tools 16
           cache: 'npm'
           cache-dependency-path: FlamingoWeb/package-lock.json
 
@@ -294,7 +294,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: '22.x' # exigé par firebase-tools 16
           cache: 'npm'
           cache-dependency-path: functions/package-lock.json
 
