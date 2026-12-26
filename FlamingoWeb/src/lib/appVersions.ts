@@ -11,8 +11,8 @@ export interface AppVersion {
 
 /** Oldest first. Earlier apps do not say their version: they are refused whatever the choice. */
 export const APP_VERSIONS: Record<'android' | 'ios', AppVersion[]> = {
-  android: [{ name: '1.2', build: 3 }, { name: '1.3', build: 4 }, { name: '1.4', build: 5 }],
-  ios: [{ name: '1.1', build: 2 }, { name: '1.2', build: 3 }],
+  android: [{ name: '1.2', build: 3 }, { name: '1.3', build: 4 }, { name: '1.4', build: 5 }, { name: '1.5', build: 6 }],
+  ios: [{ name: '1.1', build: 2 }, { name: '1.2', build: 3 }, { name: '1.3', build: 4 }],
 };
 
 export const latestBuild = (platform: 'android' | 'ios') => Math.max(...APP_VERSIONS[platform].map((v) => v.build));

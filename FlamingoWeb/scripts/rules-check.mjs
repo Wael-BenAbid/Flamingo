@@ -216,6 +216,9 @@ const walkIn = (id) => [
 const session = (who, platform, build) => commit(who.token, set(`app_sessions/${who.session}`, { uid: who.uid, platform, build, at: NOW }));
 await yes('propriétaire refuse les anciennes versions', commit(owner.token,
   set('app_access/mobile', { enabled: true, android: 4, ios: 3, updatedAt: NOW })));
+await yes('version minimum lue sans être connecté', get(null, 'app_access/mobile'));
+await no('version minimum changée sans être connecté', commit(null, set('app_access/mobile', { enabled: false, android: 1, ios: 1, updatedAt: NOW })));
+await no('version minimum changée par un admin', commit(admin.token, set('app_access/mobile', { enabled: false, android: 1, ios: 1, updatedAt: NOW })));
 await no('propriétaire sans version enregistrée', get(owner.token, 'table_orders'));
 await no('admin sans version enregistrée', get(admin.token, 'table_orders'));
 await yes('propriétaire avec une ancienne version', session(owner, 'android', 3));

@@ -3,6 +3,7 @@ package com.example.flamingoandroid
 import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.example.flamingoandroid.databinding.ActivityMainBinding
 import com.example.flamingoandroid.data.firebase.DeviceSession
@@ -28,13 +29,22 @@ class MainActivity : AppCompatActivity() {
             startActivity(intent)
         }
 
-        checkExistingAdminSession()
+        lifecycleScope.launch {
+            DeviceSession.versionRefused.collect { refused ->
+                binding.btnAdminLogin.isVisible = !refused
+                binding.tvMainStatus.isVisible = !refused
+                binding.tvVersionRefused.isVisible = refused
+                binding.tvVersionRefused.text = getString(R.string.version_refused, BuildConfig.VERSION_NAME)
+                if (!refused) checkExistingAdminSession()
+            }
+        }
     }
 
     private fun checkExistingAdminSession() {
         val currentUser = firebaseService.getCurrentUser() ?: run {
             binding.tvMainStatus.text = intent.getStringExtra(DeviceSession.EXTRA_MESSAGE)
                 ?: getString(R.string.main_status_ready)
+            binding.btnAdminLogin.isEnabled = true
             return
         }
 
@@ -45,8 +55,13 @@ class MainActivity : AppCompatActivity() {
             DeviceSession.register(currentUser)
             // Timeout 10s — évite le blocage infini si Firestore est injoignable
             val access = withTimeoutOrNull(10_000L) { firebaseService.getAccess(currentUser) }
+            if (DeviceSession.versionRefused.value) return@launch
             // The owner may have closed the session meanwhile.
-            if (firebaseService.getCurrentUser() == null) return@launch
+            if (firebaseService.getCurrentUser() == null) {
+                binding.btnAdminLogin.isEnabled = true
+                binding.tvMainStatus.text = getString(R.string.main_status_ready)
+                return@launch
+            }
 
             when (access) {
                 is Access.Granted -> {
