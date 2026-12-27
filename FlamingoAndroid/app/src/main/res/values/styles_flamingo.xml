@@ -48,7 +48,7 @@
 
     <style name="Widget.Flamingo.KpiCard" parent="Widget.Material3.CardView.Outlined">
         <item name="cardBackgroundColor">?attr/colorSurface</item>
-        <item name="cardCornerRadius">16dp</item>
+        <item name="cardCornerRadius">20dp</item>
         <item name="cardElevation">0dp</item>
         <item name="strokeColor">?attr/colorOutlineVariant</item>
         <item name="strokeWidth">1dp</item>
@@ -60,6 +60,21 @@
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="strokeColor">?attr/colorOutlineVariant</item>
         <item name="backgroundTint">?attr/colorSurface</item>
-        <item name="cornerRadius">12dp</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="iconTint">?attr/accentInk</item>
+        <item name="iconGravity">textStart</item>
+    </style>
+
+    <style name="Widget.Flamingo.Toggle" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingLeft">6dp</item>
+        <item name="android:paddingRight">6dp</item>
+        <item name="android:textColor">@color/toggle_text</item>
+        <item name="iconTint">@color/toggle_text</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">6dp</item>
+        <item name="iconSize">18dp</item>
+        <item name="backgroundTint">@color/toggle_fill</item>
+        <item name="strokeColor">?attr/colorOutline</item>
     </style>
 </resources>

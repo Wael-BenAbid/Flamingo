@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import com.example.flamingoandroid.presentation.theme.FlamingoColors
 import com.example.flamingoandroid.data.models.TableOrder
 import com.example.flamingoandroid.printing.Ticket
 import com.example.flamingoandroid.printing.TicketPrinter
@@ -41,15 +42,15 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 // ── Design tokens ──────────────────────────────────────────────────────────────
-private val Ocean    = Color(0xFFF7F4EF)
-private val Surface  = Color(0xFFFFFFFF)
-private val Outline  = Color(0xFFDDD5C8)
-private val Teal     = Color(0xFF1E7A60)
-private val Pearl    = Color(0xFF192F4D)
-private val Mist     = Color(0xFF5E6E82)
-private val Flamingo = Color(0xFFB4505A)
-private val Jade     = Color(0xFF1E7A60)
-private val Amber    = Color(0xFF9A6A12)
+private val Ocean get() = FlamingoColors.Background
+private val Surface get() = FlamingoColors.Card
+private val Outline get() = FlamingoColors.Line
+private val Teal get() = FlamingoColors.Success
+private val Pearl get() = FlamingoColors.Ink
+private val Mist get() = FlamingoColors.InkSoft
+private val Flamingo get() = FlamingoColors.AccentInk
+private val Jade get() = FlamingoColors.Success
+private val Amber get() = FlamingoColors.Warning
 
 private fun fmtDt(d: Double) = String.format(Locale.FRANCE, "%.2f DT", d)
 
@@ -165,7 +166,7 @@ fun DailyOrdersScreen() {
                 CircularProgressIndicator(color = Flamingo)
             }
             DailyOrdersState.Failed -> CenteredMessage("Commandes non chargées. Vérifiez la connexion et les droits du compte.") {
-                Button(onClick = { attempt++ }, colors = ButtonDefaults.buttonColors(containerColor = Pearl)) {
+                Button(onClick = { attempt++ }, colors = ButtonDefaults.buttonColors(containerColor = FlamingoColors.AccentFill, contentColor = Color.White)) {
                     Text("Réessayer")
                 }
             }

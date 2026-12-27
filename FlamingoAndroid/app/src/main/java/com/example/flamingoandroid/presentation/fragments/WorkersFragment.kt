@@ -74,11 +74,11 @@ class WorkersFragment : Fragment() {
     private var financeJob: Job? = null
 
     /** Attendance of the day; `code` is the value stored in Firestore. */
-    private enum class Presence(val code: String, val label: String, val plural: String, val color: Int, val button: Int) {
-        PRESENT("present", "Présent", "Présents", R.color.success, R.id.btnPresent),
-        HALF("half", "Demi-journée", "Demi-journées", R.color.warning, R.id.btnHalf),
-        ABSENT("absent", "Absent", "Absents", R.color.error, R.id.btnAbsent),
-        OFF("off", "Repos", "Repos", R.color.text_secondary, R.id.btnOff),
+    private enum class Presence(val code: String, val label: String, val plural: String, val color: Int, val fill: Int, val button: Int) {
+        PRESENT("present", "Présent", "Présents", R.color.success, R.color.success_fill, R.id.btnPresent),
+        HALF("half", "Demi-journée", "Demi-journées", R.color.warning, R.color.warning_fill, R.id.btnHalf),
+        ABSENT("absent", "Absent", "Absents", R.color.error, R.color.error_fill, R.id.btnAbsent),
+        OFF("off", "Repos", "Repos", R.color.text_secondary, R.color.neutral_fill, R.id.btnOff),
     }
 
     private enum class PresenceFilter(val label: String, val presence: Presence?) {
@@ -551,10 +551,10 @@ class WorkersFragment : Fragment() {
             })
         }
 
-        legendItem("Présent", R.color.success)
-        legendItem("Demi", R.color.warning)
-        legendItem("Absent", R.color.error)
-        legendItem("Repos", R.color.text_secondary)
+        legendItem("Présent", R.color.success_fill)
+        legendItem("Demi", R.color.warning_fill)
+        legendItem("Absent", R.color.error_fill)
+        legendItem("Repos", R.color.neutral_fill)
         container.addView(legend)
 
         container.addView(buildMonthCalendar(days))
@@ -580,7 +580,7 @@ class WorkersFragment : Fragment() {
                 if (isDay) {
                     background = ContextCompat.getDrawable(context, R.drawable.bg_chip_rounded)
                     ViewCompat.setBackgroundTintList(this, ColorStateList.valueOf(
-                        ContextCompat.getColor(context, presence?.color ?: R.color.surfaceVariant)))
+                        ContextCompat.getColor(context, presence?.fill ?: R.color.surfaceVariant)))
                     contentDescription = "$label : ${presence?.label ?: "non marqué"}"
                 }
                 layoutParams = GridLayout.LayoutParams().apply {

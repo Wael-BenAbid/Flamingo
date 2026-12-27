@@ -93,7 +93,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                app:cardBackgroundColor="@color/navy"
+                app:cardBackgroundColor="?attr/accentFill"
                 app:cardCornerRadius="20dp"
                 app:cardElevation="0dp"
                 app:strokeWidth="0dp">
@@ -466,9 +466,9 @@
                         android:layout_height="52dp"
                         android:layout_marginTop="8dp"
                         android:text="Ajouter une charge"
-                        android:textColor="@color/secondary"
+                        android:textColor="?attr/accentInk"
                         android:visibility="gone"
-                        app:backgroundTint="@color/secondaryContainer"
+                        app:backgroundTint="?attr/accentSoft"
                         app:cornerRadius="12dp" />
 
                 </LinearLayout>
@@ -487,7 +487,7 @@
                     android:layout_weight="1"
                     android:text="Imprimer ticket"
                     android:textColor="@color/white"
-                    app:backgroundTint="@color/navy"
+                    app:backgroundTint="?attr/accentFill"
                     app:cornerRadius="14dp" />
 
                 <com.google.android.material.button.MaterialButton

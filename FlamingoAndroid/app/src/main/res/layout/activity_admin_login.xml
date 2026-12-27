@@ -40,7 +40,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="Accès personnel sécurisé"
-                android:textColor="#DCECF4"
+                android:textColor="#E6FFFFFF"
                 android:textSize="13sp" />
         </LinearLayout>
 
@@ -49,7 +49,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
             style="@style/Widget.Material3.CardView.Elevated"
-            app:cardCornerRadius="32dp"
+            app:cardCornerRadius="28dp"
             app:cardElevation="0dp"
             app:cardBackgroundColor="?attr/colorSurface"
             app:strokeColor="?attr/colorOutlineVariant"
@@ -65,7 +65,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/login_title"
-                    android:textColor="?attr/colorPrimary"
+                    android:textColor="?attr/accentInk"
                     android:textSize="24sp"
                     android:textStyle="bold" />
 
@@ -73,41 +73,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Gérez les réservations, le stock et les équipes depuis une interface plus fluide et plus claire."
+                    android:text="Avec votre e-mail et votre mot de passe, ou avec Google."
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="14sp" />
-
-                <com.google.android.material.chip.ChipGroup
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
-                    app:singleLine="true"
-                    app:singleSelection="false">
-
-                    <com.google.android.material.chip.Chip
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Cloud"
-                        app:chipBackgroundColor="?attr/colorPrimaryContainer"
-                        app:chipCornerRadius="999dp"
-                        app:chipStrokeWidth="0dp" />
-
-                    <com.google.android.material.chip.Chip
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Sécurisé"
-                        app:chipBackgroundColor="?attr/colorSecondaryContainer"
-                        app:chipCornerRadius="999dp"
-                        app:chipStrokeWidth="0dp" />
-
-                    <com.google.android.material.chip.Chip
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Temps réel"
-                        app:chipBackgroundColor="?attr/colorTertiaryContainer"
-                        app:chipCornerRadius="999dp"
-                        app:chipStrokeWidth="0dp" />
-                </com.google.android.material.chip.ChipGroup>
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/tilEmail"
@@ -116,7 +84,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="24dp"
                     android:hint="@string/admin_login_email_hint"
-                    app:startIconDrawable="@android:drawable/ic_dialog_email"
+                    app:startIconDrawable="@drawable/ic_mail"
                     app:boxCornerRadiusBottomEnd="16dp"
                     app:boxCornerRadiusBottomStart="16dp"
                     app:boxCornerRadiusTopEnd="16dp"
@@ -137,7 +105,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:hint="@string/admin_login_password_hint"
-                    app:startIconDrawable="@android:drawable/ic_lock_idle_lock"
+                    app:startIconDrawable="@drawable/ic_lock"
                     app:passwordToggleEnabled="true"
                     app:boxCornerRadiusBottomEnd="16dp"
                     app:boxCornerRadiusBottomStart="16dp"
@@ -219,7 +187,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="@string/admin_login_ready"
+                    xmlns:tools="http://schemas.android.com/tools"
+                    android:accessibilityLiveRegion="polite"
+                    tools:text="@string/admin_login_ready"
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="14sp"
                     android:gravity="center" />

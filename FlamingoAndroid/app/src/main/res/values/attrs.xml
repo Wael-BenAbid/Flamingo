@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The colour chosen in Paramètres. -->
+    <attr name="accentFill" format="color" />
+    <attr name="accentEnd" format="color" />
+    <attr name="accentInk" format="color" />
+    <attr name="accentSoft" format="color" />
+    <attr name="accentBright" format="color" />
+</resources>

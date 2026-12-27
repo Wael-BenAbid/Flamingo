@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.multidex.MultiDex
 import com.example.flamingoandroid.data.firebase.DeviceSession
 import com.example.flamingoandroid.printing.KitchenStation
+import com.example.flamingoandroid.presentation.theme.Appearance
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
@@ -22,6 +23,7 @@ class FlamingoApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Appearance.start(this)
         if (BuildConfig.DEMO_BACKEND) useDemoBackend() else configureFirestoreOfflineCache()
         if (BuildConfig.DEBUG) Log.i("FlamingoBackend", "Firebase project: ${FirebaseApp.getInstance().options.projectId}")
         DeviceSession.start(this)

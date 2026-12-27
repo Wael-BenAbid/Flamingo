@@ -4,9 +4,9 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="8dp"
-    app:cardBackgroundColor="@android:color/white"
+    app:cardBackgroundColor="?attr/colorSurface"
     app:cardCornerRadius="18dp"
-    app:cardElevation="2dp"
+    app:cardElevation="0dp"
     app:strokeColor="@color/divider"
     app:strokeWidth="1dp">
 
@@ -64,7 +64,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Téléphone"
-                    android:textColor="@color/ocean"
+                    android:textColor="?attr/accentInk"
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -97,7 +97,7 @@
                 android:text="Arrivé"
                 android:textAllCaps="false"
                 android:textSize="11sp"
-                app:backgroundTint="@color/success"
+                app:backgroundTint="@color/success_fill"
                 app:cornerRadius="12dp"
                 android:textColor="@android:color/white" />
 
@@ -110,7 +110,7 @@
                 android:text="Absent"
                 android:textAllCaps="false"
                 android:textSize="11sp"
-                app:backgroundTint="@color/warning"
+                app:backgroundTint="@color/warning_fill"
                 app:cornerRadius="12dp"
                 android:textColor="@android:color/white" />
 
@@ -123,7 +123,7 @@
                 android:text="Annuler"
                 android:textAllCaps="false"
                 android:textSize="11sp"
-                app:backgroundTint="@color/error"
+                app:backgroundTint="@color/error_fill"
                 app:cornerRadius="12dp"
                 android:textColor="@android:color/white" />
         </LinearLayout>
