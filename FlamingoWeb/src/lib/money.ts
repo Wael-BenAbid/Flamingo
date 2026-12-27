@@ -148,3 +148,7 @@ export const ALLOWED_DISCOUNT_PERCENTS = [0, 5, 10, 15, 20] as const;
 export function isValidDiscountPercent(percent: number): boolean {
   return (ALLOWED_DISCOUNT_PERCENTS as readonly number[]).includes(percent);
 }
+
+/** An amount in DT as people read it: "540 DT", "54,50 DT". */
+export const dtText = (amount: number) =>
+  `${amount.toLocaleString('fr-FR', Number.isInteger(amount) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 3 })} DT`;

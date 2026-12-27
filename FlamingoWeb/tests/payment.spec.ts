@@ -35,12 +35,14 @@ test.describe('Payment Flow', () => {
     await page.fill('input[placeholder="Nom (optionnel)"]', 'Client E2E')
     await page.getByRole('radio', { name: '10%' }).click()
     await page.fill('textarea[placeholder^="Note interne"]', 'Test E2E paiement')
-    await page.getByRole('button', { name: 'Consommation →' }).click()
+    await page.getByRole('button', { name: 'Consommation' }).click()
 
     // Étape 2 — total visible puis paiement
     await expect(page.getByText('Total net')).toBeVisible()
     await page.getByRole('button', { name: 'Payer' }).click()
     await expect(page.getByRole('button', { name: 'Enregistré' })).toBeVisible({ timeout: 15000 })
+    await page.getByRole('dialog').getByRole('button', { name: 'Fermer' }).first().click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
   test('annulation d\'un paiement (admin / responsable)', async ({ page }) => {

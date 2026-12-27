@@ -9,3 +9,9 @@ export function localDay(date: Date = new Date()): string {
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
+
+/** Day of the service under way: an evening that goes on after midnight still belongs to the day before. */
+export const serviceDay = (now: Date = new Date()) => localDay(new Date(now.getTime() - 5 * 3_600_000));
+
+/** Midnight at the start of a day given as "yyyy-MM-dd". */
+export const startOf = (day: string) => new Date(`${day}T00:00:00`);

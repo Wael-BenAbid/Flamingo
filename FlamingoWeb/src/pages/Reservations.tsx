@@ -1,580 +1,183 @@
-import * as React from 'react';
-import { useState, useMemo } from 'react';
-import { format, startOfToday } from 'date-fns';
+import { useMemo, useState, type ReactNode } from 'react';
+import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { motion, AnimatePresence } from 'motion/react';
-import { Calendar as CalendarIcon, Plus, Search, Users, X } from 'lucide-react';
-import { useReservations, type Reservation, type ReservationFormData } from '@/hooks/useReservations';
+import { CalendarDays, CloudOff, Plus, Search } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { CountUp } from '@/components/ui/count-up';
+import { DayStepper, MonthStepper } from '@/components/ui/date-stepper';
+import { confirmAction, notSaved, toast } from '@/components/ui/feedback';
+import { Input } from '@/components/ui/input';
+import { EmptyState, PageHeader, Segmented } from '@/components/ui/page';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/AuthContext';
+import { useFirestore } from '@/hooks/useFirestore';
+import { useAreas, useReservations } from '@/hooks/useReservations';
+import { useToday } from '@/hooks/useToday';
 import { logAudit } from '@/lib/auditLogger';
-import {
-  GlassReservationCard,
-  ReservationDateHeader,
-  ReservationCardGrid,
-  cardEntrance,
-} from '@/components/ui/GlassReservationCard';
-import { Button }    from '@/components/ui/button';
-import { Input }     from '@/components/ui/input';
-import { Label }     from '@/components/ui/label';
-import { Textarea }  from '@/components/ui/textarea';
-import { Calendar }  from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle,
-  DialogTrigger, DialogFooter,
-} from '@/components/ui/dialog';
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
+import { localDay } from '@/lib/local-day';
+import { dtText } from '@/lib/money';
+import { clientName, entryPrice, isExpected, matchesClient, stateOf, type Reservation, type ReservationStatus } from '@/lib/reservations';
+import { capitalize, plural } from '@/lib/utils';
+import { USER_ROLES } from '../../shared/constants';
+import { DayBoard, type DayLoad } from './reservations/DayBoard';
+import { ReservationCard } from './reservations/ReservationCard';
+import { ReservationDialog } from './reservations/ReservationDialog';
 
+const byTime = (a: Reservation, b: Reservation) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '');
 
-// ── Page component ─────────────────────────────────────────────────────
+const Figure = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="flex min-w-0 flex-col-reverse px-2 py-3 text-center sm:px-4">
+    <dt className="text-xs text-muted-foreground">{label}</dt>
+    <dd className="truncate font-heading text-xl font-bold tabular-nums sm:text-2xl">{children}</dd>
+  </div>
+);
+
 export default function Reservations() {
   const { user, role } = useAuth();
-  const {
-    reservations, positions, isLoading,
-    normalizePhone, isValidPhone, isPastDate,
-    getOccupiedPositionNumbers, getAvailablePositionNumbers,
-    getReservationsByMonth, searchReservations,
-    createReservation, updateReservation, updateStatus, deleteReservation,
-    defaultFormData, POSITION_TYPES,
-  } = useReservations();
+  const { update, remove } = useFirestore();
+  const { reservations, unreadable } = useReservations();
+  const areas = useAreas();
+  const today = useToday();
+  const [date, setDate] = useState(() => new Date());
+  const [span, setSpan] = useState<'semaine' | 'mois'>('semaine');
+  const [search, setSearch] = useState('');
+  const [form, setForm] = useState<{ reservation: Reservation | null } | null>(null);
 
-  // ── UI state (pure presentation — no Firestore logic here) ──────────
-  const [selectedMonth,        setSelectedMonth]        = useState<Date>(startOfToday());
-  const [selectedDay,          setSelectedDay]          = useState<string | null>(format(startOfToday(), 'yyyy-MM-dd'));
-  const [search,               setSearch]               = useState('');
-  const [isDialogOpen,         setIsDialogOpen]         = useState(false);
-  const [editingId,            setEditingId]            = useState<string | null>(null);
-  const [formData,             setFormData]             = useState<Partial<ReservationFormData>>(defaultFormData);
-  const [formError,            setFormError]            = useState('');
-  const [isSubmitting,         setIsSubmitting]         = useState(false);
-
-  // ── Derived state ─────────────────────────────────────────────────
-
-  const activeGroups = getReservationsByMonth(selectedMonth, false);
-  const pastGroups   = getReservationsByMonth(selectedMonth, true);
-  const displayed    = search.trim() ? searchReservations(search) : null;
-
-  const monthResevations = [...activeGroups, ...pastGroups].flatMap((g) => g.items);
-
-  // Days that have at least one reservation (for calendar dot indicator)
-  const daysWithReservations = useMemo(
-    () => new Set(monthResevations.map((r) => r.date)),
-    [monthResevations],
-  );
-
-  // Day-filtered groups (or full month when no day selected)
-  const displayedActive = selectedDay
-    ? activeGroups.filter((g) => g.date === selectedDay)
-    : activeGroups;
-  const displayedPast = selectedDay
-    ? pastGroups.filter((g) => g.date === selectedDay)
-    : pastGroups;
-
-  // Stats change based on current filter
-  const statReservations = selectedDay
-    ? monthResevations.filter((r) => r.date === selectedDay)
-    : monthResevations;
-  const monthTotalAdults   = statReservations.reduce((s, r) => s + (r.adults || 0), 0);
-  const monthTotalChildren = statReservations.reduce((s, r) => s + (r.children || 0), 0);
-
-  const handleCalendarSelect = (d: Date | undefined) => {
-    if (!d) return;
-    setSelectedMonth(d);
-    setSelectedDay(format(d, 'yyyy-MM-dd'));
-  };
-
-  const clearDayFilter = () => setSelectedDay(null);
-
-  const selectedDate         = formData.date ?? format(startOfToday(), 'yyyy-MM-dd');
-  const selectedPositionType = formData.positionType ?? '';
-  const occupiedNumbers      = getOccupiedPositionNumbers(selectedDate, selectedPositionType, editingId);
-  const availableNumbers     = getAvailablePositionNumbers(selectedDate, selectedPositionType, editingId);
-
-  // ── Dialog helpers ────────────────────────────────────────────────
-
-  const openCreate = () => {
-    setEditingId(null);
-    setFormError('');
-    setFormData(defaultFormData);
-    setIsDialogOpen(true);
-  };
-
-  const openEdit = (res: Reservation) => {
-    setEditingId(res.id);
-    setFormError('');
-    setFormData(res);
-    setIsDialogOpen(true);
-  };
-
-  const closeDialog = () => {
-    setIsDialogOpen(false);
-    setEditingId(null);
-    setFormError('');
-  };
-
-  const patch = (delta: Partial<ReservationFormData>) =>
-    setFormData((prev) => ({ ...prev, ...delta }));
-
-  // ── Form validation + submit ──────────────────────────────────────
-
-  const handleSubmit = async () => {
-    const phone   = normalizePhone(formData.phone ?? '');
-    const adults  = Number(formData.adults ?? 0);
-    const errors: string[] = [];
-
-    if (!formData.firstName?.trim())                             errors.push('prénom');
-    if (!formData.lastName?.trim())                              errors.push('nom');
-    if (!phone)                                                  errors.push('téléphone');
-    if (phone && !isValidPhone(phone))                           errors.push('numéro valide (TN/FR/IT/DZ/LY)');
-    if (!adults || adults <= 0)                                  errors.push("nombre d'adultes");
-    if (!formData.date)                                          errors.push('date');
-    if (formData.date && isPastDate(formData.date))              errors.push('date dans le futur');
-    if (!selectedPositionType)                                   errors.push('type de position');
-    if (availableNumbers.length > 0 && !formData.positionNumber) errors.push('numéro de position');
-    if (formData.positionNumber && !availableNumbers.includes(formData.positionNumber))
-                                                                  errors.push('position non occupée');
-
-    if (errors.length > 0) {
-      setFormError(`Merci de vérifier : ${errors.join(', ')}`);
-      return;
+  const day = localDay(date);
+  // Cancelled reservations take no room.
+  const loads = useMemo(() => {
+    const map = new Map<string, DayLoad>();
+    for (const r of reservations ?? []) {
+      if (stateOf(r).value === 'cancelled') continue;
+      const load = map.get(r.date) ?? { bookings: 0, people: 0 };
+      map.set(r.date, { bookings: load.bookings + 1, people: load.people + (r.adults || 0) + (r.children || 0) });
     }
+    return map;
+  }, [reservations]);
 
-    setFormError('');
-    setIsSubmitting(true);
+  const wanted = search.trim();
+  const shown = useMemo(() => {
+    const all = reservations ?? [];
+    if (!wanted) return all.filter((r) => r.date === day).sort(byTime);
+    const found = all.filter((r) => matchesClient(r, wanted)).sort(byTime);
+    // Those to come first, then the most recent of the past ones.
+    return [...found.filter((r) => r.date >= today), ...found.filter((r) => r.date < today).reverse()].slice(0, 60);
+  }, [reservations, wanted, day, today]);
 
-    const payload: ReservationFormData = {
-      firstName:      formData.firstName!.trim(),
-      lastName:       formData.lastName!.trim(),
-      phone,
-      adults,
-      children:       Number(formData.children ?? 0),
-      date:           formData.date!,
-      time:           formData.time ?? '09:30',
-      positionType:   selectedPositionType,
-      positionNumber: formData.positionNumber ?? '',
-      status:         editingId
-        ? (reservations.find((r) => r.id === editingId)?.status ?? 'pending')
-        : 'pending',
-      notes: formData.notes ?? '',
-    };
+  const expected = shown.filter(isExpected);
+  const sum = (of: (r: Reservation) => number) => expected.reduce((total, r) => total + of(r), 0);
 
-    if (editingId) {
-      await updateReservation(editingId, payload);
-      logAudit(user, role, 'update-reservation', {
-        collection: 'reservations',
-        documentId: editingId,
-        details: { name: `${payload.firstName} ${payload.lastName}`, date: payload.date, adults: payload.adults, children: payload.children },
+  const changeStatus = async (reservation: Reservation, status: ReservationStatus) => {
+    try {
+      await update('reservations', reservation.id, { status });
+      void logAudit(user, role, `status-${status}`, {
+        collection: 'reservations', documentId: reservation.id, details: { name: clientName(reservation), status },
       });
-    } else {
-      const newId = await createReservation(payload);
-      logAudit(user, role, 'create-reservation', {
-        collection: 'reservations',
-        documentId: newId ?? undefined,
-        details: { name: `${payload.firstName} ${payload.lastName}`, date: payload.date, adults: payload.adults, children: payload.children },
-      });
+    } catch {
+      notSaved();
     }
-
-    setIsSubmitting(false);
-    closeDialog();
   };
 
-  // ── Audit-wrapped handlers ────────────────────────────────────────
-
-  const handleDeleteReservation = async (id: string) => {
-    const res = reservations.find((r) => r.id === id);
-    await deleteReservation(id);
-    logAudit(user, role, 'delete-reservation', {
-      collection: 'reservations',
-      documentId: id,
-      details: res ? { name: `${res.firstName} ${res.lastName}`, date: res.date } : undefined,
+  const deleteReservation = async (reservation: Reservation) => {
+    const name = clientName(reservation);
+    const sure = await confirmAction({
+      title: `Supprimer la réservation de ${name} ?`,
+      description: 'Elle est effacée pour toujours. Pour en garder la trace, choisissez plutôt « Annulé ».',
+      confirmLabel: 'Supprimer',
+      destructive: true,
     });
+    if (!sure) return;
+    try {
+      await remove('reservations', reservation.id);
+      void logAudit(user, role, 'delete-reservation', {
+        collection: 'reservations', documentId: reservation.id, details: { name, date: reservation.date },
+      });
+      toast.success('Réservation supprimée', name);
+    } catch {
+      notSaved();
+    }
   };
 
-  const handleUpdateStatus = async (id: string, status: Reservation['status']) => {
-    await updateStatus(id, status);
-    const res = reservations.find((r) => r.id === id);
-    logAudit(user, role, `status-${status}`, {
-      collection: 'reservations',
-      documentId: id,
-      details: res ? { name: `${res.firstName} ${res.lastName}`, status } : { status },
-    });
-  };
-
-  // ── Render ────────────────────────────────────────────────────────
+  const add = () => setForm({ reservation: null });
 
   return (
-    <div className="space-y-6">
+    <div className="stagger space-y-6">
+      <PageHeader
+        icon={CalendarDays}
+        title="Réservations"
+        description="Qui vient, quand, et à quelle place."
+        actions={<Button size="lg" className="w-full px-5 text-sm sm:w-auto" onClick={add}><Plus aria-hidden="true" />Nouvelle réservation</Button>}
+      />
 
-      {/* ── Page header ───────────────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">
-            Réservations
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground first-letter:uppercase sm:text-base">
-            {selectedDay
-              ? format(new Date(`${selectedDay}T00:00:00`), 'EEEE d MMMM yyyy', { locale: fr })
-              : format(selectedMonth, 'MMMM yyyy', { locale: fr })}
-          </p>
+      <section className="panel">
+        <div className="flex flex-col gap-3 border-b border-border/70 p-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented label="Calendrier" value={span} onChange={setSpan} options={[{ value: 'semaine', label: 'Semaine' }, { value: 'mois', label: 'Mois' }]} />
+            {span === 'semaine'
+              ? <DayStepper date={date} onChange={setDate} className="max-sm:flex-1" />
+              : <MonthStepper date={date} onChange={setDate} className="max-sm:flex-1" />}
+            {day !== today && <Button variant="ghost" onClick={() => setDate(new Date())}>Aujourd'hui</Button>}
+          </div>
+          <div className="relative w-full lg:max-w-xs">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input type="search" className="pl-10" placeholder="Nom ou téléphone…" aria-label="Rechercher une réservation" value={search} onChange={(event) => setSearch(event.target.value)} />
+          </div>
         </div>
+        {!wanted && (
+          <div className="p-3 sm:px-6 sm:py-5">
+            <DayBoard date={date} month={span === 'mois'} loads={loads} today={today} onPick={setDate} />
+          </div>
+        )}
+        {!wanted && reservations && (
+          <dl className="grid grid-cols-4 divide-x divide-border/70 border-t border-border/70">
+            <Figure label="réservations"><CountUp value={loads.get(day)?.bookings ?? 0} /></Figure>
+            <Figure label="adultes"><CountUp value={sum((r) => r.adults || 0)} /></Figure>
+            <Figure label="enfants"><CountUp value={sum((r) => r.children || 0)} /></Figure>
+            <Figure label="d'entrées"><CountUp value={sum((r) => entryPrice(r, areas) ?? 0)} format={dtText} /></Figure>
+          </dl>
+        )}
+      </section>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Day / Month picker */}
-          {selectedDay && (
-            <button
-              onClick={clearDayFilter}
-              className="flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              <X className="w-3.5 h-3.5" />
-              Tout le mois
-            </button>
-          )}
-          <Popover>
-            <PopoverTrigger
-              render={
-                <Button
-                  variant="outline"
-                  className="gap-2"
-                >
-                  <CalendarIcon className="w-3.5 h-3.5" />
-                  {selectedDay
-                    ? format(new Date(`${selectedDay}T00:00:00`), 'dd MMM yyyy', { locale: fr })
-                    : format(selectedMonth, 'MMMM yyyy', { locale: fr })
-                  }
-                </Button>
-              }
-            />
-            <PopoverContent className="w-auto p-0" align="end">
-              <Calendar
-                mode="single"
-                selected={selectedDay ? new Date(`${selectedDay}T00:00:00`) : undefined}
-                month={selectedMonth}
-                onMonthChange={setSelectedMonth}
-                onSelect={handleCalendarSelect}
-                modifiers={{ hasReservation: (d) => daysWithReservations.has(format(d, 'yyyy-MM-dd')) }}
-                modifiersClassNames={{ hasReservation: 'font-bold underline decoration-primary decoration-2' }}
+      <section className="space-y-4" aria-busy={!reservations}>
+        <h2 className="text-xl font-semibold">
+          {wanted ? (shown.length > 0 ? `${plural(shown.length, 'réservation')} pour « ${wanted} »` : 'Recherche') : capitalize(format(date, 'EEEE d MMMM', { locale: fr }))}
+        </h2>
+        {unreadable ? (
+          <div className="panel"><EmptyState icon={CloudOff} title="Réservations non chargées" description="Vérifiez la connexion, puis rechargez la page." /></div>
+        ) : !reservations ? (
+          <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}</div>
+        ) : shown.length === 0 ? (
+          <div className="panel">
+            {wanted
+              ? <EmptyState icon={Search} title="Personne de ce nom" description="Cherchez par nom, ou avec au moins trois chiffres du téléphone." />
+              : <EmptyState icon={CalendarDays} title="Aucune réservation ce jour" action={day >= today && <Button variant="tertiary" onClick={add}><Plus aria-hidden="true" />Réserver pour ce jour</Button>} />}
+          </div>
+        ) : (
+          <div key={wanted ? 'recherche' : day} className="stagger grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+            {shown.map((reservation) => (
+              <ReservationCard
+                key={reservation.id}
+                reservation={reservation}
+                price={entryPrice(reservation, areas)}
+                showDate={!!wanted}
+                onStatus={(status) => void changeStatus(reservation, status)}
+                onEdit={() => setForm({ reservation })}
+                onDelete={role === USER_ROLES.ADMIN ? () => void deleteReservation(reservation) : undefined}
               />
-              <div className="p-2 border-t flex gap-2">
-                <Button
-                  size="sm"
-                  className="flex-1"
-                  onClick={() => { setSelectedDay(format(startOfToday(), 'yyyy-MM-dd')); setSelectedMonth(startOfToday()); }}
-                >
-                  Aujourd'hui
-                </Button>
-                {selectedDay && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="flex-1"
-                    onClick={clearDayFilter}
-                  >
-                    Tout le mois
-                  </Button>
-                )}
-              </div>
-            </PopoverContent>
-          </Popover>
+            ))}
+          </div>
+        )}
+      </section>
 
-          {/* Add reservation button */}
-          <Dialog open={isDialogOpen} onOpenChange={(o) => { if (!o) closeDialog(); }}>
-            <DialogTrigger
-              render={
-                <Button onClick={openCreate} className="gap-2">
-                  <Plus className="w-4 h-4" />
-                  Nouvelle réservation
-                </Button>
-              }
-            />
-
-            {/* ── Dialog content (form) ──────────────────────────── */}
-            <DialogContent className="sm:max-w-lg">
-              <DialogHeader>
-                <DialogTitle>
-                  {editingId ? 'Modifier la réservation' : 'Nouvelle réservation'}
-                </DialogTitle>
-              </DialogHeader>
-
-              <AnimatePresence>
-                {formError && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{   opacity: 0, y: -8 }}
-                    className="mb-3 rounded-xl px-4 py-2.5 text-sm bg-red-50 border border-red-200 text-red-600"
-                  >
-                    {formError}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <div className="grid grid-cols-3 gap-4 py-4">
-                <FormField label="Prénom *">
-                  <Input value={formData.firstName ?? ''} onChange={(e) => patch({ firstName: e.target.value })} />
-                </FormField>
-                <FormField label="Nom *">
-                  <Input value={formData.lastName ?? ''} onChange={(e) => patch({ lastName: e.target.value })} />
-                </FormField>
-                <FormField label="Tél. *">
-                  <Input placeholder="+216 50 123 456" value={formData.phone ?? ''} onChange={(e) => patch({ phone: e.target.value })} />
-                </FormField>
-
-                <FormField label="Date *">
-                  <Input type="date" min={format(startOfToday(), 'yyyy-MM-dd')} value={formData.date ?? ''} onChange={(e) => patch({ date: e.target.value })} />
-                </FormField>
-                <FormField label="Heure *">
-                  <Input type="time" value={formData.time ?? '09:30'} onChange={(e) => patch({ time: e.target.value })} />
-                </FormField>
-                <FormField label="Type de position *">
-                  <Select
-                    value={formData.positionType ?? ''}
-                    onValueChange={(v) => patch({ positionType: v ?? undefined, positionNumber: '' })}
-                  >
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {POSITION_TYPES.map((t) => (
-                        <SelectItem key={t} value={t}>{t}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormField>
-
-                {/* Occupied positions panel */}
-                <div className="col-span-3 rounded-xl px-4 py-3 bg-muted border border-border">
-                  <p className="text-xs font-bold mb-2 text-muted-foreground">
-                    Positions occupées ce jour
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {occupiedNumbers.length > 0 ? occupiedNumbers.map((n) => (
-                      <span
-                        key={n}
-                        className="rounded-full px-3 py-1 text-xs font-bold bg-red-50 text-red-600 border border-red-200"
-                      >
-                        N°{n} occupé
-                      </span>
-                    )) : (
-                      <span className="text-sm font-semibold text-primary">
-                        Aucune position occupée
-                      </span>
-                    )}
-                  </div>
-                  {selectedPositionType && availableNumbers.length === 0 && (
-                    <p className="mt-2 text-xs font-bold text-destructive">
-                      Liste d'attente — toutes les positions sont réservées
-                    </p>
-                  )}
-                </div>
-
-                <FormField label="Adultes">
-                  <Input type="number" value={formData.adults ?? 0} onChange={(e) => patch({ adults: parseInt(e.target.value) || 0 })} />
-                </FormField>
-                <FormField label="Enfants">
-                  <Input type="number" value={formData.children ?? 0} onChange={(e) => patch({ children: parseInt(e.target.value) || 0 })} />
-                </FormField>
-                <FormField label="N° de position">
-                  {availableNumbers.length > 0 ? (
-                    <Select
-                      value={formData.positionNumber ?? ''}
-                      onValueChange={(v) => patch({ positionNumber: v ?? undefined })}
-                    >
-                      <SelectTrigger><SelectValue placeholder="Choisir..." /></SelectTrigger>
-                      <SelectContent>
-                        {availableNumbers.map((n) => (
-                          <SelectItem key={n} value={n}>N° {n}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <div className="rounded-lg px-3 py-2 text-xs font-bold bg-accent/10 border border-accent/20 text-foreground/60">
-                      Aucun N° disponible
-                    </div>
-                  )}
-                </FormField>
-
-                <div className="col-span-2 space-y-1">
-                  <Label className="text-xs font-bold text-muted-foreground">Notes</Label>
-                  <Textarea
-                    value={formData.notes ?? ''}
-                    onChange={(e) => patch({ notes: e.target.value })}
-                    className="h-20 rounded-xl border-border bg-background text-foreground"
-                  />
-                </div>
-                <div className="flex flex-col justify-end rounded-xl px-3 py-2 bg-muted border border-border">
-                  <p className="text-xs font-bold text-muted-foreground">Groupe</p>
-                  <p className="text-sm font-bold text-foreground">
-                    {formData.adults ?? 0} AD • {formData.children ?? 0} ENF
-                  </p>
-                </div>
-              </div>
-
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  onClick={closeDialog}
-                 
-                >
-                  Annuler
-                </Button>
-                <motion.button
-                  whileTap={{ scale: 0.96 }}
-                  onClick={handleSubmit}
-                  disabled={isSubmitting}
-                  className="h-11 px-8 rounded-xl text-xs font-bold disabled:opacity-50 bg-primary text-white hover:bg-primary/90 transition-colors"
-                >
-                  {isSubmitting ? '…' : editingId ? 'Enregistrer' : 'Confirmer'}
-                </motion.button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        </div>
-      </div>
-
-      {/* ── Stats adultes/enfants ─────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span className="flex items-center gap-1.5 font-semibold text-foreground">
-          <Users className="w-4 h-4 text-primary" />
-          {monthTotalAdults} adulte{monthTotalAdults !== 1 ? 's' : ''}
-        </span>
-        <span className="text-foreground/30">·</span>
-        <span className="flex items-center gap-1.5 font-semibold text-foreground">
-          {monthTotalChildren} enfant{monthTotalChildren !== 1 ? 's' : ''}
-        </span>
-        <span className="text-foreground/30">·</span>
-        <span className="text-foreground/50 text-xs">
-          {statReservations.length} réservation{statReservations.length !== 1 ? 's' : ''}
-          {selectedDay ? ' ce jour' : ' ce mois'}
-        </span>
-      </div>
-
-      {/* ── Search bar ────────────────────────────────────────────── */}
-      <div className="relative w-full lg:max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input
-          type="search"
-          placeholder="Rechercher nom ou téléphone…"
-          aria-label="Rechercher nom ou téléphone"
-          className="pl-9"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+      {form && (
+        <ReservationDialog
+          reservation={form.reservation}
+          day={day}
+          reservations={reservations ?? []}
+          areas={areas}
+          onClose={() => setForm(null)}
         />
-      </div>
-
-      {/* ── Loading skeleton ──────────────────────────────────────── */}
-      {isLoading && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-20 rounded-2xl animate-pulse bg-muted" />
-          ))}
-        </div>
       )}
-
-      {/* ── Search results ────────────────────────────────────────── */}
-      {!isLoading && displayed && (
-        <ReservationCardGrid>
-          {displayed.map((r) => (
-            <motion.div key={r.id} variants={cardEntrance}>
-              <GlassReservationCard
-                res={r}
-                date={r.date}
-                positions={positions}
-                onStatusChange={handleUpdateStatus}
-                onEdit={openEdit}
-                onDelete={handleDeleteReservation}
-              />
-            </motion.div>
-          ))}
-        </ReservationCardGrid>
-      )}
-
-      {/* ── Active reservations by date ───────────────────────────── */}
-      {!isLoading && !displayed && (
-        <div className="space-y-8">
-          {displayedActive.map(({ date, items }) => (
-            <div key={date} className="space-y-4">
-              <ReservationDateHeader date={date} count={items.length} />
-              <ReservationCardGrid>
-                {items.map((r) => (
-                  <motion.div key={r.id} variants={cardEntrance}>
-                    <GlassReservationCard
-                      res={r}
-                      date={date}
-                      positions={positions}
-                      onStatusChange={handleUpdateStatus}
-                      onEdit={openEdit}
-                      onDelete={handleDeleteReservation}
-                    />
-                  </motion.div>
-                ))}
-              </ReservationCardGrid>
-            </div>
-          ))}
-
-          {/* Empty state */}
-          {displayedActive.length === 0 && !isLoading && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="py-32 flex flex-col items-center justify-center gap-5"
-            >
-              <div className="w-20 h-20 rounded-full bg-primary/5 flex items-center justify-center">
-                <CalendarIcon className="w-9 h-9 text-primary/30" />
-              </div>
-              <p className="font-bold text-xs text-muted-foreground">
-                {selectedDay ? 'Aucune réservation ce jour' : 'Aucune réservation ce mois'}
-              </p>
-            </motion.div>
-          )}
-
-          {/* Past reservations */}
-          {displayedPast.length > 0 && (
-            <div className="pt-6 space-y-6 border-t border-dashed border-border">
-              <div className="px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 border-l-4 border-l-slate-300">
-                <p className="font-bold text-sm text-slate-600">
-                  Historique des réservations passées
-                </p>
-                <p className="text-xs font-bold mt-0.5 text-slate-400">
-                  {displayedPast.reduce((s, g) => s + g.items.length, 0)} réservation(s)
-                </p>
-              </div>
-
-              {displayedPast.map(({ date, items }) => (
-                <div key={date} className="space-y-4 opacity-80">
-                  <ReservationDateHeader date={date} count={items.length} isPast />
-                  <ReservationCardGrid>
-                    {items.map((r) => (
-                      <motion.div key={r.id} variants={cardEntrance}>
-                        <GlassReservationCard
-                          res={r}
-                          date={date}
-                          positions={positions}
-                          onStatusChange={handleUpdateStatus}
-                          onEdit={openEdit}
-                          onDelete={handleDeleteReservation}
-                          isPast
-                        />
-                      </motion.div>
-                    ))}
-                  </ReservationCardGrid>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Form field wrapper ─────────────────────────────────────────────────
-function FormField({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs font-bold text-muted-foreground">
-        {label}
-      </Label>
-      {children}
     </div>
   );
 }

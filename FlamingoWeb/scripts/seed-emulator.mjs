@@ -77,15 +77,26 @@ async function seed() {
     { id: 'w-youssef', fullName: 'Youssef Khelifi', category: 'Barman', role: 'barman', dailyWage: 55, currentPresence: 'absent' },
     { id: 'w-meriem', fullName: 'Meriem Chaabane', category: 'Cuisinier', role: 'cuisinier', dailyWage: 60, currentPresence: 'off' },
   ];
-  for (const w of workers) {
+  const month = TODAY.slice(0, 7);
+  const lastDay = Number(TODAY.slice(8));
+  for (const [index, w] of workers.entries()) {
+    // One day off a week, an absence and a half day now and then; today as in the record.
+    const days = Object.fromEntries(Array.from({ length: lastDay }, (_, i) => {
+      const day = i + 1;
+      const status = day === lastDay ? w.currentPresence
+        : (day + index) % 7 === 0 ? 'off' : (day * 3 + index) % 17 === 0 ? 'absent' : (day + index * 2) % 11 === 0 ? 'half' : 'present';
+      return [String(day).padStart(2, '0'), status];
+    }));
+    const worked = Object.values(days).reduce((sum, status) => sum + (status === 'present' ? 1 : status === 'half' ? 0.5 : 0), 0);
+    await db.doc(`workers/${w.id}/attendance_months/${month}`).set({ workerId: w.id, month, days, updatedAt: Timestamp.now() });
     await db.doc(`workers/${w.id}`).set({
       ...w,
       uid: w.id.startsWith('w-') ? null : w.id,
-      totalAdvances: 0,
-      totalPenalties: 0,
-      totalPaid: 0,
-      totalEarned: w.dailyWage * 12,
-      attendanceCount: 12,
+      totalAdvances: w.id === serveurUid ? 30 : 0,
+      totalPenalties: w.id === 'w-youssef' ? 10 : 0,
+      totalPaid: w.id === respUid ? 200 : 0,
+      totalEarned: w.dailyWage * worked,
+      attendanceCount: worked,
       lastPresenceDate: TODAY,
       startDate: iso(dayOffset(-40)),
       createdAt: Timestamp.fromDate(dayOffset(-40)),
@@ -216,14 +227,17 @@ async function seed() {
 
   // ── Audit trail ─────────────────────────────────────────────────────────
   const audit = [
-    ['reservation.create', 'reservations', 'Nadia Ben Salah', 'responsable', 55],
-    ['worker.presence', 'workers', 'Sami Trabelsi', 'admin', 40],
-    ['inventory.update', 'inventory', 'Nadia Ben Salah', 'responsable', 25],
-    ['reservation.arrived', 'reservations', 'Karim Jaziri', 'serveur', 12],
+    ['create-reservation', 'reservations', 'Nadia Ben Salah', 'responsable', 55, { name: 'Walid Hamdi', date: TODAY, adults: 2, children: 1 }],
+    ['advance', 'advances', 'Sami Trabelsi', null, 40, { workerId: serveurUid, month: TODAY.slice(0, 7), amount: 30, reason: 'Transport' }],
+    ['sale-stock', 'inventory', 'Nadia Ben Salah', 'responsable', 25, { product: 'Eau minérale 1L', quantity: 6, total: 18 }],
+    ['confirm-arrival', 'reservations', 'Karim Jaziri', 'serveur', 12, { client: 'Anis Mejri', position: 'Table 3' }],
+    ['delete-product', 'inventory', 'Sami Trabelsi', 'admin', 60 * 26, { name: 'Jus de fraise' }],
   ];
-  for (const [action, collection, userName, userRole, minutesAgo] of audit) {
+  for (const [action, collection, userName, userRole, minutesAgo, details] of audit) {
     await db.collection('audit_logs').add({
-      action, collection, userName, userRole, userId: adminUid, documentId: null, details: null, platform: 'web',
+      action, collection, userName, userId: adminUid, documentId: null, details,
+      // The phones do not record the role.
+      ...(userRole ? { userRole, platform: 'web' } : { platform: 'android' }),
       timestamp: Timestamp.fromMillis(Date.now() - minutesAgo * 60_000),
     });
   }

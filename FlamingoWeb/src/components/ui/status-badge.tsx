@@ -16,15 +16,15 @@ interface StatusConfig {
 
 const tableStatusConfig: Record<TableStatus, StatusConfig> = {
   free: { label: "Libre", badge: "bg-success-soft text-success-ink", dot: "bg-success" },
-  occupied: { label: "Occupée", badge: "bg-navy-soft text-navy", dot: "bg-navy" },
+  occupied: { label: "Occupée", badge: "bg-info-soft text-info-ink", dot: "bg-info" },
   "to-pay": { label: "À payer", badge: "bg-warning-soft text-warning-ink", dot: "bg-warning" },
-  reserved: { label: "Réservée", badge: "bg-coral-soft text-coral-ink", dot: "bg-coral" },
+  reserved: { label: "Réservée", badge: "bg-rose-100 text-rose-700", dot: "bg-rose-400" },
   cleaning: { label: "Nettoyage", badge: "bg-muted text-muted-foreground", dot: "bg-muted-foreground/60" },
 }
 
 const kitchenStatusConfig: Record<KitchenStatus, StatusConfig> = {
   pending: { label: "En attente", badge: "bg-warning-soft text-warning-ink", dot: "bg-warning" },
-  preparing: { label: "En préparation", badge: "bg-navy-soft text-navy", dot: "bg-navy" },
+  preparing: { label: "En préparation", badge: "bg-info-soft text-info-ink", dot: "bg-info" },
   ready: { label: "Prête", badge: "bg-success-soft text-success-ink", dot: "bg-success" },
   served: { label: "Servie", badge: "bg-muted text-muted-foreground", dot: "bg-muted-foreground/60" },
   cancelled: { label: "Annulée", badge: "bg-error-soft text-error-ink", dot: "bg-error" },
@@ -33,7 +33,7 @@ const kitchenStatusConfig: Record<KitchenStatus, StatusConfig> = {
 const inventoryStatusConfig: Record<InventoryStatus, StatusConfig> = {
   ok: { label: "En stock", badge: "bg-success-soft text-success-ink", dot: "bg-success" },
   low: { label: "Stock bas", badge: "bg-warning-soft text-warning-ink", dot: "bg-warning" },
-  critical: { label: "Critique", badge: "bg-error-soft text-error-ink", dot: "bg-error" },
+  critical: { label: "Épuisé", badge: "bg-error-soft text-error-ink", dot: "bg-error" },
 }
 
 interface StatusBadgeProps {
@@ -85,27 +85,4 @@ export function StatusBadge({
       {config.label}
     </span>
   )
-}
-
-// CSS-in-JS style for dynamic status colors
-export const statusStyles = {
-  table: {
-    free: { bg: "var(--color-success-container)", text: "var(--color-success)", darkBg: "var(--color-success-container)", darkText: "var(--color-success)" },
-    occupied: { bg: "var(--color-primary-container)", text: "var(--color-primary)", darkBg: "var(--color-primary-container)", darkText: "var(--color-primary)" },
-    "to-pay": { bg: "var(--color-warning-container)", text: "var(--color-warning)", darkBg: "var(--color-warning-container)", darkText: "var(--color-warning)" },
-    reserved: { bg: "var(--color-secondary-container)", text: "var(--color-secondary)", darkBg: "var(--color-secondary)", darkText: "var(--color-secondary-container)" },
-    cleaning: { bg: "var(--color-surface-variant)", text: "var(--color-on-surface-variant)", darkBg: "var(--color-surface-variant)", darkText: "var(--color-on-surface-variant)" },
-  },
-  kitchen: {
-    pending: { bg: "var(--color-warning-container)", text: "var(--color-warning)", darkBg: "var(--color-warning-container)", darkText: "var(--color-warning)" },
-    preparing: { bg: "var(--color-primary-container)", text: "var(--color-primary)", darkBg: "var(--color-primary-container)", darkText: "var(--color-primary)" },
-    ready: { bg: "var(--color-success-container)", text: "var(--color-success)", darkBg: "var(--color-success-container)", darkText: "var(--color-success)" },
-    served: { bg: "var(--color-secondary-container)", text: "var(--color-secondary)", darkBg: "var(--color-secondary)", darkText: "var(--color-secondary-container)" },
-    cancelled: { bg: "var(--color-error-container)", text: "var(--color-error)", darkBg: "var(--color-error-container)", darkText: "var(--color-error)" },
-  },
-  inventory: {
-    ok: { bg: "var(--color-success-container)", text: "var(--color-success)", darkBg: "var(--color-success-container)", darkText: "var(--color-success)" },
-    low: { bg: "var(--color-warning-container)", text: "var(--color-warning)", darkBg: "var(--color-warning-container)", darkText: "var(--color-warning)" },
-    critical: { bg: "var(--color-error-container)", text: "var(--color-error)", darkBg: "var(--color-error-container)", darkText: "var(--color-error)" },
-  },
 }

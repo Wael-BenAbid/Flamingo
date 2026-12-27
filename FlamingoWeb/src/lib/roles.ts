@@ -1,5 +1,14 @@
 import { USER_ROLES, type StaffRole } from '../../shared/constants';
 
+export const ROLE_LABEL: Record<StaffRole, string> = {
+  admin: 'Administrateur',
+  responsable: 'Responsable',
+  cuisinier: 'Cuisinier',
+  barman: 'Barman',
+  serveur: 'Serveur',
+  none: 'Aucun rôle',
+};
+
 /** Names written by earlier versions, and the role each one stands for today. */
 const OLD_NAMES = new Map<string, StaffRole>(Object.entries({
   administrator: 'admin', administrateur: 'admin',

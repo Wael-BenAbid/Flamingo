@@ -142,8 +142,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // The owner may accept this person, or change the role, while the page is open.
   useEffect(() => {
     if (!user || loading || isOwner) return;
-    return watchAccess(user.uid, (nextRole) => {
+    return watchAccess(user.uid, (nextRole, owner) => {
       setRole(nextRole);
+      setIsOwner(owner);
       setAccessUnknown(false);
     });
   }, [user, loading, isOwner]);

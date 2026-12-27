@@ -1,14 +1,19 @@
-import * as React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc, Timestamp, updateDoc, where } from 'firebase/firestore';
-import { formatCurrency, formatDate } from '../../shared/constants';
 import { useFirestore } from '../hooks/useFirestore';
+import { useServiceDay } from '@/hooks/useToday';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../lib/firebase';
+import { localDay, startOf } from '@/lib/local-day';
+import { chime } from '@/lib/sound';
 import { cn } from '@/lib/utils';
-import { ChefHat, Clock } from 'lucide-react';
-import { EmptyState } from '@/components/ui/page';
-import { PriceText, TimerText, StatusBadge, Button, type KitchenStatus } from '@/components/ui';
+import { ArrowLeft, CakeSlice, ChefHat, Clock, Timer } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Button } from '@/components/ui/button';
+import { toast } from '@/components/ui/feedback';
+import { EmptyState, PageHeader, Panel, Segmented } from '@/components/ui/page';
+import { PriceText } from '@/components/ui/price-text';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface MenuCategoryRole {
   id: string;
@@ -62,28 +67,6 @@ interface TableOrder {
 
 const normalizeStatus = (status?: string) => (status || 'pending').toLowerCase();
 
-/** Joue un "ding ding" (deux tons) via Web Audio API — aucun fichier audio requis. */
-function playKitchenSound() {
-  try {
-    const ctx  = new AudioContext();
-    const play = (freq: number, start: number) => {
-      const osc  = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
-      gain.gain.setValueAtTime(0.5, ctx.currentTime + start);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + 0.35);
-      osc.start(ctx.currentTime + start);
-      osc.stop(ctx.currentTime + start + 0.35);
-    };
-    play(880, 0);       // premier ding
-    play(660, 0.38);    // deuxième ding
-    setTimeout(() => ctx.close(), 1000);
-  } catch { /* navigateur sans AudioContext — silencieux */ }
-}
-
 const getTimestampMillis = (value?: unknown) => {
   if (!value) {
     return 0;
@@ -105,11 +88,6 @@ const getTimestampMillis = (value?: unknown) => {
   return Number.isFinite(millis) ? millis : 0;
 };
 
-const formatOrderDate = (value?: unknown) => {
-  const millis = getTimestampMillis(value);
-  return millis > 0 ? formatDate(new Date(millis)) : '';
-};
-
 const getTableLabel = (order: TableOrder) => {
   if (typeof order.table_number === 'string' && order.table_number.trim()) {
     return order.table_number;
@@ -123,34 +101,32 @@ const getTableLabel = (order: TableOrder) => {
 };
 
 type StatusAction = { label: string; status: string };
-type StatusMeta = {
-  label: string;
-  statusType: KitchenStatus;
-  action?: StatusAction;
-  backAction?: StatusAction;
+
+/** Colour of the ticket and what the kitchen can do with it. */
+const STATUS_META: Record<KitchenTab, { edge: string; action: StatusAction; backAction?: StatusAction }> = {
+  pending: { edge: 'bg-warning', action: { label: 'Commencer', status: 'preparing' } },
+  preparing: { edge: 'bg-info', action: { label: 'Prêt', status: 'ready' }, backAction: { label: 'Remettre en attente', status: 'pending' } },
+  ready: { edge: 'bg-success', action: { label: 'Payée', status: 'paid' }, backAction: { label: 'Remettre en préparation', status: 'preparing' } },
 };
-const STATUS_META: Record<string, StatusMeta> = {
-  pending: {
-    label: 'En attente',
-    statusType: 'pending',
-    action: { label: 'Commencer préparation', status: 'preparing' },
-  },
-  preparing: {
-    label: 'En préparation',
-    statusType: 'preparing',
-    action: { label: 'Prêt', status: 'ready' },
-    backAction: { label: '← En attente', status: 'pending' },
-  },
-  ready: {
-    label: 'Prêt à servir',
-    statusType: 'ready',
-    action: { label: 'Payée', status: 'paid' },
-    backAction: { label: '← En prép.', status: 'preparing' },
-  },
-  paid: { label: 'Payée', statusType: 'served' },
-  completed: { label: 'Payée', statusType: 'served' },
-  cancelled: { label: 'Annulée', statusType: 'cancelled' },
-};
+
+/** Minutes after which a ticket turns orange, then red. */
+const SLOW = 10;
+const LATE = 20;
+
+function Waiting({ minutes }: { minutes: number }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-sm font-bold',
+        minutes >= LATE ? 'bg-error-soft text-error-ink' : minutes >= SLOW ? 'bg-warning-soft text-warning-ink' : 'bg-muted text-foreground',
+      )}
+    >
+      <Timer className="h-4 w-4" aria-hidden="true" />
+      <span className="sr-only">Attend depuis </span>
+      {minutes < 1 ? "à l'instant" : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`}
+    </span>
+  );
+}
 
 type KitchenTab = 'pending' | 'preparing' | 'ready';
 const TAB_LABELS: Record<KitchenTab, string> = {
@@ -159,16 +135,11 @@ const TAB_LABELS: Record<KitchenTab, string> = {
   ready:     'Prêtes',
 };
 
-const getStartOfToday = (): Timestamp => {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return Timestamp.fromDate(d);
-};
-
 export default function KitchenOrders() {
   const { subscribe } = useFirestore();
   const { role } = useAuth();
   const [orders, setOrders] = useState<TableOrder[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [menuCategories, setMenuCategories] = useState<MenuCategoryRole[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItemRole[]>([]);
   const [todayReservations, setTodayReservations] = useState<Reservation[]>([]);
@@ -178,14 +149,9 @@ export default function KitchenOrders() {
     return d.getHours() * 60 + d.getMinutes();
   });
 
-  const prevOrderIdsRef = useRef<Set<string>>(new Set());
+  const knownOrders = useRef<Set<string> | null>(null);
   const [activeTab, setActiveTab] = useState<KitchenTab>('pending');
-  const [statusError, setStatusError] = useState<string | null>(null);
-  const todayStart = useRef(getStartOfToday()).current;
-  const todayStr = useRef((() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  })()).current;
+  const day = useServiceDay();
 
   // 1-minute timer to update currentMinuteOfDay (for scheduled_time filtering)
   useEffect(() => {
@@ -210,8 +176,11 @@ export default function KitchenOrders() {
   useEffect(() => {
     const unsubOrders = subscribe<TableOrder>(
       'table_orders',
-      (data) => setOrders((data || []).filter(Boolean)),
-      [where('created_at', '>=', todayStart)],
+      (data) => {
+        setOrders((data || []).filter(Boolean));
+        setLoaded(true);
+      },
+      [where('created_at', '>=', Timestamp.fromDate(startOf(day)))],
     );
     const unsubCategories = subscribe<MenuCategoryRole>('menu_categories', (data) => setMenuCategories((data || []).filter(Boolean)));
     const unsubItems = subscribe<MenuItemRole>('menu_items', (data) => setMenuItems((data || []).filter(Boolean)));
@@ -219,12 +188,10 @@ export default function KitchenOrders() {
     const unsubReservations = subscribe<Reservation>(
       'reservations',
       (data) => setTodayReservations((data || []).filter((r) => r?.status === 'confirmed')),
-      [where('date', '==', todayStr)],
+      [where('date', '==', day)],
     );
     return () => { unsubOrders(); unsubCategories(); unsubItems(); unsubReservations(); };
-  // subscribe is a stable module-level reference — intentionally omitted from deps
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [subscribe, day]);
 
   // Build lookup: item_id → target_role (from its category)
   const itemRoleLookup = useMemo(() => {
@@ -239,6 +206,8 @@ export default function KitchenOrders() {
         // Hide orders whose scheduled service time hasn't arrived yet
         const t = order.scheduled_time;
         if (!t) return true;
+        // Ordered before midnight and still not done: its hour has passed.
+        if (getTimestampMillis(order.created_at ?? order.createdAt) < startOf(localDay()).getTime()) return true;
         const parts = t.split(':');
         if (parts.length !== 2) return true;
         const h = parseInt(parts[0], 10);
@@ -270,18 +239,15 @@ export default function KitchenOrders() {
       .filter((order) => (order.items || []).length > 0);
   }, [activeOrders, role, itemRoleLookup]);
 
-  // 🔔 Notification sonore — nouvelles commandes (cuisinier / barman)
-  // Must be declared AFTER filteredOrders to avoid Vite TDZ in minified build
+  // A sound for each new ticket, the first of the day included. Those already
+  // there when the page opens stay silent.
   useEffect(() => {
-    if (filteredOrders.length === 0) { prevOrderIdsRef.current = new Set(); return; }
-    const currentIds = new Set(filteredOrders.map((o) => o.id));
-    if (prevOrderIdsRef.current.size > 0 && filteredOrders.some((o) => !prevOrderIdsRef.current.has(o.id))) {
-      playKitchenSound();
-    }
-    prevOrderIdsRef.current = currentIds;
-  }, [filteredOrders]);
+    if (!loaded) return;
+    if (knownOrders.current && filteredOrders.some((order) => !knownOrders.current?.has(order.id))) chime([880, 660]);
+    knownOrders.current = new Set(filteredOrders.map((order) => order.id));
+  }, [filteredOrders, loaded]);
 
-  const pageTitle = role === 'cuisinier' ? 'Commandes Cuisine' : role === 'barman' ? 'Commandes Bar' : 'Commandes Cuisine & Bar';
+  const pageTitle = role === 'cuisinier' ? 'Cuisine' : role === 'barman' ? 'Bar' : 'Cuisine et bar';
 
   const tabOrders = useMemo(() => ({
     pending:   filteredOrders.filter((o) => normalizeStatus(o.status) === 'pending'),
@@ -330,7 +296,6 @@ export default function KitchenOrders() {
   );
 
   const setStatus = async (orderId: string, status: string) => {
-    setStatusError(null);
     try {
       await updateDoc(doc(db, 'table_orders', orderId), {
         status,
@@ -338,211 +303,139 @@ export default function KitchenOrders() {
       });
     } catch (error) {
       console.error('Failed to update order status', error);
-      setStatusError('Erreur réseau — statut non mis à jour. Réessayez.');
-      setTimeout(() => setStatusError(null), 4000);
+      toast.error("Le ticket n'a pas changé", 'Vérifiez la connexion, puis réessayez.');
     }
   };
 
+  const hasDesserts = !!dessertConfig && dessertPerTable.length > 0;
+  const hasSummary = itemTotals.length > 0 || hasDesserts;
+
   return (
-    <div className="space-y-6">
-      {statusError && (
-        <div className="rounded-lg border border-error/20 bg-error/5 px-4 py-3 text-sm font-medium text-error">
-          {statusError}
-        </div>
-      )}
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">{pageTitle}</h1>
-        <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-          Suivi temps réel des tickets de préparation
-        </p>
-      </div>
+    <div className="stagger space-y-6">
+      <PageHeader
+        icon={ChefHat}
+        title={pageTitle}
+        description="Les tickets arrivent ici en direct, le plus ancien en premier."
+        actions={(
+          <Segmented
+            label="Statut des commandes"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={(Object.keys(TAB_LABELS) as KitchenTab[]).map((tab) => ({ value: tab, label: TAB_LABELS[tab], count: tabOrders[tab].length }))}
+            className="w-full sm:w-auto"
+          />
+        )}
+      />
 
-      {itemTotals.length > 0 && (
-        <div className="rounded-lg border border-border bg-background p-4">
-          <div className="mb-3 text-xs font-bold text-muted-foreground">
-            Total en cours — {filteredOrders.length} ticket{filteredOrders.length > 1 ? 's' : ''}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {itemTotals.map(({ name, quantity }) => (
-              <div
-                key={name}
-                className="flex items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-1.5"
-              >
-                <span className="text-sm font-medium text-foreground">{name}</span>
-                <span className="flex h-6 min-w-[1.5rem] items-center justify-center rounded-full bg-primary px-2 text-xs font-bold text-primary-foreground">
-                  {quantity}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Section Desserts ───────────────────────────────────────────── */}
-      {dessertConfig && dessertPerTable.length > 0 && (
-        <div className="rounded-lg border border-border bg-background p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <div>
-              <div className="text-xs font-bold text-muted-foreground">
-                Desserts par table
-              </div>
-              <div className="text-xs text-muted-foreground/70 mt-0.5">
-                {dessertConfig.dishes} plat{dessertConfig.dishes > 1 ? 's' : ''} pour{' '}
-                {dessertConfig.persons} personne{dessertConfig.persons > 1 ? 's' : ''}
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="text-2xl font-bold text-primary">{totalDesserts}</div>
-              <div className="text-xs text-muted-foreground">
-                plat{totalDesserts > 1 ? 's' : ''} total
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {dessertPerTable.map(({ table, persons, count }) => (
-              <div
-                key={table}
-                className="flex flex-col items-center rounded-lg border border-border bg-muted/50 px-4 py-2 min-w-[5rem]"
-              >
-                <div className="text-sm font-bold text-foreground truncate max-w-[6rem] text-center">
-                  {table}
-                </div>
-                <div className="text-xs text-muted-foreground/70 mt-0.5">
-                  {persons} pers.
-                </div>
-                <div className="mt-1.5 flex h-7 min-w-[2rem] items-center justify-center rounded-full bg-primary px-2 text-xs font-bold text-primary-foreground">
-                  {count} plt
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Onglets statuts ────────────────────────────────────────────── */}
-      <div className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg bg-secondary p-1" role="tablist" aria-label="Statut des commandes">
-        {(Object.keys(TAB_LABELS) as KitchenTab[]).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab}
-            onClick={() => setActiveTab(tab)}
-            className={cn(
-              'flex h-9 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors',
-              activeTab === tab
-                ? 'bg-card text-foreground shadow-level-1'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            <span>{TAB_LABELS[tab]}</span>
-            {tabOrders[tab].length > 0 && (
-              <span className={cn(
-                'flex h-6 min-w-[1.5rem] items-center justify-center rounded-full px-2 text-xs font-bold',
-                activeTab === tab ? 'bg-navy text-white' : 'bg-card/70 text-muted-foreground'
-              )}>
-                {tabOrders[tab].length}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {visibleOrders.length === 0 && (
-        <div className="rounded-xl border border-border bg-card">
-          <EmptyState icon={ChefHat} title={`Aucune commande « ${TAB_LABELS[activeTab]} »`} description="Les nouveaux tickets apparaissent ici en temps réel." />
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-        {visibleOrders.map((order) => {
-          const status = normalizeStatus(order.status);
-          const statusMeta = STATUS_META[status] || STATUS_META.pending;
-          const nextAction = statusMeta.action;
-          const backAction = statusMeta.backAction;
-          const items = (order.items || []).filter((item) => item?.name?.trim());
-          const totalPrice = Number(order.total_price || 0);
-          const createdMillis = getTimestampMillis(order.created_at ?? order.createdAt);
-          const elapsedSeconds = createdMillis > 0 ? Math.floor((Date.now() - createdMillis) / 1000) : 0;
-
-          return (
-            <div key={order.id} className="flex flex-col rounded-xl border border-border bg-card p-4">
-              <div className="mb-3 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-xs text-muted-foreground">Table</div>
-                  <div className="text-xl font-bold text-foreground">{getTableLabel(order)}</div>
-                  <div className="mt-1 text-sm text-muted-foreground">{order.server_name || 'Serveur inconnu'}</div>
-                </div>
-
-                <div className="text-right space-y-1">
-                  <StatusBadge
-                    status={statusMeta.statusType}
-                    size="sm"
-                    showIcon={true}
-                  />
-                  {order.scheduled_time && (
-                    <div className="flex justify-end">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning-ink">
-                        <Clock className="h-3 w-3" aria-hidden /> {order.scheduled_time}
-                      </span>
-                    </div>
-                  )}
-                  <div className="text-xs text-muted-foreground/70">
-                    {formatOrderDate(order.created_at ?? order.createdAt)}
-                  </div>
-                  <PriceText amount={totalPrice} size="medium" color="primary" />
-                </div>
-              </div>
-
-              <div className="mb-3 space-y-2">
-                {items.length > 0 ? (
-                  items.map((item, index) => (
-                    <div key={`${order.id}-${item.item_id || item.id || index}`} className="rounded-lg bg-secondary/60 p-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex items-baseline gap-2 font-medium text-foreground">
-                            <span className="text-base font-bold tabular-nums">{Number(item.quantity || 0)}×</span>
-                            <span>{item.name}</span>
-                          </div>
-                          {item.notes && <div className="text-xs text-muted-foreground">{item.notes}</div>}
-                        </div>
-                        <PriceText amount={Number(item.unit_price || 0)} size="small" color="primary" />
+      <div className={cn('grid items-start gap-5', hasSummary && 'xl:grid-cols-[minmax(0,1fr)_20rem]')}>
+        {!loaded ? (
+          <div className="grid gap-4 md:grid-cols-2" aria-busy="true">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-60" />)}</div>
+        ) : visibleOrders.length === 0 ? (
+          <Panel><EmptyState icon={ChefHat} title={`Aucune commande « ${TAB_LABELS[activeTab]} »`} description="Un nouveau ticket s'affiche ici tout seul, avec un son." /></Panel>
+        ) : (
+          <ul className={cn('grid gap-4 md:grid-cols-2', !hasSummary && 'xl:grid-cols-3')}>
+            <AnimatePresence mode="popLayout" initial={false}>
+              {visibleOrders.map((order) => {
+                const { edge, action, backAction } = STATUS_META[activeTab];
+                const items = (order.items || []).filter((item) => item?.name?.trim());
+                const created = getTimestampMillis(order.created_at ?? order.createdAt);
+                return (
+                  <motion.li
+                    key={order.id}
+                    layout="position"
+                    initial={{ opacity: 0, y: 24, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, x: 48, scale: 0.96 }}
+                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                    className="panel flex flex-col overflow-hidden"
+                  >
+                    <span className={cn('h-1.5', edge)} aria-hidden="true" />
+                    <div className="flex items-start justify-between gap-3 px-5 pt-4">
+                      <div className="min-w-0">
+                        <h2 className="text-2xl font-bold leading-tight">{getTableLabel(order)}</h2>
+                        <p className="truncate text-sm text-muted-foreground">{order.server_name || 'Serveur inconnu'}</p>
+                      </div>
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        {order.scheduled_time && (
+                          <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-xl bg-info-soft px-2.5 text-sm font-bold text-info-ink">
+                            <Clock className="h-4 w-4" aria-hidden="true" />Pour {order.scheduled_time}
+                          </span>
+                        )}
+                        {created > 0 && <Waiting minutes={Math.max(0, Math.floor((Date.now() - created) / 60_000))} />}
                       </div>
                     </div>
-                  ))
-                ) : (
-                  <div className="text-sm text-muted-foreground">Aucun détail de commande.</div>
-                )}
-              </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex flex-wrap gap-2">
-                  {backAction && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setStatus(order.id, backAction.status)}
-                    >
-                      {backAction.label}
-                    </Button>
-                  )}
-                  {nextAction && (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => setStatus(order.id, nextAction.status)}
-                    >
-                      {nextAction.label}
-                    </Button>
-                  )}
-                </div>
-                <div className="text-xs tabular-nums text-muted-foreground" title={`Commande ${order.id}`}>
-                  {elapsedSeconds >= 60 ? `il y a ${Math.floor(elapsedSeconds / 60)} min` : elapsedSeconds > 0 ? "à l'instant" : ''}
-                </div>
-              </div>
-            </div>
-          );
-        })}
+                    <ul className="flex-1 space-y-3 px-5 py-4">
+                      {items.map((item, index) => (
+                        <li key={`${item.item_id || item.id || ''}-${index}`} className="flex items-start gap-3">
+                          <span className="grid h-10 min-w-10 shrink-0 place-items-center rounded-xl bg-primary-soft px-2 font-heading text-xl font-bold text-primary-ink">
+                            {Number(item.quantity || 0)}
+                          </span>
+                          <div className="min-w-0 flex-1 self-center">
+                            <p className="text-lg font-semibold leading-snug">{item.name}</p>
+                            {item.notes && <p className="mt-1 rounded-lg bg-warning-soft px-2.5 py-1.5 text-sm font-semibold text-warning-ink">{item.notes}</p>}
+                          </div>
+                          <PriceText amount={Number(item.unit_price || 0)} size="small" color="muted" className="self-center" />
+                        </li>
+                      ))}
+                      {items.length === 0 && <li className="text-sm text-muted-foreground">Aucun détail de commande.</li>}
+                    </ul>
+
+                    <div className="flex items-center gap-2 border-t border-dashed border-border px-5 py-4">
+                      {backAction && (
+                        <Button variant="outline" size="icon-lg" aria-label={backAction.label} title={backAction.label} onClick={() => setStatus(order.id, backAction.status)}>
+                          <ArrowLeft aria-hidden="true" />
+                        </Button>
+                      )}
+                      <Button size="lg" className="flex-1" onClick={() => setStatus(order.id, action.status)}>{action.label}</Button>
+                      <div className="ml-1 text-right">
+                        <p className="text-xs text-muted-foreground">Total</p>
+                        <PriceText amount={Number(order.total_price || 0)} size="medium" />
+                      </div>
+                    </div>
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
+        )}
+
+        {hasSummary && (
+          <aside className="grid gap-5 md:grid-cols-2 xl:sticky xl:top-2 xl:grid-cols-1" aria-label="Résumé">
+            {itemTotals.length > 0 && (
+              <Panel title="Total en cours" description={`${filteredOrders.length} ticket${filteredOrders.length > 1 ? 's' : ''}`} bodyClassName="p-2 sm:p-2">
+                <ul>
+                  {itemTotals.map(({ name, quantity }) => (
+                    <li key={name} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 odd:bg-muted/60">
+                      <span className="min-w-0 font-medium">{name}</span>
+                      <span className="font-heading text-xl font-bold text-primary-ink">{quantity}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            )}
+            {hasDesserts && (
+              <Panel
+                title="Desserts par table"
+                description={`${dessertConfig.dishes} plat${dessertConfig.dishes > 1 ? 's' : ''} pour ${dessertConfig.persons} personne${dessertConfig.persons > 1 ? 's' : ''}`}
+                actions={<span className="flex items-center gap-2 font-heading text-2xl font-bold text-primary-ink"><CakeSlice className="h-6 w-6" aria-hidden="true" />{totalDesserts}</span>}
+                bodyClassName="p-2 sm:p-2"
+              >
+                <ul>
+                  {dessertPerTable.map(({ table, persons, count }) => (
+                    <li key={table} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 odd:bg-muted/60">
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{table}</span>
+                        <span className="block text-xs text-muted-foreground">{persons} personne{persons > 1 ? 's' : ''}</span>
+                      </span>
+                      <span className="whitespace-nowrap text-sm font-semibold"><span className="font-heading text-xl font-bold text-primary-ink">{count}</span> plat{count > 1 ? 's' : ''}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            )}
+          </aside>
+        )}
       </div>
     </div>
   );

@@ -36,11 +36,11 @@ export function TableTile({
       aria-pressed={selected}
       aria-label={`${label}, ${meta.label.toLowerCase()}${guests ? `, ${guests.adults} adultes et ${guests.children} enfants` : ''}`}
       className={cn(
-        'flex min-h-[84px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-2.5 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-        selected ? 'border-navy bg-navy text-white' : cn(meta.tile, 'text-navy'),
+        'flex min-h-[84px] flex-col items-center justify-center gap-0.5 rounded-2xl border px-1 py-2.5 outline-none transition duration-200 ease-standard hover:-translate-y-0.5 hover:shadow-level-2 active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        selected ? 'border-primary bg-primary text-white shadow-glow' : cn(meta.tile, 'text-foreground'),
       )}
     >
-      <span className="text-base font-bold leading-tight tabular-nums">{number}</span>
+      <span className="font-heading text-lg font-bold leading-tight">{number}</span>
       <TableGlyph className="h-4 w-7" />
       <span className={cn('text-sm font-semibold leading-tight', selected ? 'text-white' : meta.text)}>{selected ? 'Choisie' : meta.label}</span>
       {people && <span className={cn('text-xs leading-tight', selected ? 'text-white/80' : 'text-muted-foreground')}>{people}</span>}
@@ -79,15 +79,15 @@ export function MenuItemCard({
   return (
     <article
       className={cn(
-        'flex gap-3 rounded-xl border bg-card p-2.5 transition-colors',
-        quantity > 0 ? 'border-coral-strong' : 'border-border',
+        'flex gap-3 rounded-2xl border bg-card p-2.5 transition duration-200',
+        quantity > 0 ? 'border-primary shadow-level-2' : 'border-border/80 shadow-level-1',
         !available && 'border-dashed bg-secondary/40',
       )}
     >
       <div
         className={cn(
-          'grid w-[76px] shrink-0 place-items-center rounded-lg',
-          available ? 'bg-coral-soft text-coral-ink' : 'bg-muted text-muted-foreground',
+          'grid w-[76px] shrink-0 place-items-center rounded-xl',
+          available ? 'bg-primary-soft text-primary-ink' : 'bg-muted text-muted-foreground',
         )}
         aria-hidden="true"
       >
@@ -105,12 +105,12 @@ export function MenuItemCard({
           </div>
           {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
         </div>
-        <div className="flex items-center self-end rounded-lg border border-border bg-card p-0.5">
+        <div className="flex items-center self-end rounded-xl border border-border bg-card p-0.5">
           <button
             type="button"
             onClick={() => onChange(-1)}
             disabled={quantity <= 0}
-            className="grid h-10 w-10 place-items-center rounded-md text-navy transition-colors hover:bg-muted disabled:text-muted-foreground/50 disabled:hover:bg-transparent"
+            className="grid h-10 w-10 place-items-center rounded-[10px] text-foreground transition hover:bg-muted active:scale-90 disabled:text-muted-foreground/50 disabled:hover:bg-transparent"
             aria-label={`Diminuer la quantité de ${name}`}
           >
             <Minus className="h-4 w-4" />
@@ -120,7 +120,7 @@ export function MenuItemCard({
             type="button"
             onClick={() => onChange(1)}
             disabled={!available}
-            className="grid h-10 w-10 place-items-center rounded-md bg-navy text-white transition-colors hover:bg-navy-light disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+            className="grid h-10 w-10 place-items-center rounded-[10px] bg-primary text-white transition hover:brightness-110 active:scale-90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
             aria-label={`Augmenter la quantité de ${name}`}
           >
             <Plus className="h-4 w-4" />

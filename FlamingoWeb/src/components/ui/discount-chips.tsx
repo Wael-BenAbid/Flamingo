@@ -52,8 +52,8 @@ export function DiscountChips({
             "disabled:opacity-50 disabled:pointer-events-none",
             chipSizeClasses[size],
             value === option
-              ? "bg-tertiary text-on-tertiary border-tertiary shadow-level-1"
-              : "bg-tertiary-container text-on-tertiary-container border-tertiary-container hover:bg-tertiary-container/80",
+              ? "border-primary bg-primary text-white shadow-glow"
+              : "border-transparent bg-primary-soft text-primary-ink hover:border-primary/40",
             sizeClasses[size]
           )}
         >
@@ -107,8 +107,8 @@ export function DiscountChip({
         "disabled:opacity-50 disabled:pointer-events-none",
         chipSizeClasses[size],
         selected
-          ? "bg-tertiary text-on-tertiary border-tertiary shadow-level-1"
-          : "bg-tertiary-container text-on-tertiary-container border-tertiary-container hover:bg-tertiary-container/80",
+          ? "border-primary bg-primary text-white shadow-glow"
+          : "border-transparent bg-primary-soft text-primary-ink hover:border-primary/40",
         sizeClasses[size],
         className
       )}

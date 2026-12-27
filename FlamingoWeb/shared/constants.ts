@@ -68,16 +68,6 @@ export const FIRESTORE_COLLECTIONS_AUDIT = {
   AUDIT_LOGS: 'audit_logs',
 } as const;
 
-// 'all' = access to every category; [] = no stock access
-export const STOCK_CATEGORY_ACCESS: Record<StaffRole, string[] | 'all'> = {
-  admin:       'all',
-  responsable: 'all',
-  cuisinier:   [],
-  barman:      [],
-  serveur:     [],
-  none:        [],
-};
-
 export const ROLE_HOME_ROUTE: Record<StaffRole, string> = {
   admin:       '/',
   responsable: '/',

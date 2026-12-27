@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Flamingo Web</title>
     <link rel="icon" type="image/jpeg" href="/logo-flamingo.jpeg" />
+    <meta name="theme-color" content="#F3F7FB" />
+    <script>
+      // Theme saved by src/lib/appearance.ts, set before the first paint.
+      try {
+        var a = JSON.parse(localStorage.getItem('flamingo.appearance')) || {};
+        var root = document.documentElement;
+        root.classList.toggle('dark', a.mode === 'dark' || (a.mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches));
+        root.dataset.accent = a.accent || 'corail';
+        root.dataset.motion = a.motion === false ? 'off' : 'on';
+      } catch (e) { /* default theme */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -30,15 +30,6 @@ export interface AccessRequest {
   requestedAt?: Timestamp | null;
 }
 
-export const ROLE_LABEL: Record<StaffRole, string> = {
-  admin: 'Administrateur',
-  responsable: 'Responsable',
-  cuisinier: 'Cuisinier',
-  barman: 'Barman',
-  serveur: 'Serveur',
-  none: 'Aucun rôle',
-};
-
 /** Staff category that goes with a role; administrators have no staff record. */
 const CATEGORY: Partial<Record<StaffRole, string>> = {
   responsable: 'Responsable',
@@ -66,14 +57,27 @@ export async function resolveAccess(uid: string): Promise<Access> {
   return { role, isOwner, unknown: unknown && role === USER_ROLES.NONE };
 }
 
-/** Follows the role given by the owner. Only the server's answer counts, never the browser's copy. */
-export function watchAccess(uid: string, onRole: (role: StaffRole) => void): () => void {
+/**
+ * Follows the role given by the owner. Only the server's answer counts, never the browser's copy.
+ * The owner is looked for too: on a slow start resolveAccess may have missed them.
+ */
+export function watchAccess(uid: string, onAccess: (role: StaffRole, isOwner: boolean) => void): () => void {
+  let owner: boolean | null = null;
   let admin: boolean | null = null;
   let worker: StaffRole | null = null;
   const update = () => {
-    if (admin !== null && worker !== null) onRole(admin ? USER_ROLES.ADMIN : worker);
+    if (owner) onAccess(USER_ROLES.ADMIN, true);
+    else if (owner !== null && admin !== null && worker !== null) onAccess(admin ? USER_ROLES.ADMIN : worker, false);
   };
   const stops = [
+    onSnapshot(doc(db, 'owners', uid), { includeMetadataChanges: true }, (snap) => {
+      if (snap.metadata.fromCache) return;
+      owner = snap.exists();
+      update();
+    }, () => {
+      owner = false;
+      update();
+    }),
     onSnapshot(doc(db, 'admin', uid), { includeMetadataChanges: true }, (snap) => {
       if (snap.metadata.fromCache) return;
       admin = snap.exists();
