@@ -1,10 +1,12 @@
 import * as React from 'react';
 import { lazy } from 'react';
+import { MotionConfig } from 'motion/react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppLayout } from './components/layout/AppLayout';
 import { pageLoaders } from './components/layout/navigation';
 import { SplashScreen } from './components/layout/SplashScreen';
+import { useAppearance, useApplyAppearance } from './lib/appearance';
 import Login from './pages/Login';
 import { featuresFor, ROLE_HOME_ROUTE, type StaffFeature, type StaffRole } from '../shared/constants';
 
@@ -75,7 +77,11 @@ function FeatureGate({ feature, children }: { feature: StaffFeature; children: R
 }
 
 export default function App() {
+  useApplyAppearance();
+  const moving = useAppearance((s) => s.motion);
+
   return (
+    <MotionConfig reducedMotion={moving ? 'user' : 'always'}>
     <AuthProvider>
       <BrowserRouter>
         <Routes>
@@ -101,5 +107,6 @@ export default function App() {
         </Routes>
       </BrowserRouter>
     </AuthProvider>
+    </MotionConfig>
   );
 }

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
-import { Ban, Clock, Monitor, MonitorSmartphone, Search, Smartphone, Wifi } from 'lucide-react';
+import { Ban, Clock, CloudOff, Monitor, MonitorSmartphone, Search, Smartphone, Wifi } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AccessRequests, RoleSelect } from '../components/AccessRequests';
-import { ROLE_LABEL, setPersonRole } from '../lib/access';
+import { setPersonRole } from '../lib/access';
+import { ROLE_LABEL } from '../lib/roles';
 import type { StaffRole } from '../../shared/constants';
 import { db } from '../lib/firebase';
 import { logAudit } from '../lib/auditLogger';
@@ -16,7 +17,10 @@ import { BarChart } from '@/components/ui/bar-chart';
 import { Button } from '@/components/ui/button';
 import { confirmAction, toast } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
+import { Meter } from '@/components/ui/meter';
 import { EmptyState, KpiCard, PageHeader, Panel, Segmented } from '@/components/ui/page';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Initials } from '@/components/ui/user-avatar';
 
 const PLATFORM_LABEL = { web: 'Web', android: 'Android', ios: 'iPhone' } as const;
 
@@ -156,21 +160,22 @@ export default function Tracking() {
   };
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="stagger space-y-6">
       <PageHeader
+        icon={MonitorSmartphone}
         title="Tracking & métriques"
         description="Qui est connecté, sur quel appareil, et qui garde l'accès."
       />
 
       {failed ? (
-        <div className="rounded-xl border border-border bg-card">
+        <Panel>
           <EmptyState
-            icon={MonitorSmartphone}
+            icon={CloudOff}
             title="Appareils non chargés"
-            description="Vérifiez la connexion. Si le problème continue, les règles Firebase du tracking ne sont pas encore publiées."
+            description="Vérifiez la connexion, puis réessayez."
             action={<Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>Réessayer</Button>}
           />
-        </div>
+        </Panel>
       ) : (
         <>
           {!loading && <AccessRequests staff={staff.items ?? []} />}
@@ -179,22 +184,11 @@ export default function Tracking() {
             <KpiCard label="Personnes en ligne" value={count('online')} icon={Wifi} tone="success" loading={loading} />
             <KpiCard label="Appareils web" value={onlineWeb} hint="En ligne maintenant" icon={Monitor} loading={loading} />
             <KpiCard label="Appareils mobiles" value={onlineDevices.length - onlineWeb} hint="En ligne maintenant" icon={Smartphone} loading={loading} />
-            <KpiCard label="Accès désactivés" value={count('blocked')} icon={Ban} tone="danger" loading={loading} />
+            <KpiCard label="Accès désactivés" value={count('blocked')} icon={Ban} tone={count('blocked') > 0 ? 'danger' : 'neutral'} loading={loading} />
           </div>
 
-          <Panel title="Personnes et appareils" description="« En ligne » : application ouverte à l'écran au cours des 5 dernières minutes." bodyClassName="p-0">
-            <div className="flex flex-col gap-3 p-5 lg:flex-row lg:items-center lg:justify-between">
-              <div className="relative w-full lg:max-w-xs">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <Input
-                  type="search"
-                  className="pl-9"
-                  placeholder="Nom ou e-mail…"
-                  aria-label="Rechercher une personne"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
+          <Panel title="Personnes et appareils" description="« En ligne » : application ouverte à l'écran au cours des 5 dernières minutes." bodyClassName="p-0 sm:p-0">
+            <div className="flex flex-col gap-3 p-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
               <Segmented
                 label="Filtrer les personnes"
                 value={filter}
@@ -206,10 +200,21 @@ export default function Tracking() {
                   { value: 'blocked', label: 'Désactivés', count: count('blocked') },
                 ]}
               />
+              <div className="relative w-full lg:max-w-xs">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input
+                  type="search"
+                  className="pl-10"
+                  placeholder="Nom ou e-mail…"
+                  aria-label="Rechercher une personne"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
             </div>
             {loading ? (
-              <div className="space-y-3 px-5 pb-5" aria-label="Chargement">
-                {[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-lg bg-muted" />)}
+              <div className="space-y-4 px-5 pb-5 sm:px-6" aria-busy="true">
+                {[0, 1, 2].map((i) => <Skeleton key={i} className="h-16" />)}
               </div>
             ) : shown.length === 0 ? (
               <EmptyState compact icon={MonitorSmartphone} title="Aucune personne dans cette liste" />
@@ -231,21 +236,24 @@ export default function Tracking() {
             )}
           </Panel>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Panel className="lg:col-span-2" title="Temps d'utilisation" description="Heures d'application ouverte, tous appareils, sur 7 jours">
-              {loading ? <div className="h-44 animate-pulse rounded-lg bg-muted" /> : (
+          <div className="grid gap-4 sm:gap-6 xl:grid-cols-3">
+            <Panel className="xl:col-span-2" title="Temps d'utilisation" description="Heures d'application ouverte, tous appareils, sur 7 jours">
+              {loading ? <Skeleton className="h-44" /> : (
                 <BarChart data={usage} valueLabel="Heures" formatValue={(v) => formatMinutes(Math.round(v * 60))} />
               )}
             </Panel>
             <Panel title="Les plus actifs" description="Temps cumulé sur 7 jours">
-              {loading ? <div className="h-44 animate-pulse rounded-lg bg-muted" /> : mostActive.length === 0 ? (
+              {loading ? <Skeleton className="h-44" /> : mostActive.length === 0 ? (
                 <EmptyState compact icon={Clock} title="Pas encore de mesure" />
               ) : (
-                <ol className="space-y-3">
+                <ol className="space-y-4">
                   {mostActive.map(({ person, minutes }) => (
-                    <li key={person.uid} className="flex items-baseline justify-between gap-3 text-sm">
-                      <span className="min-w-0 truncate font-medium text-foreground">{person.name}</span>
-                      <span className="shrink-0 font-semibold tabular-nums text-foreground">{formatMinutes(minutes)}</span>
+                    <li key={person.uid} className="space-y-1.5">
+                      <div className="flex items-baseline justify-between gap-3 text-sm">
+                        <span className="min-w-0 truncate font-medium">{person.name}</span>
+                        <span className="shrink-0 font-semibold tabular-nums">{formatMinutes(minutes)}</span>
+                      </div>
+                      <Meter share={minutes / mostActive[0].minutes} tone="bg-primary-gradient" className="h-2" />
                     </li>
                   ))}
                 </ol>
@@ -267,22 +275,36 @@ function PersonRow({ person, now, today, isSelf, busy, onToggle, onRole }: {
   onToggle: () => void;
   onRole: (role: StaffRole) => void;
 }) {
+  // Every browser that was ever used is a device: the latest ones say enough.
+  const [every, setEvery] = useState(false);
+  const devices = every ? person.devices : person.devices.slice(0, 3);
+  const more = person.devices.length - devices.length;
   const status = person.blocked
     ? { label: 'Accès désactivé', className: 'bg-error-soft text-error-ink' }
     : person.online
       ? { label: 'En ligne', className: 'bg-success-soft text-success-ink' }
-      : { label: 'Hors ligne', className: 'bg-muted text-foreground/75' };
+      : { label: 'Hors ligne', className: 'bg-muted text-muted-foreground' };
 
   return (
-    <li className="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:gap-6">
-      <div className="min-w-0 md:w-64 md:shrink-0">
-        <div className="flex items-center gap-2">
-          <p className="truncate font-semibold text-foreground">{person.name}</p>
-          <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs font-medium', status.className)}>{status.label}</span>
+    <li className="flex flex-col gap-4 px-5 py-4 sm:px-6 xl:flex-row xl:items-center xl:gap-6">
+      <div className="flex min-w-0 items-center gap-3 xl:w-80 xl:shrink-0">
+        <span className="relative shrink-0">
+          <Initials name={person.name} className={cn('h-11 w-11', !person.online && 'bg-muted text-muted-foreground')} />
+          {person.online && (
+            <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-card" aria-hidden="true">
+              <span className="h-2.5 w-2.5 animate-twinkle rounded-full bg-success" />
+            </span>
+          )}
+        </span>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <p className="truncate font-semibold text-foreground">{person.name}</p>
+            <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold', status.className)}>{status.label}</span>
+          </div>
+          <p className="truncate text-sm text-muted-foreground">
+            {ROLE_LABEL[person.role as StaffRole] ?? ROLE_LABEL.none}{person.email ? ` · ${person.email}` : ''}
+          </p>
         </div>
-        <p className="truncate text-sm text-muted-foreground">
-          {ROLE_LABEL[person.role as StaffRole] ?? ROLE_LABEL.none}{person.email ? ` · ${person.email}` : ''}
-        </p>
       </div>
 
       <div className="min-w-0 flex-1">
@@ -290,7 +312,7 @@ function PersonRow({ person, now, today, isSelf, busy, onToggle, onRole }: {
           <p className="text-sm text-muted-foreground">Aucun appareil vu pour l'instant</p>
         ) : (
           <ul className="space-y-2">
-            {person.devices.map((device) => {
+            {devices.map((device) => {
               const Icon = device.platform === 'web' ? Monitor : Smartphone;
               const online = !person.blocked && isOnline(device, now);
               const minutes = device.minutesByDay?.[today] ?? 0;
@@ -309,31 +331,35 @@ function PersonRow({ person, now, today, isSelf, busy, onToggle, onRole }: {
             })}
           </ul>
         )}
+        {more > 0 && (
+          <Button variant="ghost" size="sm" className="-ml-2 mt-1 text-muted-foreground" onClick={() => setEvery(true)}>
+            {more > 1 ? `Voir ${more} autres appareils` : 'Voir un autre appareil'}
+          </Button>
+        )}
       </div>
 
-      <div className="md:w-44 md:shrink-0 md:text-right">
-        {isSelf ? (
-          <p className="text-sm text-muted-foreground">Votre compte</p>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2 md:justify-end">
+      {isSelf ? (
+        <p className="shrink-0 text-sm font-medium text-muted-foreground">Votre compte</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-2 sm:flex xl:shrink-0">
           <RoleSelect
             label={`Rôle de ${person.name}`}
             value={person.role as StaffRole}
             disabled={busy || person.blocked}
             onChange={onRole}
+            className="sm:w-44"
           />
           <Button
             variant="outline"
-            className={cn(!person.blocked && 'text-error-ink hover:text-error-ink')}
+            className={cn('px-3', !person.blocked && 'text-error-ink hover:text-error-ink')}
             disabled={busy}
             onClick={onToggle}
             aria-label={`${person.blocked ? 'Réactiver' : 'Désactiver'} l'accès de ${person.name}`}
           >
             {person.blocked ? "Réactiver l'accès" : "Désactiver l'accès"}
           </Button>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </li>
   );
 }

@@ -16,8 +16,8 @@ interface MonthState {
 /**
  * Advances, penalties and payments that count for one month, live.
  * Two queries per collection: records dated in the month, and records dated
- * later but entered for that month. Returns null until everything is read, or
- * when the role may not read them (admin only).
+ * later but entered for that month. Returns undefined until everything is read,
+ * and null when it cannot be: reading failed, or the role may not (admin only).
  */
 export function useMonthMovements(month: string, enabled: boolean) {
   const { subscribe } = useFirestore();
@@ -43,8 +43,9 @@ export function useMonthMovements(month: string, enabled: boolean) {
   }, [subscribe, month, enabled]);
 
   return useMemo(() => {
+    if (!enabled || (state.failed && state.month === month)) return null;
     const complete = COLLECTIONS.every((name) => state.parts[`${name}:date`] && state.parts[`${name}:month`]);
-    if (!enabled || state.failed || state.month !== month || !complete) return null;
+    if (state.month !== month || !complete) return undefined;
 
     const ofMonth = (name: MovementCollection) => {
       const byId = new Map(

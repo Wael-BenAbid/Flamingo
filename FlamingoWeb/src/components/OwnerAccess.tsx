@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { APP_VERSIONS, latestBuild, versionName } from '../lib/appVersions';
 import { db } from '../lib/firebase';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { NativeSelect } from '@/components/ui/native-select';
 import { confirmAction, toast } from '@/components/ui/feedback';
 import { Label } from '@/components/ui/label';
 import { Panel } from '@/components/ui/page';
@@ -35,9 +36,9 @@ function VersionSelect({ id, label, platform, value, disabled, onChange }: {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <select
+      <NativeSelect
         id={id}
-        className="block h-10 w-64 rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        className="w-64 max-w-full"
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value))}
@@ -47,7 +48,7 @@ function VersionSelect({ id, label, platform, value, disabled, onChange }: {
             Flamingo {v.name}{v.build === latestBuild(platform) ? ' (dernière)' : ''}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </div>
   );
 }
@@ -97,7 +98,7 @@ export function OwnerAccess() {
 
   return (
     <Panel
-      title="Accès propriétaire"
+      title="Application mobile"
       description="Visible par vous seul."
       actions={
         <Link to="/tracking" className={buttonVariants({ variant: 'outline' })}>

@@ -1,86 +1,51 @@
-import * as React from 'react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
+import { cn } from '@/lib/utils';
 
-interface UserAvatarProps {
+const SIZES = {
+  sm: 'h-8 w-8 text-xs',
+  md: 'h-10 w-10 text-sm',
+  lg: 'h-12 w-12 text-base',
+};
+
+const lettersOf = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((word) => word.charAt(0)).join('').toUpperCase();
+
+/** Photo of the account, or the letters of its name when there is none or it does not load. */
+export const UserAvatar = memo(function UserAvatar({ photoURL, displayName, email, size = 'md', className }: {
   photoURL: string | null;
   displayName: string | null;
   email: string | null;
-  size?: 'sm' | 'md' | 'lg';
+  size?: keyof typeof SIZES;
   className?: string;
-}
-
-const sizeClasses = {
-  sm: 'w-8 h-8 text-xs',
-  md: 'w-10 h-10 text-sm',
-  lg: 'w-12 h-12 text-base'
-};
-
-/**
- * UserAvatar Component
- * Displays user profile picture with intelligent fallback
- * - Caches image to prevent repeated requests
- * - Uses no-referrer policy to avoid 429 errors
- * - Falls back to initials if image fails or unavailable
- * - Memoized to prevent unnecessary re-renders
- */
-const UserAvatarComponent: React.FC<UserAvatarProps> = ({
-  photoURL,
-  displayName,
-  email,
-  size = 'md',
-  className = ''
-}) => {
-  const [imageLoaded, setImageLoaded] = useState(true);
-  const [imageError, setImageError] = useState(false);
-
-  // Generate initials from display name or email
-  const getInitials = () => {
-    if (displayName) {
-      return displayName
-        .split(' ')
-        .slice(0, 2)
-        .map(n => n[0])
-        .join('')
-        .toUpperCase();
-    }
-    if (email) {
-      return email.charAt(0).toUpperCase();
-    }
-    return 'U';
-  };
-
-  const initials = getInitials();
-  const shouldShowImage = photoURL && !imageError;
-
+}) {
+  const [failed, setFailed] = useState<string | null>(null);
   return (
-    <div className={`${sizeClasses[size]} rounded-full border border-black/10 flex items-center justify-center font-bold overflow-hidden flex-shrink-0 ${className}`}>
-      {shouldShowImage ? (
+    <div className={cn('flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-foreground/10 font-bold', SIZES[size], className)}>
+      {photoURL && photoURL !== failed ? (
+        // Without the referrer policy, Google answers "too many requests".
         <img
           src={photoURL}
-          alt={displayName || email || 'User avatar'}
+          alt={displayName || email || 'Photo du compte'}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
           crossOrigin="anonymous"
-          className="w-full h-full object-cover"
-          onLoad={() => setImageLoaded(true)}
-          onError={(e) => {
-            console.warn('Avatar image failed to load:', photoURL);
-            setImageError(true);
-            setImageLoaded(false);
-          }}
-          title={displayName || email || undefined}
+          className="h-full w-full object-cover"
+          onError={() => setFailed(photoURL)}
         />
       ) : (
-        <div className={`w-full h-full bg-primary text-primary-foreground flex items-center justify-center font-bold`}>
-          {initials}
+        <div className="flex h-full w-full items-center justify-center bg-primary-gradient text-white">
+          {(displayName && lettersOf(displayName)) || email?.charAt(0).toUpperCase() || 'U'}
         </div>
       )}
     </div>
   );
-};
+});
 
-export const UserAvatar = React.memo(UserAvatarComponent);
-UserAvatar.displayName = 'UserAvatar';
-
-export default UserAvatar;
+/** Letters of a name in a soft circle, for lists. */
+export function Initials({ name, className }: { name: string; className?: string }) {
+  return (
+    <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-primary-ink', className)} aria-hidden="true">
+      {lettersOf(name) || '?'}
+    </span>
+  );
+}

@@ -54,7 +54,7 @@ test('un administrateur ne voit pas les demandes', async ({ page }) => {
 test("le propriétaire rend la mise à jour de l'application obligatoire", async ({ page }) => {
   await login(page, 'proprietaire@flamingo.test')
   await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 })
-  await page.goto('/settings')
+  await page.goto('/settings?section=application')
   const latest = APP_VERSIONS.android[APP_VERSIONS.android.length - 1].name
   const lock = page.getByRole('switch', { name: "Mise à jour de l'application obligatoire" })
   await expect(lock).not.toBeChecked()
@@ -66,7 +66,7 @@ test("le propriétaire rend la mise à jour de l'application obligatoire", async
   // The website keeps working for the owner, who can undo the setting.
   await page.goto('/workers')
   await expect(page.getByText('Nadia Ben Salah').first()).toBeVisible({ timeout: 20_000 })
-  await page.goto('/settings')
+  await page.goto('/settings?section=application')
   await expect(lock).toBeChecked()
   await lock.click()
   await expect(lock).not.toBeChecked()

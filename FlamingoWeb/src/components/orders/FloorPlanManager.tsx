@@ -64,8 +64,8 @@ export function FloorPlanManager({
   };
 
   return (
-    <section aria-labelledby="plan-title" className="rounded-xl border border-border bg-card p-5 sm:p-6">
-      <h2 id="plan-title" className="text-base font-semibold">Plan de salle</h2>
+    <section aria-labelledby="plan-title" className="panel p-5 sm:p-6">
+      <h2 id="plan-title" className="text-lg font-semibold">Plan de salle</h2>
       <p className="text-sm text-muted-foreground">
         Glissez une table pour la déplacer, ou touchez-la puis touchez une case. Sur une case occupée, les deux tables s'échangent.
       </p>
@@ -79,7 +79,7 @@ export function FloorPlanManager({
             aria-current={a.id === area.id ? 'true' : undefined}
             className={cn(
               'h-11 shrink-0 whitespace-nowrap rounded-full px-5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-              a.id === area.id ? 'bg-coral-strong text-white' : 'text-navy hover:bg-card',
+              a.id === area.id ? 'bg-primary-gradient text-white shadow-glow' : 'text-foreground hover:bg-card',
             )}
           >
             {a.type}
@@ -104,7 +104,7 @@ export function FloorPlanManager({
             </div>
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">Cet espace n'a pas encore de table. Ajoutez-en dans « Positions & Tarifs ».</p>
+          <p className="text-sm text-muted-foreground">Cet espace n'a pas encore de table. Ajoutez-en dans « Positions et tarifs ».</p>
         )}
       </div>
     </section>

@@ -1,29 +1,37 @@
-import * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Download,
-  FileSpreadsheet,
-  Package,
-  ClipboardList,
-  ChevronDown,
-  ChevronUp,
-  PlusCircle,
-  Pencil,
-  X,
   CalendarDays,
+  ClipboardList,
+  FileBarChart,
+  FileSpreadsheet,
+  FileText,
+  Fish,
+  Package,
+  Pencil,
+  Plus,
+  Receipt,
+  Table2,
+  Users,
+  UtensilsCrossed,
+  Wallet,
+  type LucideIcon,
 } from 'lucide-react';
-import { format, startOfToday } from 'date-fns';
+import { format, isToday, startOfToday } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { Timestamp, where } from 'firebase/firestore';
 import { jsPDF } from 'jspdf';
 import * as XLSX from 'xlsx';
 import { useFirestore } from '../hooks/useFirestore';
 import { useAuth } from '../context/AuthContext';
+import { AuditEntries, type AuditEntry } from '@/components/AuditEntries';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
-import { cn } from '@/lib/utils';
+import { DayStepper } from '@/components/ui/date-stepper';
+import { EmptyState, KpiCard, PageHeader, Panel } from '@/components/ui/page';
+import { capitalize, plural } from '@/lib/utils';
 import { dailyRevenue } from '../lib/daily-revenue';
+import { ChargeDialog } from './reports/ChargeDialog';
+import { DayResult, dt, Fold } from './reports/ReportPieces';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -122,19 +130,6 @@ interface Worker {
   fullName: string;
 }
 
-interface AuditEntry {
-  id: string;
-  timestamp?: any;
-  userId: string;
-  userName: string;
-  userRole: string;
-  action: string;
-  collection: string;
-  documentId?: string | null;
-  details?: Record<string, unknown> | null;
-  platform?: string;
-}
-
 interface DailyCharge {
   id: string;
   objet: string;
@@ -166,23 +161,15 @@ function fmtTs(ts: any): string {
   });
 }
 
-const ACTION_BADGE: Record<string, string> = {
-  create:   'bg-green-50 text-green-700 border-green-200',
-  update:   'bg-blue-50 text-blue-700 border-blue-200',
-  delete:   'bg-red-50 text-red-700 border-red-200',
-  confirm:  'bg-teal-50 text-teal-700 border-teal-200',
-  absent:   'bg-orange-50 text-orange-700 border-orange-200',
-  cancel:   'bg-orange-50 text-orange-700 border-orange-200',
-  payment:  'bg-purple-50 text-purple-700 border-purple-200',
-  advance:  'bg-yellow-50 text-yellow-700 border-yellow-200',
-  penalty:  'bg-pink-50 text-pink-700 border-pink-200',
-  presence: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  sale:     'bg-emerald-50 text-emerald-700 border-emerald-200',
+const RESERVATION: Record<string, { label: string; variant: 'success' | 'warning' | 'destructive' | 'secondary' }> = {
+  confirmed: { label: 'Arrivé', variant: 'success' },
+  'checked-in': { label: 'Arrivé', variant: 'success' },
+  pending: { label: 'En attente', variant: 'warning' },
+  cancelled: { label: 'Annulé', variant: 'destructive' },
+  absent: { label: 'Absent', variant: 'secondary' },
 };
-function badgeClass(action: string) {
-  const k = Object.keys(ACTION_BADGE).find((k) => action.toLowerCase().startsWith(k));
-  return k ? ACTION_BADGE[k] : 'bg-slate-50 text-slate-600 border-slate-200';
-}
+
+const METHOD: Record<string, string> = { cash: 'Espèces', transfer: 'Virement', check: 'Chèque' };
 
 // ── Component ──────────────────────────────────────────────────────────────────
 
@@ -203,28 +190,15 @@ export default function Reports() {
   const [auditLogs, setAuditLogs]       = useState<AuditEntry[]>([]);
   const [dailyCharges, setDailyCharges] = useState<DailyCharge[]>([]);
 
-  // Collapsible sections
-  const [showReservations, setShowReservations] = useState(true);
-  const [showOrders, setShowOrders]             = useState(true);
-  const [showFinances, setShowFinances]         = useState(true);
-  const [showAudit, setShowAudit]               = useState(true);
-  const [showCharges, setShowCharges]           = useState(true);
+  const [loadingOrders, setLoadingOrders] = useState(true);
+  const [loadingReservations, setLoadingReservations] = useState(true);
 
-  // Add charge modal
   const canAddCharge = role === 'admin' || role === 'responsable';
-  const [chargeModalOpen, setChargeModalOpen] = useState(false);
-  const [chargeObjet, setChargeObjet]         = useState('');
-  const [chargeMontant, setChargeMontant]     = useState('');
-  const [chargeSubmitting, setChargeSubmitting] = useState(false);
-
-  // Edit charge modal
-  const [editingCharge, setEditingCharge] = useState<DailyCharge | null>(null);
-  const [editObjet, setEditObjet]         = useState('');
-  const [editMontant, setEditMontant]     = useState('');
-  const [editSubmitting, setEditSubmitting] = useState(false);
+  /** Charge open in the window; 'new' to add one. */
+  const [charge, setCharge] = useState<DailyCharge | 'new' | null>(null);
 
   useEffect(() => {
-    const u1 = subscribe<Reservation>('reservations', (d) => setReservations(d));
+    const u1 = subscribe<Reservation>('reservations', (d) => { setReservations(d); setLoadingReservations(false); });
     const u2 = subscribe<Position>('positions',       (d) => setPositions(d));
     const u3 = subscribe<InventoryItem>('inventory',  (d) => setInventory(d));
     const u4 = subscribe<SaleRecord>('sales',         (d) => setSales(d));
@@ -247,47 +221,16 @@ export default function Reports() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
 
-  const fmtChargeDate = (ts: any): string => {
-    const d = tsToDate(ts);
-    if (!d) return '';
-    return d.toLocaleString('fr-FR', {
-      day: 'numeric', month: 'long', year: 'numeric',
-      hour: '2-digit', minute: '2-digit', second: '2-digit',
-    });
-  };
-
-  const handleAddCharge = async () => {
-    const montant = parseFloat(chargeMontant.replace(',', '.'));
-    if (!chargeObjet.trim() || isNaN(montant) || montant <= 0) return;
-    setChargeSubmitting(true);
-    try {
-      await create('daily_charges', {
-        objet:       chargeObjet.trim(),
-        montant,
-        date:        format(date, 'yyyy-MM-dd'),
-        addedBy:     user?.displayName || user?.email || 'Inconnu',
-        addedByUid:  user?.uid || '',
-      });
-      setChargeObjet('');
-      setChargeMontant('');
-      setChargeModalOpen(false);
-    } finally {
-      setChargeSubmitting(false);
-    }
-  };
-
-  const handleEditCharge = async () => {
-    if (!editingCharge) return;
-    const montant = parseFloat(editMontant.replace(',', '.'));
-    if (!editObjet.trim() || isNaN(montant) || montant <= 0) return;
-    setEditSubmitting(true);
-    try {
-      await update('daily_charges', editingCharge.id, { objet: editObjet.trim(), montant });
-      setEditingCharge(null);
-    } finally {
-      setEditSubmitting(false);
-    }
-  };
+  const saveCharge = (objet: string, montant: number) =>
+    charge && charge !== 'new'
+      ? update('daily_charges', charge.id, { objet, montant })
+      : create('daily_charges', {
+          objet,
+          montant,
+          date: format(date, 'yyyy-MM-dd'),
+          addedBy: user?.displayName || user?.email || 'Inconnu',
+          addedByUid: user?.uid || '',
+        });
 
   // Date-scoped subscriptions
   useEffect(() => {
@@ -295,8 +238,9 @@ export default function Reports() {
     const end   = new Date(date); end.setHours(23, 59, 59, 999);
     const ts = (d: Date) => Timestamp.fromDate(d);
 
+    setLoadingOrders(true);
     const uOrders = subscribe<TableOrder>(
-      'table_orders', (d) => setTableOrders(d || []),
+      'table_orders', (d) => { setTableOrders(d || []); setLoadingOrders(false); },
       [where('created_at', '>=', ts(start)), where('created_at', '<=', ts(end))],
     );
     const uAudit = subscribe<AuditEntry>(
@@ -408,6 +352,21 @@ export default function Reports() {
       fishBreakdown,
     };
   }, [reservations, positions, inventory, sales, payments, advances, penalties, tableOrders, dailyCharges, selectedDate]);
+
+  /** Entry price of a reservation: what was paid, else what was agreed, else the price list. Null when unknown. */
+  const reservationAmount = (r: Reservation): number | null => {
+    const tableLabel = `${r.positionType?.trim() ?? ''} ${r.positionNumber?.trim() ?? ''}`.trim();
+    const paidOrd = report.paidOrderByTable.get(tableLabel);
+    if (paidOrd && paidOrd.customAdultPrice !== undefined) {
+      const ap = Math.max(0, Number(paidOrd.customAdultPrice) || 0);
+      const cp = paidOrd.customChildPrice !== undefined ? Math.max(0, Number(paidOrd.customChildPrice) || 0) : Math.round(ap * 0.5);
+      return r.adults * ap + r.children * cp;
+    }
+    if (typeof r.totalPrice === 'number' && r.totalPrice > 0) return r.totalPrice;
+    const pos = positions.find((p) => normalizeKey(p.type) === normalizeKey(r.positionType || ''));
+    const ap = pos?.price ?? 0;
+    return r.adults * ap + r.children * (pos?.childPrice ?? Math.round(ap * 0.5)) || null;
+  };
 
   // ── PDF Bilan Journalier (style Commandes du Jour) ───────────────────────────
 
@@ -1043,21 +1002,6 @@ export default function Reports() {
 
   const exportExcel = () => {
     const wb = XLSX.utils.book_new();
-    const resolveResPrice = (r: Reservation): number => {
-      const tableLabel = `${r.positionType?.trim() ?? ''} ${r.positionNumber?.trim() ?? ''}`.trim();
-      const paidOrd = report.paidOrderByTable.get(tableLabel);
-      if (paidOrd && paidOrd.customAdultPrice !== undefined) {
-        const ap = Math.max(0, Number(paidOrd.customAdultPrice) || 0);
-        const cp = paidOrd.customChildPrice !== undefined ? Math.max(0, Number(paidOrd.customChildPrice) || 0) : Math.round(ap * 0.5);
-        return r.adults * ap + r.children * cp;
-      }
-      if (typeof r.totalPrice === 'number' && r.totalPrice > 0) return r.totalPrice;
-      const pos = positions.find((p) => normalizeKey(p.type) === normalizeKey(r.positionType || ''));
-      const ap = pos?.price ?? 0;
-      const cp = pos?.childPrice ?? Math.round(ap * 0.5);
-      return r.adults * ap + r.children * cp;
-    };
-
     // Feuille 1 : Résumé
     const summaryRows: (string | number)[][] = [
       ['FLAMINGO COUCOU BEACH — BILAN JOURNALIER'],
@@ -1109,7 +1053,7 @@ export default function Reports() {
       r.children || 0,
       (r.adults || 0) + (r.children || 0),
       r.status || '',
-      resolveResPrice(r),
+      reservationAmount(r) ?? 0,
     ]);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([resHeaders, ...resRows]), 'Réservations');
 
@@ -1182,509 +1126,245 @@ export default function Reports() {
 
   // ── UI ────────────────────────────────────────────────────────────────────────
 
-  const dateLabel = format(date, 'EEEE dd MMMM yyyy', { locale: fr });
+  const dayTitle = capitalize(format(date, 'EEEE d MMMM yyyy', { locale: fr }));
+  const loading = loadingOrders || loadingReservations;
+  const paidOrders = report.dayTableOrders.filter((order) => order.status === 'paid').length;
+  const unpaidOrders = report.dayTableOrders.length - paidOrders;
+
+  const moves = [
+    ...report.dayAdvances.map((a) => ({ ...a, label: 'Avance', variant: 'warning' as const, note: a.reason })),
+    ...report.dayPayments.map((p) => ({ ...p, label: 'Salaire payé', variant: 'default' as const, note: METHOD[p.method ?? ''] ?? p.method })),
+    ...report.dayPenalties.map((p) => ({ ...p, label: 'Pénalité', variant: 'destructive' as const, note: p.reason })),
+  ];
+
+  const downloads: { icon: LucideIcon; name: string; about: string; run: () => void }[] = [
+    { icon: FileText, name: 'Bilan PDF', about: 'La journée complète', run: exportPdf },
+    { icon: Table2, name: 'Tables PDF', about: 'Le détail de chaque table', run: exportCommandesDuJour },
+    { icon: Package, name: 'Stock PDF', about: 'Quantités et ruptures', run: exportStockPdf },
+    { icon: FileSpreadsheet, name: 'Excel', about: 'Tous les chiffres', run: exportExcel },
+  ];
 
   return (
-    <div className="space-y-8 text-navy">
-
-      {/* ── Header ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">Bilan journalier</h1>
-          <p className="mt-1 text-sm text-muted-foreground sm:text-base">{dateLabel}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Popover>
-            <PopoverTrigger render={
-              <Button variant="outline" className="gap-2">
-                <CalendarDays className="w-4 h-4" aria-hidden />
-                {format(date, 'dd/MM/yyyy')}
+    <div className="stagger space-y-6">
+      <PageHeader
+        icon={FileBarChart}
+        title="Bilan journalier"
+        description={dayTitle}
+        actions={
+          <>
+            {!isToday(date) && <Button variant="ghost" onClick={() => setDate(startOfToday())}>Aujourd'hui</Button>}
+            <DayStepper date={date} onChange={setDate} className="max-sm:flex-1" />
+            {canAddCharge && (
+              <Button size="lg" className="px-5 text-sm" aria-label="Ajouter une charge" onClick={() => setCharge('new')}>
+                <Plus aria-hidden="true" /><span className="sm:hidden">Charge</span><span className="max-sm:hidden">Ajouter une charge</span>
               </Button>
-            } />
-            <PopoverContent align="end" className="w-auto p-0">
-              <Calendar mode="single" selected={date} onSelect={(d) => d && setDate(d)} />
-            </PopoverContent>
-          </Popover>
-          <Button onClick={exportPdf} variant="outline" className="gap-2">
-            <Download className="w-4 h-4" /> Bilan PDF
-          </Button>
-          <Button onClick={exportCommandesDuJour} variant="outline" className="gap-2">
-            <ClipboardList className="w-4 h-4" /> Bilan tables
-          </Button>
-          <Button onClick={exportStockPdf} variant="outline" className="gap-2">
-            <Package className="w-4 h-4" /> Stock PDF
-          </Button>
-          <Button onClick={exportExcel} variant="outline" className="gap-2">
-            <FileSpreadsheet className="w-4 h-4" /> Excel
-          </Button>
-          {canAddCharge && (
-            <Button
-              onClick={() => setChargeModalOpen(true)}
-              className="gap-2"
-            >
-              <PlusCircle className="w-4 h-4" /> Ajouter une charge
-            </Button>
-          )}
-        </div>
+            )}
+          </>
+        }
+      />
+
+      <DayResult
+        net={report.netProfit}
+        loading={loading}
+        parts={[
+          {
+            label: 'Revenus', sign: '', total: report.totalRevenue,
+            lines: [
+              { label: 'Tables payées', amount: report.paidTablesRevenue },
+              ...(report.walkInEntryRevenue > 0 ? [{ label: 'Entrées sans réservation', amount: report.walkInEntryRevenue }] : []),
+            ],
+          },
+          {
+            label: 'Dépenses', sign: '−', total: report.totalExpenses,
+            lines: [
+              { label: "Prix d'achat des produits vendus", amount: report.productCost },
+              { label: 'Avances aux travailleurs', amount: report.workerAdvancesTotal },
+              { label: 'Salaires payés', amount: report.workerPaymentsTotal },
+            ],
+          },
+          {
+            label: 'Charges du jour', sign: '−', total: report.totalDailyCharges,
+            lines: report.dayCharges.slice(0, 3).map((c) => ({ label: c.objet, amount: c.montant })),
+          },
+        ]}
+      />
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <KpiCard
+          label="Réservations" icon={CalendarDays} loading={loading} value={report.totalReservationsCount}
+          hint={`${plural(report.confirmedCount, 'arrivée')}, ${plural(report.cancelledCount, 'annulée')}`}
+        />
+        <KpiCard label="Clients arrivés" icon={Users} tone="success" loading={loading} value={report.totalClients} hint="Adultes et enfants" />
+        <KpiCard
+          label="Tables payées" icon={UtensilsCrossed} tone="brand" loading={loading} value={paidOrders}
+          hint={unpaidOrders > 0 ? `${unpaidOrders} encore à payer` : 'Rien à encaisser'}
+        />
+        <KpiCard label="Poissons sortis" icon={Fish} loading={loading} value={report.totalFishSold} hint={report.totalFishSold > 1 ? 'portions' : 'portion'} />
       </div>
 
-      {/* ── Modal Charge du Jour ── */}
-      {chargeModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-level-4 w-full max-w-sm mx-4 p-6">
-            <div className="flex items-center justify-between mb-5">
-              <h3 className="font-bold text-base text-red-700">Charge du Jour</h3>
-              <button type="button" onClick={() => { setChargeModalOpen(false); setChargeObjet(''); setChargeMontant(''); }} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs text-slate-500 font-bold mb-1">Objet</label>
-                <input
-                  type="text"
-                  value={chargeObjet}
-                  onChange={(e) => setChargeObjet(e.target.value)}
-                  placeholder="ex : Supermarché, Carburant, Fournisseur…"
-                  className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-500 font-bold mb-1">Montant (DT)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={chargeMontant}
-                  onChange={(e) => setChargeMontant(e.target.value)}
-                  placeholder="0.00"
-                  className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
-                />
-              </div>
-              <div className="text-xs text-slate-400 tracking-wide">
-                Ajouté par : <span className="font-bold text-slate-600">{user?.displayName || user?.email || '—'}</span>
-              </div>
-            </div>
-            <div className="flex gap-3 mt-6">
-              <button
-                type="button"
-                onClick={() => { setChargeModalOpen(false); setChargeObjet(''); setChargeMontant(''); }}
-                className="flex-1 border border-border rounded-lg py-2 text-sm font-bold text-slate-600 hover:bg-slate-50"
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                onClick={handleAddCharge}
-                disabled={chargeSubmitting || !chargeObjet.trim() || !chargeMontant}
-                className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg py-2 text-sm font-bold"
-              >
-                {chargeSubmitting ? 'Enregistrement…' : 'Enregistrer'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Panel title="Télécharger" bodyClassName="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {downloads.map(({ icon: Icon, name, about, run }) => (
+          <button key={name} type="button" onClick={run} className="panel-link group flex flex-col items-start gap-3 p-4 text-left sm:flex-row sm:items-center">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-ink transition-transform duration-300 ease-spring group-hover:-rotate-6 group-hover:scale-110" aria-hidden="true">
+              <Icon className="h-5 w-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-semibold">{name}</span>
+              <span className="block text-xs text-muted-foreground sm:text-sm">{about}</span>
+            </span>
+          </button>
+        ))}
+      </Panel>
 
-      {/* ── Modal Modifier Charge ── */}
-      {editingCharge && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-level-4 w-full max-w-sm mx-4 p-6">
-            <div className="flex items-center justify-between mb-5">
-              <div>
-                <h3 className="font-bold text-base text-red-700">Modifier la charge</h3>
-                {editingCharge.createdAt && (
-                  <p className="text-xs text-slate-400 mt-0.5">{fmtChargeDate(editingCharge.createdAt)}</p>
-                )}
-              </div>
-              <button type="button" onClick={() => setEditingCharge(null)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs text-slate-500 font-bold mb-1">Objet</label>
-                <input
-                  type="text"
-                  value={editObjet}
-                  onChange={(e) => setEditObjet(e.target.value)}
-                  className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
-                  autoFocus
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-500 font-bold mb-1">Montant (DT)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={editMontant}
-                  onChange={(e) => setEditMontant(e.target.value)}
-                  className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
-                />
-              </div>
-            </div>
-            <div className="flex gap-3 mt-6">
-              <button
-                type="button"
-                onClick={() => setEditingCharge(null)}
-                className="flex-1 border border-border rounded-lg py-2 text-sm font-bold text-slate-600 hover:bg-slate-50"
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                onClick={handleEditCharge}
-                disabled={editSubmitting || !editObjet.trim() || !editMontant}
-                className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg py-2 text-sm font-bold"
-              >
-                {editSubmitting ? 'Enregistrement…' : 'Modifier'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── KPIs ── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <KpiCard label="Bénéfice Net" value={`${report.netProfit.toFixed(0)} DT`} positive={report.netProfit >= 0} big />
-        <KpiCard label="Revenus" value={`${report.totalRevenue.toFixed(0)} DT`} />
-        <KpiCard label="Dépenses" value={`${report.totalExpenses.toFixed(0)} DT`} negative />
-        <KpiCard label="Clients" value={report.totalClients.toString()} />
-      </div>
-      {report.totalDailyCharges > 0 && (
-        <div className="bg-red-50 border border-red-200 rounded-xl px-5 py-3 flex items-center justify-between">
-          <span className="text-xs font-bold text-red-700">Charges du jour (déduites du bilan)</span>
-          <span className="text-lg font-bold text-red-700">− {fmtDt(report.totalDailyCharges)}</span>
-        </div>
-      )}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <KpiCard label="Réservations du jour" value={report.totalReservationsCount.toString()} />
-        <KpiCard label="Confirmées" value={report.confirmedCount.toString()} />
-        <KpiCard label="Annulées" value={report.cancelledCount.toString()} negative={report.cancelledCount > 0} />
-        <KpiCard label="Tables servies" value={report.dayTableOrders.filter(o => o.status === 'paid').length.toString()} />
-      </div>
-
-      {/* ── Poissons sortis ── */}
-      <div className="bg-white border border-border rounded-xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-blue-50/40">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">🐟</span>
-            <h3 className="font-bold text-sm text-blue-700">
-              Poissons sortis aujourd'hui
-            </h3>
-          </div>
-          <span className="text-2xl font-bold text-blue-700">{report.totalFishSold}</span>
-        </div>
-        {report.fishBreakdown.length === 0 ? (
-          <div className="py-6 text-center text-sm text-slate-400">Aucun poisson commandé ce jour</div>
-        ) : (
-          <div className="divide-y divide-border/70">
-            {report.fishBreakdown.map(([name, qty]) => (
-              <div key={name} className="flex items-center justify-between px-5 py-3">
-                <span className="text-sm text-slate-700">{name}</span>
-                <span className="font-bold text-blue-600 bg-blue-50 border border-blue-200 px-3 py-0.5 rounded-full text-sm">
-                  {qty} portion{qty > 1 ? 's' : ''}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* ── Réservations du jour ── */}
-      <Section
-        title={`Réservations du jour (${report.dayReservations.length})`}
-        open={showReservations}
-        onToggle={() => setShowReservations(!showReservations)}
-      >
+      <Fold icon={CalendarDays} title="Réservations" count={report.dayReservations.length}>
         {report.dayReservations.length === 0 ? (
-          <EmptyState text="Aucune réservation pour ce jour" />
+          <EmptyState compact title="Aucune réservation ce jour-là" />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-slate-50 text-xs text-slate-500">
-                  {['Client', 'Heure', 'Position', 'Pers.', 'Statut', 'Montant'].map((h) => (
-                    <th key={h} className="text-left px-3 py-2 font-bold">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/70">
-                {report.dayReservations.map((r) => {
-                  const name = `${r.firstName} ${r.lastName}`.trim();
-                  const statusColor =
-                    r.status === 'confirmed' ? 'bg-green-50 text-green-700 border-green-200' :
-                    r.status === 'absent'    ? 'bg-orange-50 text-orange-700 border-orange-200' :
-                    r.status === 'cancelled' ? 'bg-red-50 text-red-700 border-red-200' :
-                    'bg-slate-50 text-slate-600 border-slate-200';
-                  return (
-                    <tr key={r.id} className="hover:bg-slate-50/50">
-                      <td className="px-3 py-2">
-                        <div className="font-medium text-slate-800">{name}</div>
-                        {r.phone && <div className="text-xs text-slate-400">{r.phone}</div>}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-slate-500">{r.time || '—'}</td>
-                      <td className="px-3 py-2 text-xs">
-                        {r.positionType}{r.positionNumber ? ` N°${r.positionNumber}` : ''}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-center">{r.adults}A {r.children}ENF</td>
-                      <td className="px-3 py-2">
-                        <span className={cn('inline-flex px-2 py-0.5 rounded-full text-xs font-bold border', statusColor)}>
-                          {({ confirmed: 'Arrivé', 'checked-in': 'Arrivé', pending: 'En attente', cancelled: 'Annulé', absent: 'Absent' } as Record<string, string>)[r.status] ?? r.status}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-xs font-medium">
-                        {(() => {
-                          const tableLabel = `${r.positionType?.trim() ?? ''} ${r.positionNumber?.trim() ?? ''}`.trim();
-                          const paidOrd = report.paidOrderByTable.get(tableLabel);
-                          if (paidOrd && paidOrd.customAdultPrice !== undefined) {
-                            const ap = Math.max(0, Number(paidOrd.customAdultPrice) || 0);
-                            const cp = paidOrd.customChildPrice !== undefined ? Math.max(0, Number(paidOrd.customChildPrice) || 0) : Math.round(ap * 0.5);
-                            return fmtDt(r.adults * ap + r.children * cp);
-                          }
-                          if (typeof r.totalPrice === 'number' && r.totalPrice > 0) return fmtDt(r.totalPrice);
-                          const pos = positions.find((p) => normalizeKey(p.type) === normalizeKey(r.positionType || ''));
-                          const ap = pos?.price ?? 0;
-                          const cp = pos?.childPrice ?? Math.round(ap * 0.5);
-                          const amt = r.adults * ap + r.children * cp;
-                          return amt > 0 ? fmtDt(amt) : '—';
-                        })()}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Section>
-
-      {/* ── Commandes & Factures ── */}
-      <Section
-        title={`Commandes & Factures (${report.dayTableOrders.length} tables)`}
-        open={showOrders}
-        onToggle={() => setShowOrders(!showOrders)}
-      >
-        {report.dayTableOrders.length === 0 ? (
-          <EmptyState text="Aucune commande enregistrée" />
-        ) : (
-          <div className="space-y-3">
-            {report.dayTableOrders.map((order) => {
-              const total = order.grandTotal ?? order.total_price ?? 0;
+          <ul className="divide-y divide-border/70">
+            {[...report.dayReservations].sort((a, b) => (a.time || '').localeCompare(b.time || '')).map((r) => {
+              const status = RESERVATION[r.status] ?? { label: r.status, variant: 'secondary' as const };
+              const place = `${r.positionType || ''}${r.positionNumber ? ` ${r.positionNumber}` : ''}`.trim();
+              const people = [plural(r.adults || 0, 'adulte'), r.children > 0 && plural(r.children, 'enfant')].filter(Boolean).join(', ');
+              const amount = reservationAmount(r);
               return (
-                <div key={order.id} className="border border-border rounded-lg overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-b border-border">
-                    <div className="flex items-center gap-3">
-                      <span className="font-bold text-sm">{/^table\b/i.test(String(order.table_number)) ? order.table_number : `Table ${order.table_number}`}</span>
-                      {order.server_name && <span className="text-xs text-slate-400">{order.server_name}</span>}
-                      {order.clientName && <span className="text-xs text-slate-500">— {order.clientName}</span>}
+                <li key={r.id} className="flex items-start justify-between gap-4 px-5 py-3.5 sm:items-center sm:px-6">
+                  <div className="min-w-0 flex-1 sm:grid sm:grid-cols-2 sm:items-center sm:gap-6">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{`${r.firstName || ''} ${r.lastName || ''}`.trim() || 'Sans nom'}</p>
+                      {r.phone && <p className="text-sm tabular-nums text-muted-foreground">{r.phone}</p>}
                     </div>
-                    <div className="flex items-center gap-2">
-                      {order.discountPercent ? (
-                        <span className="text-xs text-orange-600 font-bold bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-full">
-                          Remise {order.discountPercent}%
-                        </span>
-                      ) : null}
-                      <span className="font-bold text-sm text-coral-ink">{fmtDt(total)}</span>
-                    </div>
+                    <p className="text-sm text-muted-foreground">{[r.time, place, people].filter(Boolean).join(' · ')}</p>
                   </div>
-                  <div className="divide-y divide-border/70">
+                  <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row-reverse sm:items-center sm:gap-4">
+                    <p className="font-semibold tabular-nums sm:w-28 sm:text-right">{amount === null ? '' : dt(amount)}</p>
+                    <Badge variant={status.variant}>{status.label}</Badge>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Fold>
+
+      <Fold icon={Receipt} title="Commandes et factures" count={report.dayTableOrders.length}>
+        {report.dayTableOrders.length === 0 ? (
+          <EmptyState compact title="Aucune commande ce jour-là" />
+        ) : (
+          <div className="grid items-start gap-4 p-5 sm:grid-cols-2 sm:p-6 xl:grid-cols-3">
+            {report.dayTableOrders.map((order) => {
+              const paid = order.status === 'paid';
+              const about = [order.clientName, order.server_name && `servi par ${order.server_name}`].filter(Boolean).join(', ');
+              return (
+                <article key={order.id} className="rounded-2xl border border-border p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-lg font-bold leading-tight">{/^\d+$/.test(String(order.table_number)) ? `Table ${order.table_number}` : order.table_number}</h3>
+                      {about && <p className="mt-0.5 text-sm text-muted-foreground">{capitalize(about)}</p>}
+                    </div>
+                    <Badge variant={paid ? 'success' : 'warning'}>{paid ? 'Payée' : 'À payer'}</Badge>
+                  </div>
+                  <ul className="my-3 space-y-1.5 border-y border-dashed border-border py-3 text-sm">
+                    {(order.items || []).length === 0 && <li className="text-muted-foreground">Aucun article</li>}
                     {(order.items || []).map((item, i) => (
-                      <div key={i} className="flex items-center justify-between px-4 py-1.5 text-sm">
-                        <span className="text-slate-700">{item.quantity}× {item.name}</span>
-                        <span className="text-slate-500">{fmtDt(item.unit_price * item.quantity)}</span>
-                      </div>
+                      <li key={i} className="flex justify-between gap-3">
+                        <span className="min-w-0">{item.quantity} × {item.name}</span>
+                        <span className="shrink-0 tabular-nums text-muted-foreground">{dt(item.unit_price * item.quantity)}</span>
+                      </li>
                     ))}
+                  </ul>
+                  <div className="flex items-end justify-between gap-3">
+                    <p className="text-sm text-muted-foreground">
+                      {paid ? 'Total payé' : 'Total'}
+                      {order.discountPercent ? <span className="block font-semibold text-warning-ink">Remise {order.discountPercent} %</span> : null}
+                    </p>
+                    <p className="font-heading text-xl font-bold tabular-nums">{dt(order.grandTotal ?? order.total_price ?? 0)}</p>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
         )}
-      </Section>
+      </Fold>
 
-      {/* ── Mouvements financiers travailleurs ── */}
-      <Section
-        title="Mouvements Financiers — Travailleurs"
-        open={showFinances}
-        onToggle={() => setShowFinances(!showFinances)}
-      >
-        {report.dayAdvances.length === 0 && report.dayPayments.length === 0 && report.dayPenalties.length === 0 ? (
-          <EmptyState text="Aucun mouvement financier ce jour" />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-slate-50 text-xs text-slate-500">
-                  {['Type', 'Travailleur', 'Montant', 'Motif / Méthode'].map((h) => (
-                    <th key={h} className="text-left px-3 py-2 font-bold">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/70">
-                {report.dayAdvances.map((a) => (
-                  <tr key={a.id} className="hover:bg-slate-50/50">
-                    <td className="px-3 py-2"><span className="text-xs font-bold bg-yellow-50 text-yellow-700 border border-yellow-200 px-2 py-0.5 rounded-full">Avance</span></td>
-                    <td className="px-3 py-2 font-medium">{workerMap.get(a.workerId) || a.workerId}</td>
-                    <td className="px-3 py-2 text-orange-600 font-bold">{fmtDt(a.amount)}</td>
-                    <td className="px-3 py-2 text-slate-400 text-xs">{a.reason || '—'}</td>
-                  </tr>
-                ))}
-                {report.dayPayments.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/50">
-                    <td className="px-3 py-2"><span className="text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 rounded-full">Paiement</span></td>
-                    <td className="px-3 py-2 font-medium">{workerMap.get(p.workerId) || p.workerId}</td>
-                    <td className="px-3 py-2 text-red-600 font-bold">{fmtDt(p.amount)}</td>
-                    <td className="px-3 py-2 text-slate-400 text-xs">{p.method || '—'}</td>
-                  </tr>
-                ))}
-                {report.dayPenalties.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/50">
-                    <td className="px-3 py-2"><span className="text-xs font-bold bg-pink-50 text-pink-700 border border-pink-200 px-2 py-0.5 rounded-full">Pénalité</span></td>
-                    <td className="px-3 py-2 font-medium">{workerMap.get(p.workerId) || p.workerId}</td>
-                    <td className="px-3 py-2 text-pink-700 font-bold">{fmtDt(p.amount)}</td>
-                    <td className="px-3 py-2 text-slate-400 text-xs">{p.reason || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Section>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Fold icon={Wallet} title="Charges du jour" count={report.dayCharges.length}>
+          {report.dayCharges.length === 0 ? (
+            <EmptyState
+              compact
+              title="Aucune charge ce jour-là"
+              action={canAddCharge && <Button variant="tertiary" onClick={() => setCharge('new')}><Plus aria-hidden="true" />Ajouter une charge</Button>}
+            />
+          ) : (
+            <ul className="divide-y divide-border/70">
+              {report.dayCharges.map((c) => {
+                const added = tsToDate(c.createdAt)?.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+                const about = [added && `à ${added}`, c.addedBy && `par ${c.addedBy}`].filter(Boolean).join(' ');
+                return (
+                  <li key={c.id} className="flex items-center gap-3 px-5 py-3 sm:px-6">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">{c.objet}</p>
+                      {about && <p className="text-sm text-muted-foreground">Ajoutée {about}</p>}
+                    </div>
+                    <p className="shrink-0 font-semibold tabular-nums">{dt(c.montant)}</p>
+                    {canAddCharge && <Button variant="ghost" size="icon" aria-label={`Modifier ${c.objet}`} onClick={() => setCharge(c)}><Pencil aria-hidden="true" /></Button>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Fold>
 
-      {/* ── Charges du Jour ── */}
-      <Section
-        title={`Charges du Jour (${report.dayCharges.length})`}
-        open={showCharges}
-        onToggle={() => setShowCharges(!showCharges)}
-      >
-        <div className="border-b border-border px-5 py-3 flex items-center justify-between bg-red-50/40">
-          <span className="text-xs font-bold text-red-600">Total charges</span>
-          <span className="font-bold text-red-700">{fmtDt(report.totalDailyCharges)}</span>
-        </div>
-        {report.dayCharges.length === 0 ? (
-          <EmptyState text="Aucune charge enregistrée ce jour" />
+        <Fold icon={Fish} title="Poissons sortis" count={report.totalFishSold}>
+          {report.fishBreakdown.length === 0 ? (
+            <EmptyState compact title="Aucun poisson commandé ce jour-là" />
+          ) : (
+            <ul className="divide-y divide-border/70">
+              {report.fishBreakdown.map(([name, qty]) => (
+                <li key={name} className="flex items-center justify-between gap-3 px-5 py-3.5 sm:px-6">
+                  <span className="min-w-0 font-semibold">{name}</span>
+                  <Badge>{plural(qty, 'portion')}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Fold>
+      </div>
+
+      <Fold icon={Users} title="Argent des travailleurs" count={moves.length}>
+        {moves.length === 0 ? (
+          <EmptyState compact title="Ni avance, ni salaire, ni pénalité ce jour-là" />
         ) : (
-          <div className="divide-y divide-border/70">
-            {report.dayCharges.map((c) => (
-              <div key={c.id} className="flex items-center px-5 py-3 hover:bg-red-50/30 group gap-3">
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold text-slate-800">{c.objet}</div>
-                  {c.createdAt && (
-                    <div className="text-xs text-slate-400 mt-0.5">{fmtChargeDate(c.createdAt)}</div>
-                  )}
+          <ul className="divide-y divide-border/70">
+            {moves.map((move) => (
+              <li key={`${move.label}-${move.id}`} className="flex items-center gap-4 px-5 py-3.5 sm:px-6">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{workerMap.get(move.workerId) || 'Travailleur supprimé'}</p>
+                  {move.note && <p className="text-sm text-muted-foreground">{move.note}</p>}
                 </div>
-                <div className="font-bold text-red-700 shrink-0">{fmtDt(c.montant)}</div>
-                {canAddCharge && (
-                  <button
-                    type="button"
-                    onClick={() => { setEditingCharge(c); setEditObjet(c.objet); setEditMontant(c.montant.toString()); }}
-                    className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-600 transition-opacity shrink-0"
-                    title="Modifier"
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
+                <Badge variant={move.variant}>{move.label}</Badge>
+                <p className="w-24 shrink-0 text-right font-semibold tabular-nums sm:w-28">{dt(move.amount)}</p>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </Section>
+      </Fold>
 
-      {/* ── Audit Trail du jour ── */}
-      <Section
-        title={`Journal des Modifications — ${auditLogs.length} entrée${auditLogs.length !== 1 ? 's' : ''}`}
-        open={showAudit}
-        onToggle={() => setShowAudit(!showAudit)}
-        icon={<ClipboardList className="w-4 h-4" />}
-      >
+      <Fold icon={ClipboardList} title="Journal de la journée" count={auditLogs.length} defaultOpen={false}>
         {auditLogs.length === 0 ? (
-          <EmptyState text="Aucune modification enregistrée ce jour" />
+          <EmptyState compact title="Aucune action enregistrée ce jour-là" />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-slate-50 text-xs text-slate-500">
-                  {['Heure', 'Utilisateur', 'Action', 'Collection', 'Détails'].map((h) => (
-                    <th key={h} className="text-left px-3 py-2 font-bold">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/70">
-                {auditLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50/50">
-                    <td className="px-3 py-2 text-xs text-slate-500 whitespace-nowrap tabular-nums">
-                      {fmtTs(log.timestamp)}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="font-medium text-slate-800 text-xs">{log.userName}</div>
-                      <div className="text-xs text-slate-400">{log.userRole}</div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <span className={cn('inline-flex px-2 py-0.5 rounded-full text-xs font-bold border', badgeClass(log.action))}>
-                        {log.action}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-xs text-slate-500 tabular-nums">
-                      {log.collection}
-                      {log.documentId && <span className="text-slate-300 ml-1">/{log.documentId.slice(0, 6)}…</span>}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-slate-400 max-w-xs truncate">
-                      {log.details ? JSON.stringify(log.details).slice(0, 60) : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <AuditEntries entries={auditLogs} nameOf={(id) => workerMap.get(id)} />
         )}
-      </Section>
+      </Fold>
+
+      {charge && (
+        <ChargeDialog
+          charge={charge === 'new' ? null : charge}
+          day={format(date, 'd MMMM', { locale: fr })}
+          onSave={saveCharge}
+          onClose={() => setCharge(null)}
+        />
+      )}
     </div>
-  );
-}
-
-// ── Sub-components ─────────────────────────────────────────────────────────────
-
-function KpiCard({ label, value, positive, negative, big }: {
-  label: string; value: string; positive?: boolean; negative?: boolean; big?: boolean;
-}) {
-  const valueColor = positive ? 'text-emerald-600' : negative ? 'text-red-500' : 'text-navy';
-  return (
-    <div className="bg-white border border-border rounded-xl p-4">
-      <p className="text-xs text-slate-400 font-bold">{label}</p>
-      <p className={cn('mt-1', big ? 'text-2xl' : 'text-lg', valueColor)}>{value}</p>
-    </div>
-  );
-}
-
-function Section({ title, children, open, onToggle, icon }: {
-  title: string;
-  children: React.ReactNode;
-  open: boolean;
-  onToggle: () => void;
-  icon?: React.ReactNode;
-}) {
-  return (
-    <div className="bg-white border border-border rounded-xl overflow-hidden">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="w-full flex items-center justify-between px-5 py-4 hover:bg-slate-50/50 transition-colors"
-      >
-        <div className="flex items-center gap-2">
-          {icon}
-          <h3 className="font-bold text-sm text-slate-700">{title}</h3>
-        </div>
-        {open ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
-      </button>
-      {open && <div className="border-t border-border">{children}</div>}
-    </div>
-  );
-}
-
-function EmptyState({ text }: { text: string }) {
-  return (
-    <div className="py-10 text-center text-sm text-slate-400">{text}</div>
   );
 }

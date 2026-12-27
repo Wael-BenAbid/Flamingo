@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, ConciergeBell, Loader2, Search, SendHorizona
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PriceText } from '@/components/ui/price-text';
-import { EmptyState, Segmented } from '@/components/ui/page';
+import { EmptyState, PageHeader, Segmented } from '@/components/ui/page';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -18,7 +18,9 @@ import { FloorPlan } from '@/components/orders/FloorPlan';
 import { TABLE_STATUS } from '@/components/orders/table-status';
 import { resolveLayout } from '@/lib/floor-plan';
 import { cn } from '@/lib/utils';
-import { localDay } from '@/lib/local-day';
+import { useServiceDay } from '@/hooks/useToday';
+import { startOf } from '@/lib/local-day';
+import { categoryResolver, isAvailable, normalizeKey, sortCategories, type MenuCategory, type RawMenuItem } from '@/lib/menu';
 import { useAuth } from '../context/AuthContext';
 import { useFirestore } from '../hooks/useFirestore';
 import { db } from '../lib/firebase';
@@ -55,25 +57,6 @@ interface TableOrder {
   updated_at: any;
 }
 
-interface MenuCategory {
-  id: string;
-  name: string;
-  display_order?: number;
-  available?: boolean;
-}
-
-interface RawMenuItem {
-  id: string;
-  name: string;
-  category_id?: string;
-  categoryId?: string;
-  category?: string;
-  price: number;
-  is_available?: boolean;
-  isAvailable?: boolean;
-  available?: boolean;
-}
-
 interface MenuItem {
   id: string;
   name: string;
@@ -100,14 +83,6 @@ const MENU_PREVIEW = 4;
 
 const normalizeNumber = (value: unknown) => Math.max(0, Number(value) || 0);
 
-const normalizeKey = (value: string) =>
-  value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-
 const sortPositions = (left: PositionCategory, right: PositionCategory) => {
   const leftOrder = normalizeNumber(left.display_order);
   const rightOrder = normalizeNumber(right.display_order);
@@ -119,20 +94,10 @@ const sortPositions = (left: PositionCategory, right: PositionCategory) => {
   return left.type.localeCompare(right.type, 'fr');
 };
 
-const sortCategories = (left: MenuCategory, right: MenuCategory) => {
-  const leftOrder = normalizeNumber(left.display_order);
-  const rightOrder = normalizeNumber(right.display_order);
-
-  if (leftOrder !== rightOrder) {
-    return leftOrder - rightOrder;
-  }
-
-  return left.name.localeCompare(right.name, 'fr');
-};
-
 export default function PlaceOrder() {
   const { subscribe } = useFirestore();
   const { user } = useAuth();
+  const day = useServiceDay();
   const [positions, setPositions] = useState<PositionCategory[]>([]);
   const [categories, setCategories] = useState<MenuCategory[]>([]);
   const [items, setItems] = useState<RawMenuItem[]>([]);
@@ -198,8 +163,6 @@ const unsubPositions = subscribe<PositionCategory>('positions', (data) => {
        });
      }, [], (error) => setCollectionError('positions', error));
 
-     const startOfToday = new Date();
-     startOfToday.setHours(0, 0, 0, 0);
      const unsubTableOrders = subscribe<TableOrder>('table_orders', (data) => {
        // Only active orders from today
        const activeOrders = (data || []).filter(
@@ -211,7 +174,7 @@ const unsubPositions = subscribe<PositionCategory>('positions', (data) => {
          const { table_orders: _, ...rest } = current;
          return rest;
        });
-     }, [where('created_at', '>=', Timestamp.fromDate(startOfToday))], (error) => setCollectionError('table_orders', error));
+     }, [where('created_at', '>=', Timestamp.fromDate(startOf(day)))], (error) => setCollectionError('table_orders', error));
 
     const unsubCategories = subscribe<MenuCategory>('menu_categories', (data) => {
       setCategories((data || []).filter((category) => category?.name?.trim()));
@@ -233,7 +196,6 @@ const unsubPositions = subscribe<PositionCategory>('positions', (data) => {
 
     void loadMenuFallback();
 
-    const todayStr = localDay();
     const unsubReservations = subscribe<ConfirmedReservation>(
       'reservations',
       (data) => {
@@ -246,7 +208,7 @@ const unsubPositions = subscribe<PositionCategory>('positions', (data) => {
           ),
         );
       },
-      [where('date', '==', todayStr)],
+      [where('date', '==', day)],
     );
 
     return () => {
@@ -256,9 +218,7 @@ const unsubPositions = subscribe<PositionCategory>('positions', (data) => {
       unsubItems();
       unsubReservations();
     };
-  // subscribe is a stable module-level reference — intentionally omitted from deps
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [subscribe, day]);
 
   useEffect(() => {
     let mounted = true;
@@ -302,50 +262,13 @@ const unsubPositions = subscribe<PositionCategory>('positions', (data) => {
   }, [categories]);
 
   const visibleItems = useMemo(() => {
-    const categoryIds = new Set(visibleCategories.map((category) => category.id));
-    const categoryByName = new Map(visibleCategories.map((category) => [category.name.trim().toLowerCase(), category.id]));
-    const categoryByNormalizedName = new Map(visibleCategories.map((category) => [normalizeKey(category.name), category.id]));
-    const categoryByNormalizedId = new Map(visibleCategories.map((category) => [normalizeKey(category.id), category.id]));
-
-    const resolveCategoryId = (rawItem: RawMenuItem) => {
-      const candidates = [rawItem.category_id, rawItem.categoryId, rawItem.category]
-        .map((value) => value?.trim())
-        .filter((value): value is string => Boolean(value));
-
-      for (const candidate of candidates) {
-        if (categoryIds.has(candidate)) {
-          return candidate;
-        }
-      }
-
-      for (const candidate of candidates) {
-        const byName = categoryByName.get(candidate.toLowerCase());
-        if (byName) {
-          return byName;
-        }
-      }
-
-      for (const candidate of candidates) {
-        const normalizedCandidate = normalizeKey(candidate);
-        const byNormalizedName = categoryByNormalizedName.get(normalizedCandidate);
-        if (byNormalizedName) {
-          return byNormalizedName;
-        }
-        const byNormalizedId = categoryByNormalizedId.get(normalizedCandidate);
-        if (byNormalizedId) {
-          return byNormalizedId;
-        }
-      }
-
-      return '';
-    };
+    const resolveCategoryId = categoryResolver(visibleCategories);
 
     return [...items]
       .map((item) => {
         const name = item.name?.trim();
         const resolvedCategoryId = resolveCategoryId(item);
         const sourceCategoryLabel = item.category?.trim() || item.category_id?.trim() || item.categoryId?.trim() || '';
-        const isAvailable = item.available !== false && item.is_available !== false && item.isAvailable !== false;
 
         if (!name) {
           return null;
@@ -354,10 +277,10 @@ const unsubPositions = subscribe<PositionCategory>('positions', (data) => {
         return {
           id: item.id,
           name,
-          categoryId: resolvedCategoryId || null,
+          categoryId: resolvedCategoryId,
           sourceCategoryLabel,
           price: Number(item.price) || 0,
-          isAvailable,
+          isAvailable: isAvailable(item),
         } satisfies MenuItem;
       })
         .filter((item): item is MenuItem => Boolean(item))
@@ -629,23 +552,15 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
   const sendLabel = isSubmitting ? 'Envoi en cours…' : activeOrderId ? 'Mettre à jour la commande' : 'Envoyer en cuisine';
 
   return (
-    <div className="text-navy">
-      <header className="relative flex items-center gap-4 overflow-hidden pb-6 sm:gap-5">
-        <PalmLeaf className="pointer-events-none absolute -top-8 right-4 hidden h-40 text-success/15 xl:block" />
-        <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-coral-strong text-white sm:h-16 sm:w-16" aria-hidden="true">
-          <ConciergeBell className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={1.75} />
-        </span>
-        <div className="relative min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-9">Prendre une commande</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground sm:text-base">
-            Choisissez une table, ajoutez les articles, puis envoyez en cuisine.
-          </p>
-        </div>
-      </header>
+    <div className="stagger text-foreground">
+      <div className="relative pb-6">
+        <PalmLeaf className="pointer-events-none absolute -top-6 right-4 hidden h-36 text-success/15 xl:block" />
+        <PageHeader icon={ConciergeBell} title="Prendre une commande" description="Choisissez une table, ajoutez les articles, puis envoyez en cuisine." className="relative" />
+      </div>
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
         {/* ── Tables ── */}
-        <section aria-labelledby="tables-title" className="rounded-2xl border border-border bg-card p-4 sm:p-5 lg:col-span-5 xl:col-span-4">
+        <section aria-labelledby="tables-title" className="panel p-4 sm:p-5 lg:col-span-5 xl:col-span-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 id="tables-title" className="text-lg font-bold">Tables</h2>
@@ -746,7 +661,7 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
         </section>
 
         {/* ── Menu ── */}
-        <section aria-labelledby="menu-title" className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5 lg:col-span-7 xl:col-span-8">
+        <section aria-labelledby="menu-title" className="panel min-w-0 p-4 sm:p-5 lg:col-span-7 xl:col-span-8">
           <h2 id="menu-title" className="text-lg font-bold">Menu</h2>
           <p className="text-sm text-muted-foreground">Ajoutez les articles à la commande</p>
 
@@ -758,25 +673,13 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
           )}
 
           {menuSections.length > 1 && (
-            <div role="group" aria-label="Catégories du menu" className="mt-4 flex gap-1 overflow-x-auto rounded-full bg-secondary p-1 [scrollbar-width:none]">
-              {[{ id: 'all', name: 'Tout' }, ...menuSections].map((section) => {
-                const active = activeSection === section.id;
-                return (
-                  <button
-                    key={section.id}
-                    type="button"
-                    onClick={() => setActiveCategory(section.id)}
-                    aria-current={active ? 'true' : undefined}
-                    className={cn(
-                      'h-11 shrink-0 whitespace-nowrap rounded-full px-5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                      active ? 'bg-coral-strong text-white' : 'text-navy hover:bg-card',
-                    )}
-                  >
-                    {section.name}
-                  </button>
-                );
-              })}
-            </div>
+            <Segmented
+              label="Catégories du menu"
+              value={activeSection}
+              onChange={setActiveCategory}
+              options={[{ value: 'all', label: 'Tout' }, ...menuSections.map((section) => ({ value: section.id, label: section.name }))]}
+              className="mt-4 flex [scrollbar-width:none]"
+            />
           )}
 
           {hasMenuItems ? (
@@ -790,12 +693,12 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
                 return (
                   <div key={section.id}>
                     <div className="mb-3 flex min-h-[44px] items-center justify-between gap-3">
-                      <h3 className="border-l-[3px] border-coral-strong pl-2.5 text-base font-bold">{section.name}</h3>
+                      <h3 className="text-lg font-semibold">{section.name}</h3>
                       {preview && items.length < section.items.length && (
                         <button
                           type="button"
                           onClick={() => setActiveCategory(section.id)}
-                          className="flex min-h-[44px] items-center gap-1 rounded-md px-2 text-sm font-semibold text-coral-ink hover:underline"
+                          className="flex min-h-[44px] items-center gap-1 rounded-md px-2 text-sm font-semibold text-primary-ink hover:underline"
                         >
                           Voir tout ({section.items.length})
                           <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -850,7 +753,7 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
           aria-label="Commande en cours"
           className="flex items-center gap-3 border-t border-border bg-card px-4 py-3 sm:px-6 lg:rounded-2xl lg:border lg:px-4 lg:shadow-level-3"
         >
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-coral-soft text-coral-ink" aria-hidden="true">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-ink" aria-hidden="true">
             <ShoppingCart className="h-5 w-5" />
           </span>
           <div className="min-w-0 flex-1">
@@ -862,16 +765,16 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
               <PriceText amount={totalPrice} size="medium" />
             </p>
           </div>
-          <button
-            type="button"
+          <Button
+            size="lg"
             onClick={handleSendOrder}
             disabled={!selectedTable || cartLines.length === 0 || isSubmitting}
             aria-label={selectedTable ? `${sendLabel}, ${selectedTable}` : sendLabel}
-            className="flex h-12 min-w-[48px] shrink-0 items-center justify-center gap-2.5 rounded-full bg-coral-strong px-3.5 text-base font-semibold text-white outline-none transition-colors hover:bg-coral-ink focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground sm:rounded-xl sm:px-8"
+            className="max-sm:px-4 sm:px-8"
           >
-            {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <SendHorizonal className="h-5 w-5" aria-hidden="true" />}
+            {isSubmitting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <SendHorizonal aria-hidden="true" />}
             <span className="max-sm:hidden">{sendLabel}</span>
-          </button>
+          </Button>
         </div>
       </div>
     </div>

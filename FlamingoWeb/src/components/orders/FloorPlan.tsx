@@ -20,7 +20,7 @@ function PlanGrid({ rows, children, gridRef }: { rows: number; children: ReactNo
   return (
     <div
       ref={gridRef}
-      className="grid gap-1 rounded-xl bg-secondary/60 p-1.5"
+      className="grid gap-1 rounded-2xl bg-secondary/70 p-2"
       style={{ gridTemplateColumns: `repeat(${PLAN_COLUMNS}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(56px, auto))` }}
     >
       {children}
@@ -59,13 +59,13 @@ export function FloorPlan({
               onClick={() => onSelect(label)}
               aria-pressed={active}
               aria-label={`${label}, ${meta.label.toLowerCase()}`}
-              className="relative min-h-[56px] rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative min-h-[56px] rounded-lg outline-none transition-transform duration-200 ease-spring hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring active:scale-95"
             >
-              <Chairs className={active ? 'bg-navy/50' : meta.chair} />
+              <Chairs className={active ? 'bg-primary/50' : meta.chair} />
               <span
                 className={cn(
-                  'absolute inset-y-[6%] left-[22%] right-[22%] grid place-items-center rounded-md border text-sm font-bold tabular-nums transition-colors',
-                  active ? 'border-navy bg-navy text-white' : cn(meta.tile, meta.text),
+                  'absolute inset-y-[6%] left-[22%] right-[22%] grid place-items-center rounded-lg border font-heading text-base font-bold transition duration-200',
+                  active ? 'scale-105 border-primary bg-primary text-white shadow-glow' : cn(meta.tile, meta.text),
                 )}
               >
                 {number}
@@ -161,7 +161,7 @@ export function FloorPlanEditor({
                 setPicked(null);
               }}
               aria-label={`Placer ici : rangée ${cell.row + 1}, colonne ${cell.col + 1}`}
-              className={cn('rounded-lg border border-dashed', picked ? 'border-coral-strong/60 bg-coral-soft/60 hover:bg-coral-soft' : 'border-foreground/15')}
+              className={cn('rounded-lg border border-dashed', picked ? 'border-primary/60 bg-primary-soft/60 hover:bg-primary-soft' : 'border-foreground/15')}
             />
           ))}
         {Object.entries(layout).map(([number, cell]) => {
@@ -196,11 +196,11 @@ export function FloorPlanEditor({
                 moving && 'z-10 cursor-grabbing opacity-90',
               )}
             >
-              <Chairs className={active ? 'bg-coral' : 'bg-navy/20'} />
+              <Chairs className={active ? 'bg-primary/50' : 'bg-foreground/20'} />
               <span
                 className={cn(
-                  'absolute inset-y-[6%] left-[22%] right-[22%] grid place-items-center rounded-md border text-sm font-bold tabular-nums',
-                  active ? 'border-coral-strong bg-coral-strong text-white' : 'border-navy/20 bg-card text-navy',
+                  'absolute inset-y-[6%] left-[22%] right-[22%] grid place-items-center rounded-lg border font-heading text-base font-bold',
+                  active ? 'border-primary bg-primary text-white' : 'border-foreground/20 bg-card text-foreground',
                 )}
               >
                 {number}

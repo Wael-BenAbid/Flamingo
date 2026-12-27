@@ -1,23 +1,15 @@
 import * as React from 'react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, LogIn, Lock, Mail, Waves, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2, Lock, LogIn, Mail } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { FloatingLogo, SplashScreen } from '@/components/layout/SplashScreen';
 import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { USER_ROLES, type StaffRole } from '../../shared/constants';
-
-const ROLE_HOME_ROUTE: Record<StaffRole, string> = {
-  admin:       '/',
-  responsable: '/',
-  cuisinier:   '/kitchen',
-  barman:      '/kitchen',
-  serveur:     '/place-order',
-  none:        '/login',
-};
+import { Seascape } from '@/components/ui/seascape';
+import { ROLE_HOME_ROUTE, USER_ROLES, type StaffRole } from '../../shared/constants';
 
 function GoogleIcon({ className }: { className?: string }) {
   return (
@@ -84,65 +76,22 @@ export default function Login() {
     }
   }, []);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-6 text-slate-500">
-          <div className="relative">
-            <div className="w-14 h-14 rounded-2xl bg-navy-soft flex items-center justify-center">
-              <Loader2 className="w-8 h-8 animate-spin text-coral-ink" />
-            </div>
-            <div className="absolute inset-0 rounded-2xl border-2 border-navy/20 border-t-navy animate-spin" style={{ animationDuration: '3s' }} />
-          </div>
-          <p className="text-sm font-medium">Chargement…</p>
-        </div>
-      </div>
-    );
-  }
-  if (user && redirectTarget) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-6 text-slate-500">
-          <div className="w-14 h-14 rounded-2xl bg-navy-soft flex items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-coral-ink" />
-          </div>
-          <div className="text-center">
-            <p className="text-sm font-semibold text-foreground mb-1">Ouverture de votre espace</p>
-            <p className="text-sm text-slate-400">Redirection en cours...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <SplashScreen message="Vérification de votre session…" />;
+  if (user && redirectTarget) return <SplashScreen title="Bienvenue" message="Ouverture de votre espace…" />;
 
   if (user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
-        <Card className="w-full max-w-[520px] border border-black/5 shadow-xl">
-          <CardHeader className="space-y-3">
-            <CardTitle className="text-2xl">
-              {accessUnknown ? 'Rôle non vérifié' : 'En attente du propriétaire'}
-            </CardTitle>
-            <CardDescription>Connecté avec {user.email || 'votre compte'}</CardDescription>
-          </CardHeader>
-          <CardContent className="text-sm text-slate-600" role="status">
-            {accessUnknown
-              ? 'La connexion est trop faible pour lire votre rôle. Vérifiez le réseau, puis réessayez.'
-              : "Votre demande d'accès est envoyée. Le propriétaire doit l'accepter et choisir votre rôle : cette page s'ouvrira alors toute seule."}
-          </CardContent>
-          <CardFooter className="justify-end gap-3">
-            {accessUnknown && <Button type="button" onClick={() => window.location.reload()}>Réessayer</Button>}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={logout}
-              className="border-slate-200"
-            >
-              Se déconnecter
-            </Button>
-          </CardFooter>
-        </Card>
-      </div>
+      <Shore title={accessUnknown ? 'Rôle non vérifié' : 'En attente du propriétaire'} subtitle={`Connecté avec ${user.email || 'votre compte'}`}>
+        <p role="status" className="text-muted-foreground">
+          {accessUnknown
+            ? 'La connexion est trop faible pour lire votre rôle. Vérifiez le réseau, puis réessayez.'
+            : "Votre demande d'accès est envoyée. Le propriétaire doit l'accepter et choisir votre rôle : cette page s'ouvrira alors toute seule."}
+        </p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          {accessUnknown && <Button type="button" onClick={() => window.location.reload()}>Réessayer</Button>}
+          <Button type="button" variant="outline" onClick={logout}>Se déconnecter</Button>
+        </div>
+      </Shore>
     );
   }
 
@@ -183,166 +132,105 @@ export default function Login() {
     }
   };
 
+  const message = error ?? (accessBlocked ? 'Votre accès a été désactivé. Contactez un administrateur.' : null);
+
   return (
-    <div className="min-h-screen flex relative overflow-hidden">
-      {/* Left panel — image décorative */}
-      <div className="hidden lg:flex flex-col justify-between w-[45%] bg-navy relative overflow-hidden p-12">
-        <div className="absolute inset-0 bg-navy/85" />
-        <img
-          src="/logo-flamingo.jpeg"
-          alt="Flamingo"
-          className="absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-luminosity"
-        />
-        <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-2">
-            <img src="/logo-flamingo.jpeg" alt="Logo" className="w-12 h-12 rounded-xl object-cover shadow-lg" />
-            <span className="text-white text-2xl font-bold tracking-tight">Flamingo</span>
-          </div>
-          <p className="text-white/70 text-sm">Beach Club & Restaurant</p>
-        </div>
-        <div className="relative z-10">
-          <p className="text-white/85 text-xl font-medium leading-relaxed">
-            "L'excellence au bord de la mer, chaque jour."
-          </p>
-          <div className="mt-6 flex gap-2">
-            {[1,2,3].map(i => <div key={i} className={`h-1 rounded-full ${i===1 ? 'w-8 bg-coral' : 'w-4 bg-white/25'}`} />)}
-          </div>
-        </div>
-      </div>
-
-      {/* Right panel — formulaire */}
-      <div className="flex-1 flex items-center justify-center bg-sand px-8 py-12 relative">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-navy-soft/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-navy/5 rounded-full blur-3xl translate-y-1/2 -translate-x-1/4" />
-
-      <Card className="w-full max-w-[420px] relative z-10 shadow-level-3 border border-border bg-card">
-        <CardHeader className="text-center space-y-4 pb-2 pt-8">
-          <div className="mx-auto w-20 h-20 rounded-2xl overflow-hidden shadow-xl shadow-navy/10 transition-transform duration-300 hover:scale-105 border-2 border-navy/20">
-            <img src="/logo-flamingo.jpeg" alt="Flamingo Logo" className="w-full h-full object-cover" />
-          </div>
-          <div className="space-y-1">
-            <CardTitle className="text-3xl font-bold tracking-tight text-navy">
-              Flamingo
-            </CardTitle>
-            <CardDescription className="text-slate-500 font-medium">
-              Gestion Premium Beach Club
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-5 pt-2 pb-6">
-          <p className="text-sm text-slate-500 text-center px-6">
-            Connectez-vous avec votre e-mail/mot de passe administrateur ou avec Google pour accéder à la plateforme.
-          </p>
-          <form className="space-y-4" onSubmit={handleEmailLogin}>
-            <div className="space-y-2">
-              <Label htmlFor="email" className="text-slate-700 font-semibold">
-                Adresse e-mail
-              </Label>
-              <div className="relative">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="exemple@flamingo.com"
-                  className="h-12 rounded-xl border-slate-200 bg-white/90 pl-11 pr-4 text-slate-900 placeholder:text-slate-400 focus-visible:border-navy/40 focus-visible:ring-navy/15"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  disabled={submitting}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="password" className="text-slate-700 font-semibold">
-                Mot de passe
-              </Label>
-              <div className="relative">
-                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <Input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  className="h-12 rounded-xl border-slate-200 bg-white/90 pl-11 pr-12 text-slate-900 placeholder:text-slate-400 focus-visible:border-navy/40 focus-visible:ring-navy/15"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  disabled={submitting}
-                />
-                <button
-                  type="button"
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
-                  onClick={() => setShowPassword(!showPassword)}
-                  tabIndex={-1}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-1">
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="remember"
-                  checked={rememberMe}
-                  onCheckedChange={(checked) => setRememberMe(!!checked)}
-                  disabled={submitting}
-                />
-                <Label htmlFor="remember" className="text-sm text-slate-600 cursor-pointer">
-                  Se souvenir de moi
-                </Label>
-              </div>
-            </div>
-
-            {accessBlocked && !error && (
-              <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50/80 px-4 py-3 text-sm">
-                <AlertCircle className="h-4 w-4 text-red-600 mt-0.5 flex-shrink-0" />
-                <p className="text-red-700">Votre accès a été désactivé. Contactez un administrateur.</p>
-              </div>
-            )}
-
-            {error && (
-              <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50/80 px-4 py-3 text-sm">
-                <AlertCircle className="h-4 w-4 text-red-600 mt-0.5 flex-shrink-0" />
-                <p className="text-red-700">{error}</p>
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              className="w-full h-12 text-base font-semibold bg-primary hover:opacity-90 transition-all rounded-xl gap-3 shadow-lg shadow-navy/10"
+    <Shore title="Connexion" subtitle="Avec votre e-mail et votre mot de passe, ou avec Google.">
+      <form className="space-y-5" onSubmit={handleEmailLogin}>
+        <div className="space-y-2">
+          <Label htmlFor="email" className="font-semibold">Adresse e-mail</Label>
+          <div className="relative">
+            <Mail className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              placeholder="exemple@flamingo.com"
+              className="h-[52px] rounded-2xl pl-12"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
               disabled={submitting}
-            >
-              {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <LogIn className="w-5 h-5" />}
-              Connexion
-            </Button>
-          </form>
-        </CardContent>
-<CardFooter className="flex-col items-stretch gap-4 bg-transparent border-t border-slate-200/70 pt-5">
-          <div className="flex items-center gap-3 text-sm text-muted-foreground">
-            <span className="h-px flex-1 bg-slate-200" />
-            <span>ou continuer avec</span>
-            <span className="h-px flex-1 bg-slate-200" />
+            />
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full h-12 text-base font-semibold rounded-xl gap-3 border-slate-200 bg-white/80 hover:bg-white hover:border-navy/30 transition-all"
-            onClick={handleGoogleLogin}
-            disabled={submitting}
-          >
-            {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <GoogleIcon className="w-5 h-5" />}
-            Connexion avec Google
-          </Button>
-        </CardFooter>
-       </Card>
-       
-        <div className="absolute bottom-8 text-slate-400 text-xs font-medium flex items-center gap-2">
-          <span>&copy; 2026 Flamingo</span>
-          <span className="text-slate-300">•</span>
-          <span>créé par wael_ben_abid</span>
         </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="password" className="font-semibold">Mot de passe</Label>
+          <div className="relative">
+            <Lock className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              placeholder="••••••••"
+              className="h-[52px] rounded-2xl pl-12 pr-14"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              disabled={submitting}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Cacher le mot de passe' : 'Voir le mot de passe'}
+              className="absolute right-1.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              {showPassword ? <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" /> : <Eye className="h-[18px] w-[18px]" aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <Checkbox id="remember" checked={rememberMe} onCheckedChange={(checked) => setRememberMe(!!checked)} disabled={submitting} />
+          <Label htmlFor="remember" className="text-muted-foreground">Se souvenir de mon e-mail</Label>
+        </div>
+
+        {message && (
+          <div role="alert" className="flex animate-rise items-start gap-3 rounded-2xl bg-error-soft px-4 py-3 text-sm font-medium text-error-ink">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>{message}</p>
+          </div>
+        )}
+
+        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+          {submitting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <LogIn aria-hidden="true" />}
+          Connexion
+        </Button>
+      </form>
+
+      <div className="my-6 flex items-center gap-4 text-sm text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        ou
+        <span className="h-px flex-1 bg-border" />
       </div>
-    </div>
+      <Button type="button" variant="outline" size="lg" className="w-full" onClick={handleGoogleLogin} disabled={submitting}>
+        {submitting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <GoogleIcon className="size-5" />}
+        Continuer avec Google
+      </Button>
+    </Shore>
+  );
+}
+
+/** The sea on one side, the form on the beach. */
+function Shore({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+  return (
+    <main className="flex min-h-dvh flex-col bg-background text-foreground lg:flex-row">
+      <Seascape className="shrink-0 lg:min-h-dvh lg:flex-1">
+        <div className="flex h-full flex-col items-start justify-between gap-4 p-6 pb-16 lg:p-14">
+          <FloatingLogo />
+          <div className="lg:max-w-xl">
+            <p className="font-heading text-4xl font-bold leading-none sm:text-5xl lg:text-7xl">Flamingo</p>
+            <p className="mt-2 text-base text-white/90 lg:mt-4 lg:text-xl">Beach Club & Restaurant</p>
+          </div>
+        </div>
+      </Seascape>
+      <div className="relative -mt-8 flex flex-1 flex-col items-center rounded-t-[2rem] bg-background px-6 pb-8 pt-10 lg:mt-0 lg:w-[34rem] lg:flex-none lg:justify-center lg:rounded-none lg:px-14">
+        <div className="stagger w-full max-w-[25rem]">
+          <h1 className="text-4xl font-bold">{title}</h1>
+          <p className="mb-8 mt-2 text-muted-foreground">{subtitle}</p>
+          <div>{children}</div>
+        </div>
+        <p className="mt-auto pt-10 text-xs text-muted-foreground lg:absolute lg:bottom-8">© 2026 Flamingo, créé par wael_ben_abid</p>
+      </div>
+    </main>
   );
 }

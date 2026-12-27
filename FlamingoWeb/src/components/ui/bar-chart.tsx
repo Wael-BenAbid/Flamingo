@@ -15,13 +15,13 @@ export interface BarDatum {
 
 /**
  * Single-series column chart in plain HTML: one hue, today emphasised,
- * recessive gridlines, a tooltip on hover/focus and a screen-reader table.
+ * recessive gridlines, a tooltip on hover or tap and a screen-reader table.
  */
 export function BarChart({
   data,
   valueLabel,
   formatValue = (v) => v.toLocaleString("fr-FR"),
-  height = 180,
+  height = 200,
   className,
 }: {
   data: BarDatum[]
@@ -54,38 +54,46 @@ export function BarChart({
             {ticks.map((t) => (
               <div
                 key={t}
-                className={cn("absolute inset-x-0 border-t", t === 0 ? "border-border" : "border-dashed border-border/60")}
+                className={cn("absolute inset-x-0 border-t", t === 0 ? "border-border" : "border-dashed border-border/70")}
                 style={{ top: `${100 - (t / top) * 100}%` }}
               />
             ))}
           </div>
 
           {/* bars */}
-          <div className="relative flex items-end gap-[2px]" style={{ height }} aria-hidden>
-            {data.map((d) => {
+          <div className="relative flex items-end gap-1 sm:gap-2" style={{ height }} aria-hidden>
+            {data.map((d, i) => {
               const h = (d.value / top) * 100
               const isActive = active === d.key
+              const delay = `${i * 35}ms`
               return (
                 <div
                   key={d.key}
-                  className="group relative flex h-full flex-1 cursor-default items-end justify-center"
-                  onMouseEnter={() => setActive(d.key)}
-                  onMouseLeave={() => setActive(null)}
+                  className="relative flex h-full flex-1 cursor-default items-end justify-center"
+                  onPointerEnter={() => setActive(d.key)}
+                  onPointerLeave={() => setActive(null)}
                 >
-                  {d.highlight && d.value > 0 && (
-                    <span className="absolute text-xs font-semibold text-foreground tabular-nums" style={{ bottom: `calc(${h}% + 4px)` }}>
+                  {d.highlight && d.value > 0 && !isActive && (
+                    <span className="absolute animate-rise font-heading text-sm font-bold text-primary-ink" style={{ bottom: `calc(${h}% + 4px)`, animationDelay: delay }}>
                       {formatValue(d.value)}
                     </span>
                   )}
                   <div
                     className={cn(
-                      "w-full max-w-[28px] rounded-t-[4px] transition-colors duration-150",
-                      d.highlight ? "bg-navy" : isActive ? "bg-[#5F7697]" : "bg-[#8EA1BB]"
+                      "w-full max-w-[34px] origin-bottom animate-grow-up rounded-t-lg transition-colors duration-200",
+                      d.highlight ? "bg-primary-gradient shadow-glow" : isActive ? "bg-primary/60" : "bg-bar"
                     )}
-                    style={{ height: d.value > 0 ? `max(${h}%, 2px)` : 0 }}
+                    style={{ height: d.value > 0 ? `max(${h}%, 3px)` : 0, animationDelay: delay }}
                   />
                   {isActive && (
-                    <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-level-3">
+                    <div
+                      className={cn(
+                        "pointer-events-none absolute z-10 mb-2 whitespace-nowrap rounded-xl border border-border bg-popover px-3 py-2 text-xs shadow-level-4",
+                        // Near an edge the tooltip opens towards the middle.
+                        i < 2 ? "left-0" : i > data.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2"
+                      )}
+                      style={{ bottom: `${Math.min(h, 68)}%` }}
+                    >
                       <p className="font-semibold text-foreground">{d.fullLabel}</p>
                       <p className="mt-0.5 text-muted-foreground">
                         {valueLabel} : <span className="font-semibold text-foreground tabular-nums">{formatValue(d.value)}</span>
@@ -98,13 +106,13 @@ export function BarChart({
           </div>
 
           {/* x axis */}
-          <div className="mt-2 flex gap-[2px]" aria-hidden>
+          <div className="mt-2 flex gap-1 sm:gap-2" aria-hidden>
             {data.map((d, i) => (
               <span
                 key={d.key}
                 className={cn(
                   "flex-1 truncate text-center text-[11px] text-muted-foreground",
-                  d.highlight && "font-semibold text-foreground",
+                  d.highlight && "font-bold text-primary-ink",
                   // Thin the labels on narrow screens: every other day.
                   !d.highlight && i % 2 === 1 && "max-sm:invisible"
                 )}

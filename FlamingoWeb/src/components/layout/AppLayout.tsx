@@ -1,18 +1,9 @@
 import * as React from 'react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import {
-  ChevronDown,
-  ChevronRight,
-  CalendarDays,
-  LogOut,
-  Menu,
-  MoreHorizontal,
-  Settings,
-} from 'lucide-react';
+import { motion } from 'motion/react';
+import { ChevronRight, LayoutGrid, LogOut, PanelLeft, Search } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { UserAvatar } from '@/components/ui/user-avatar';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -24,6 +15,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { slide } from '@/components/ui/page';
+import { useAlerts } from '@/hooks/useAlerts';
 import { cn } from '../../lib/utils';
 import { featuresFor, type StaffRole } from '../../../shared/constants';
 import {
@@ -34,16 +27,10 @@ import {
   type NavGroup,
   type NavItem,
 } from './navigation';
+import { CommandPalette } from './CommandPalette';
+import { AlertsMenu, HeaderButton, ProfileMenu, ThemeMenu } from './HeaderMenus';
 import { PageSkeleton } from './SplashScreen';
 import { ConfirmHost, Toaster } from '@/components/ui/feedback';
-
-const ROLE_LABEL: Record<string, string> = {
-  admin: 'Administrateur',
-  responsable: 'Responsable',
-  cuisinier: 'Cuisine',
-  barman: 'Bar',
-  serveur: 'Service',
-};
 
 const MOBILE_TAB_LIMIT = 4;
 
@@ -89,7 +76,9 @@ const SIDEBAR_KEY = 'flamingo.sidebar.collapsed';
 function useSidebarCollapsed() {
   const [collapsed, setCollapsed] = useState(() => {
     try {
-      return window.localStorage.getItem(SIDEBAR_KEY) === '1';
+      // Folded at first on a tablet held upright, where the page needs the room.
+      const chosen = window.localStorage.getItem(SIDEBAR_KEY);
+      return chosen ? chosen === '1' : window.innerWidth < 1024;
     } catch {
       return false;
     }
@@ -117,29 +106,18 @@ function SidebarLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
       {...prefetchHandlers(item.path)}
       className={({ isActive }) =>
         cn(
-          'group relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium outline-none transition-colors duration-150',
-          collapsed ? 'justify-center px-0' : 'px-3',
-          'focus-visible:ring-2 focus-visible:ring-sidebar-primary focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar',
-          isActive
-            ? 'text-white'
-            : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground',
+          'group relative flex h-11 items-center gap-3 rounded-2xl text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/80',
+          collapsed ? 'justify-center' : 'px-3.5',
+          isActive ? 'text-white' : 'text-sidebar-foreground/75 hover:bg-white/10 hover:text-white',
         )
       }
     >
       {({ isActive }) => (
         <>
           {isActive && (
-            <motion.span
-              layoutId="sidebar-active"
-              className="absolute inset-0 rounded-lg bg-coral-strong"
-              transition={{ type: 'spring', stiffness: 500, damping: 40 }}
-              aria-hidden="true"
-            />
+            <motion.span layoutId="sidebar-active" transition={slide} className="absolute inset-0 rounded-2xl bg-primary-gradient shadow-glow" aria-hidden="true" />
           )}
-          <item.icon
-            className="relative h-[18px] w-[18px] shrink-0"
-            aria-hidden="true"
-          />
+          <item.icon className="relative h-[19px] w-[19px] shrink-0 transition-transform duration-300 ease-spring group-hover:scale-110" aria-hidden="true" />
           {!collapsed && <span className="relative truncate">{item.label}</span>}
         </>
       )}
@@ -149,49 +127,46 @@ function SidebarLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
 
 function Sidebar({
   groups,
+  canOpenSettings,
   collapsed,
   onLogout,
 }: {
   groups: NavGroup[];
+  canOpenSettings: boolean;
   collapsed: boolean;
   onLogout: () => void;
 }) {
-  const { user, role, cachedPhotoURL } = useAuth();
   return (
     <aside
       className={cn(
-        'hidden shrink-0 flex-col bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out md:flex',
+        'relative isolate my-3 ml-3 hidden shrink-0 flex-col overflow-hidden rounded-3xl bg-sidebar-gradient text-sidebar-foreground shadow-level-3 transition-[width] duration-300 ease-standard md:flex',
         collapsed ? 'w-[76px]' : 'w-64',
       )}
     >
-      <div className={cn('flex flex-col items-center border-b border-white/10 text-center', collapsed ? 'py-3' : 'px-4 pb-4 pt-5')}>
-        <img
-          src="/logo-flamingo.jpeg"
-          alt=""
-          width={64}
-          height={64}
-          className={cn('shrink-0 rounded-full object-cover ring-2 ring-white/15', collapsed ? 'h-10 w-10' : 'h-16 w-16')}
-        />
+      <svg viewBox="0 0 600 120" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 -z-10 h-28 w-full text-white/[0.05]" aria-hidden="true">
+        <path d="M0 40C150 0 450 80 600 40V120H0Z" fill="currentColor" />
+        <path d="M0 74C150 104 450 44 600 74V120H0Z" fill="currentColor" />
+      </svg>
+
+      <div className={cn('flex items-center gap-3', collapsed ? 'justify-center py-4' : 'px-5 pb-4 pt-5')}>
+        <img src="/logo-flamingo.jpeg" alt="" width={48} height={48} className={cn('shrink-0 rounded-full object-cover ring-2 ring-white/20', collapsed ? 'h-11 w-11' : 'h-12 w-12')} />
         {!collapsed && (
-          <>
-            <p className="mt-2 text-lg font-bold leading-tight tracking-tight text-white">Flamingo</p>
-            <p className="text-xs text-sidebar-foreground/70">Beach Club & Restaurant</p>
-          </>
+          <div className="min-w-0">
+            <p className="font-heading text-2xl font-bold leading-7 text-white">Flamingo</p>
+            <p className="truncate text-xs text-sidebar-foreground/75">Beach Club & Restaurant</p>
+          </div>
         )}
       </div>
 
-      <nav
-        aria-label="Navigation principale"
-        className={cn('flex-1 space-y-5 overflow-y-auto pb-4 pt-3', collapsed ? 'px-3' : 'px-3')}
-      >
+      <nav aria-label="Navigation principale" className="flex-1 space-y-4 overflow-y-auto px-3 pb-4 [scrollbar-width:none]">
         {groups.map((group) => (
           <div key={group.label}>
             {collapsed ? (
-              <div className="mx-2 mb-2 border-t border-white/10" aria-hidden="true" />
-            ) : (
-              <p className="mb-1.5 px-3 text-xs font-medium text-sidebar-foreground/50">{group.label}</p>
+              <div className="mx-3 mb-2 border-t border-white/10" aria-hidden="true" />
+            ) : group.items.length > 1 && (
+              <p className="mb-1 px-3.5 text-xs font-medium text-sidebar-foreground/60">{group.label}</p>
             )}
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               {group.items.map((item) => (
                 <SidebarLink key={item.path} item={item} collapsed={collapsed} />
               ))}
@@ -200,31 +175,19 @@ function Sidebar({
         ))}
       </nav>
 
-      <div className="border-t border-white/10 p-3">
-        {!collapsed && (
-          <div className="mb-1 flex items-center gap-3 px-2 py-1.5">
-            <span className="shrink-0 rounded-full ring-1 ring-white/35">
-              <UserAvatar photoURL={cachedPhotoURL} displayName={user?.displayName || null} email={user?.email || null} size="md" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-white">
-                {user?.displayName || user?.email?.split('@')[0] || 'Utilisateur'}
-              </p>
-              <p className="text-xs text-sidebar-foreground/70">{ROLE_LABEL[role] ?? 'Équipe'}</p>
-            </div>
-          </div>
-        )}
+      <div className="space-y-1 border-t border-white/10 p-3">
+        {canOpenSettings && <SidebarLink item={SETTINGS_ITEM} collapsed={collapsed} />}
         <button
           type="button"
           onClick={onLogout}
           aria-label="Déconnexion"
           title={collapsed ? 'Déconnexion' : undefined}
           className={cn(
-            'flex h-11 w-full items-center gap-3 rounded-lg text-sm font-medium text-sidebar-foreground/80 outline-none transition-colors hover:bg-sidebar-accent/60 hover:text-white focus-visible:ring-2 focus-visible:ring-sidebar-primary',
-            collapsed ? 'justify-center' : 'px-3',
+            'flex h-11 w-full items-center gap-3 rounded-2xl text-sm font-semibold text-sidebar-foreground/75 outline-none transition-colors duration-200 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/80',
+            collapsed ? 'justify-center' : 'px-3.5',
           )}
         >
-          <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
+          <LogOut className="h-[19px] w-[19px]" aria-hidden="true" />
           {!collapsed && 'Déconnexion'}
         </button>
       </div>
@@ -232,128 +195,12 @@ function Sidebar({
   );
 }
 
-function ProfileMenu({
-  canOpenSettings,
-  onLogout,
-  variant,
-}: {
-  canOpenSettings: boolean;
-  onLogout: () => void;
-  variant: 'desktop' | 'mobile';
-}) {
-  const { user, role, cachedPhotoURL } = useAuth();
-  const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const reduceMotion = useReducedMotion();
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
-
-  const displayName = user?.displayName || user?.email?.split('@')[0] || 'Utilisateur';
-
-  return (
-    <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label="Menu du compte"
-        className={cn(
-          'flex items-center gap-3 rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-          variant === 'desktop' ? 'py-1 pl-1 pr-3 hover:bg-muted' : 'p-0.5',
-        )}
-      >
-        <UserAvatar
-          photoURL={cachedPhotoURL}
-          displayName={user?.displayName || null}
-          email={user?.email || null}
-          size={variant === 'desktop' ? 'md' : 'sm'}
-        />
-        {variant === 'desktop' && (
-          <>
-            <span className="hidden min-w-0 text-left lg:block">
-              <span className="block max-w-[180px] truncate text-sm font-semibold leading-tight">{displayName}</span>
-              <span className="block text-xs text-muted-foreground">{ROLE_LABEL[role] ?? 'Équipe'}</span>
-            </span>
-            <ChevronDown
-              className={cn('h-4 w-4 text-muted-foreground transition-transform duration-200', open && 'rotate-180')}
-              aria-hidden="true"
-            />
-          </>
-        )}
-      </button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="menu"
-            initial={{ opacity: 0, y: reduceMotion ? 0 : -6, scale: reduceMotion ? 1 : 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: reduceMotion ? 0 : -4, transition: { duration: 0.1 } }}
-            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute right-0 top-full z-50 mt-2 w-64 origin-top-right overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-level-4"
-          >
-            <div className="border-b border-border px-4 py-3">
-              <p className="truncate text-sm font-semibold">{displayName}</p>
-              <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
-            </div>
-            <div className="p-1.5">
-              {canOpenSettings && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onMouseEnter={() => prefetchPage(SETTINGS_ITEM.path)}
-                  onClick={() => {
-                    setOpen(false);
-                    navigate(SETTINGS_ITEM.path);
-                  }}
-                  className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:bg-muted"
-                >
-                  <Settings className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                  Paramètres
-                </button>
-              )}
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  onLogout();
-                }}
-                className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-destructive outline-none transition-colors hover:bg-destructive/10 focus-visible:bg-destructive/10"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                Se déconnecter
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
 function MobileTabBar({ items, onMore }: { items: NavItem[]; onMore: (() => void) | null }) {
-  const tabClass = 'relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium outline-none transition-colors focus-visible:bg-muted';
+  const tab = 'relative flex min-h-[58px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[20px] px-1 text-[11px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring';
   return (
     <nav
       aria-label="Navigation principale"
-      className="flex border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-card/80 md:hidden"
+      className="mx-3 mb-[max(0.75rem,env(safe-area-inset-bottom))] mt-1 flex rounded-[26px] border border-border bg-card p-1.5 shadow-level-4 md:hidden"
     >
       {items.map((item) => (
         <NavLink
@@ -361,27 +208,22 @@ function MobileTabBar({ items, onMore }: { items: NavItem[]; onMore: (() => void
           to={item.path}
           end
           {...prefetchHandlers(item.path)}
-          className={({ isActive }) => cn(tabClass, isActive ? 'text-navy' : 'text-muted-foreground')}
+          className={({ isActive }) => cn(tab, isActive ? 'text-primary-ink' : 'text-muted-foreground')}
         >
           {({ isActive }) => (
             <>
               {isActive && (
-                <motion.span
-                  layoutId="tab-active"
-                  className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-coral"
-                  transition={{ type: 'spring', stiffness: 500, damping: 40 }}
-                  aria-hidden="true"
-                />
+                <motion.span layoutId="tab-active" transition={slide} className="absolute inset-0 rounded-[20px] bg-primary-soft" aria-hidden="true" />
               )}
-              <item.icon className="h-5 w-5" aria-hidden="true" />
-              <span className="max-w-full truncate">{item.shortLabel ?? item.label}</span>
+              <item.icon className={cn('relative h-[22px] w-[22px] transition-transform duration-300 ease-spring', isActive && '-translate-y-0.5 scale-110')} aria-hidden="true" />
+              <span className="relative max-w-full truncate">{item.shortLabel ?? item.label}</span>
             </>
           )}
         </NavLink>
       ))}
       {onMore && (
-        <button type="button" onClick={onMore} className={cn(tabClass, 'text-muted-foreground')}>
-          <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+        <button type="button" onClick={onMore} className={cn(tab, 'text-muted-foreground')}>
+          <LayoutGrid className="h-[22px] w-[22px]" aria-hidden="true" />
           <span>Plus</span>
         </button>
       )}
@@ -390,23 +232,28 @@ function MobileTabBar({ items, onMore }: { items: NavItem[]; onMore: (() => void
 }
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, role, isOwner, logout } = useAuth();
+  const { role, isOwner, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const reduceMotion = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
 
   const allowed = featuresFor(role as StaffRole, isOwner);
   const groups = groupsForFeatures(allowed);
+  // Stock, arrivals and staff: only the roles that see the dashboard may read them all.
+  const seesAlerts = allowed.includes('dashboard');
+  const alerts = useAlerts(seesAlerts);
   const flatItems = groups.flatMap((g) => g.items);
   const canOpenSettings = allowed.includes(SETTINGS_ITEM.feature);
   const current = navItemForPath(location.pathname);
   const currentGroup = groups.find((g) => g.items.some((i) => i.path === location.pathname));
 
+  const allPages = canOpenSettings ? [...groups, { label: 'Réglages', items: [SETTINGS_ITEM] }] : groups;
   const needsMore = flatItems.length > MOBILE_TAB_LIMIT + 1;
   const mobileTabs = needsMore ? flatItems.slice(0, MOBILE_TAB_LIMIT) : flatItems;
 
@@ -434,6 +281,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const handleLogout = async () => {
     setLogoutDialogOpen(false);
     setLeaveDialogOpen(false);
@@ -442,61 +300,61 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+    <div className="horizon flex h-dvh overflow-hidden bg-background text-foreground">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
       >
         Aller au contenu
       </a>
 
-      <Sidebar groups={groups} collapsed={collapsed} onLogout={() => setLogoutDialogOpen(true)} />
+      <Sidebar groups={groups} canOpenSettings={canOpenSettings} collapsed={collapsed} onLogout={() => setLogoutDialogOpen(true)} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Header */}
-        <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 md:h-16 md:px-8">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              aria-label={collapsed ? 'Déplier le menu' : 'Replier le menu'}
-              aria-expanded={!collapsed}
-              className="-ml-2 hidden h-11 w-11 shrink-0 place-items-center rounded-lg outline-none transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring md:grid"
-            >
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <img
-              src="/logo-flamingo.jpeg"
-              alt=""
-              width={32}
-              height={32}
-              className="h-8 w-8 shrink-0 rounded-lg object-cover ring-1 ring-primary/15 md:hidden"
-            />
-            {/* Breadcrumb, not a heading: each page renders its own title. */}
-            <div className="min-w-0">
-              <nav aria-label="Fil d'Ariane" className="flex min-w-0 items-center gap-1.5 text-sm md:text-[15px]">
-                {currentGroup && currentGroup.label !== current?.label && (
-                  <>
-                    <span className="hidden shrink-0 text-muted-foreground sm:inline">{currentGroup.label}</span>
-                    <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground/60 sm:inline" aria-hidden="true" />
-                  </>
-                )}
-                <span aria-current="page" className="truncate font-semibold tracking-tight">
-                  {current?.label ?? 'Flamingo'}
-                </span>
-              </nav>
+        <header
+          className={cn(
+            'z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4 transition-colors duration-300 md:h-[72px] md:gap-4 md:px-6 lg:px-8',
+            scrolled ? 'border-border' : 'border-transparent',
+          )}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="-ml-2 hidden md:block">
+              <HeaderButton label={collapsed ? 'Déplier le menu' : 'Replier le menu'} onClick={toggleCollapsed}>
+                <PanelLeft className="h-5 w-5" aria-hidden="true" />
+              </HeaderButton>
             </div>
-            <p className="ml-2 hidden h-10 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium lg:flex">
-              <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              {todayLabel()}
-            </p>
+            <img src="/logo-flamingo.jpeg" alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-full object-cover shadow-level-1 md:hidden" />
+            {/* Breadcrumb, not a heading: each page renders its own title. */}
+            <nav aria-label="Fil d'Ariane" className="flex min-w-0 items-center gap-1.5 text-sm">
+              {currentGroup && currentGroup.label !== current?.label && (
+                <>
+                  <span className="hidden shrink-0 text-muted-foreground sm:inline">{currentGroup.label}</span>
+                  <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-muted-foreground sm:inline" aria-hidden="true" />
+                </>
+              )}
+              <span aria-current="page" className="truncate font-bold">{current?.label ?? 'Flamingo'}</span>
+            </nav>
+            <p className="ml-3 hidden border-l border-border pl-4 text-sm text-muted-foreground xl:block">{todayLabel()}</p>
           </div>
 
-          <div className="hidden md:block">
-            <ProfileMenu variant="desktop" canOpenSettings={canOpenSettings} onLogout={() => setLogoutDialogOpen(true)} />
-          </div>
-          <div className="md:hidden">
-            <ProfileMenu variant="mobile" canOpenSettings={canOpenSettings} onLogout={() => setLogoutDialogOpen(true)} />
+          <div className="flex shrink-0 items-center gap-0.5 md:gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="mr-1 hidden h-11 w-52 items-center gap-2.5 rounded-2xl border border-border bg-card px-3.5 text-sm text-muted-foreground shadow-level-1 outline-none transition duration-200 hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring lg:flex"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+              <span className="flex-1 text-left">Rechercher</span>
+              <kbd className="rounded-md bg-muted px-1.5 py-0.5 font-sans text-[11px] font-semibold">Ctrl K</kbd>
+            </button>
+            <div className="hidden md:block lg:hidden">
+              <HeaderButton label="Rechercher" onClick={() => setSearchOpen(true)}>
+                <Search className="h-5 w-5" aria-hidden="true" />
+              </HeaderButton>
+            </div>
+            <ThemeMenu />
+            {seesAlerts && <AlertsMenu alerts={alerts} />}
+            <ProfileMenu canOpenSettings={canOpenSettings} onLogout={() => setLogoutDialogOpen(true)} />
           </div>
         </header>
 
@@ -505,14 +363,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           id="main-content"
           ref={scrollRef}
           tabIndex={-1}
+          onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 8)}
           className="flex-1 overflow-y-auto overscroll-contain outline-none [scrollbar-gutter:stable]"
         >
           <motion.div
             key={location.pathname}
-            initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-8"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.25 }}
+            className="mx-auto w-full max-w-[1600px] px-4 pb-6 pt-2 sm:px-6 lg:px-8 lg:pb-10"
           >
             <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
           </motion.div>
@@ -521,34 +380,33 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <MobileTabBar items={mobileTabs} onMore={needsMore ? () => setMoreOpen(true) : null} />
       </div>
 
+      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} groups={allPages} />
+
       {/* Mobile: every page the role can open */}
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-        <SheetContent side="bottom" className="max-h-[85dvh] rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <SheetHeader className="pb-0">
+        <SheetContent side="bottom" className="max-h-[calc(var(--screen)*0.85)] rounded-t-3xl pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <SheetHeader className="px-5 pb-0 pt-5">
             <SheetTitle>Toutes les pages</SheetTitle>
           </SheetHeader>
-          <div className="space-y-5 overflow-y-auto px-4 pb-2">
-            {groups.map((group) => (
+          <div className="stagger space-y-5 overflow-y-auto px-4 pb-2">
+            {allPages.map((group) => (
               <div key={group.label}>
-                <p className="mb-2 text-xs font-medium text-muted-foreground">
-                  {group.label}
-                </p>
+                <p className="mb-2 px-1 text-xs font-semibold text-muted-foreground">{group.label}</p>
                 <div className="grid grid-cols-3 gap-2">
                   {group.items.map((item) => (
                     <NavLink
                       key={item.path}
                       to={item.path}
                       end
+                      onClick={() => setMoreOpen(false)}
                       className={({ isActive }) =>
                         cn(
-                          'flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border p-2 text-center text-xs font-medium transition-colors',
-                          isActive
-                            ? 'border-navy bg-navy text-white'
-                            : 'border-border bg-card text-foreground/80 active:bg-muted',
+                          'flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl border p-2 text-center text-xs font-semibold transition duration-200 active:scale-95',
+                          isActive ? 'border-transparent bg-primary-gradient bg-origin-border text-white shadow-glow' : 'border-border bg-card',
                         )
                       }
                     >
-                      <item.icon className="h-5 w-5" aria-hidden="true" />
+                      <item.icon className="h-6 w-6" aria-hidden="true" />
                       <span className="leading-tight">{item.label}</span>
                     </NavLink>
                   ))}

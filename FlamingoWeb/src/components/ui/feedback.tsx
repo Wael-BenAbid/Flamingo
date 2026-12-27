@@ -1,7 +1,8 @@
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, motion } from "motion/react"
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react"
 import { create } from "zustand"
 
+import { useCalm } from "@/lib/appearance"
 import { cn } from "@/lib/utils"
 import {
   AlertDialog,
@@ -54,23 +55,26 @@ export const toast = {
   info: (title: string, description?: string) => useToastStore.getState().push("info", title, description),
 }
 
+/** The write was refused or did not leave the device. */
+export const notSaved = () => toast.error("Rien n'a été enregistré", 'Vérifiez la connexion, puis réessayez.')
+
 const toneStyles: Record<ToastTone, { icon: typeof Info; className: string }> = {
-  success: { icon: CheckCircle2, className: "text-success-ink" },
-  error: { icon: XCircle, className: "text-error-ink" },
-  warning: { icon: AlertTriangle, className: "text-warning-ink" },
-  info: { icon: Info, className: "text-navy" },
+  success: { icon: CheckCircle2, className: "bg-success-soft text-success-ink" },
+  error: { icon: XCircle, className: "bg-error-soft text-error-ink" },
+  warning: { icon: AlertTriangle, className: "bg-warning-soft text-warning-ink" },
+  info: { icon: Info, className: "bg-info-soft text-info-ink" },
 }
 
 export function Toaster() {
   const toasts = useToastStore((s) => s.toasts)
   const dismiss = useToastStore((s) => s.dismiss)
-  const reduce = useReducedMotion()
+  const calm = useCalm()
 
   return (
     <div
       aria-live="polite"
       aria-atomic="false"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 lg:bottom-6 lg:right-6 lg:left-auto lg:items-end"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(94px+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 md:bottom-6 md:right-6 md:left-auto md:items-end"
     >
       <AnimatePresence initial={false}>
         {toasts.map((t) => {
@@ -78,23 +82,25 @@ export function Toaster() {
           return (
             <motion.div
               key={t.id}
-              layout={!reduce}
-              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
+              layout={!calm}
+              initial={calm ? { opacity: 0 } : { opacity: 0, y: 28, scale: 0.92 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={reduce ? { opacity: 0 } : { opacity: 0, y: 6, transition: { duration: 0.15 } }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              exit={calm ? { opacity: 0 } : { opacity: 0, scale: 0.94, transition: { duration: 0.15 } }}
+              transition={{ type: "spring", stiffness: 420, damping: 30 }}
               role={t.tone === "error" ? "alert" : "status"}
-              className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-border bg-card p-3.5 pr-2 shadow-level-3"
+              className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border border-border bg-popover p-3 pr-2 shadow-level-4"
             >
-              <Icon className={cn("mt-0.5 h-5 w-5 shrink-0", className)} aria-hidden />
-              <div className="min-w-0 flex-1">
+              <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", className)} aria-hidden>
+                <Icon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1 self-center">
                 <p className="text-sm font-semibold text-foreground">{t.title}</p>
                 {t.description && <p className="mt-0.5 text-sm text-muted-foreground">{t.description}</p>}
               </div>
               <button
                 type="button"
                 onClick={() => dismiss(t.id)}
-                className="-my-1 grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                 aria-label="Fermer le message"
               >
                 <X className="h-4 w-4" />
