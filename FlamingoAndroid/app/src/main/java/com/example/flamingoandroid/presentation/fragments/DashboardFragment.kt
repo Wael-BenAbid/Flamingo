@@ -1,5 +1,6 @@
 package com.example.flamingoandroid.presentation.fragments
 
+import android.animation.ValueAnimator
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -82,7 +83,7 @@ class DashboardFragment : Fragment() {
     }
 
     private fun renderStats(stats: DashboardStats) {
-        binding.tvDashboardRevenue.text = formatMoney(stats.dailyRevenue)
+        showRevenue(stats.dailyRevenue)
         binding.tvDashboardEntries.text = formatMoney(stats.entriesRevenue)
         binding.tvDashboardOrders.text = formatMoney(stats.ordersRevenue)
 
@@ -111,10 +112,34 @@ class DashboardFragment : Fragment() {
         binding.tvDashboardArrived.text = stats.occupiedRooms.toString()
     }
 
+    private var shownRevenue = 0.0
+    private var revenueAnimator: ValueAnimator? = null
+
+    /** Counts up in whole dinars, then shows the exact amount. */
+    private fun showRevenue(amount: Double) {
+        revenueAnimator?.cancel()
+        val from = shownRevenue
+        shownRevenue = amount
+        if (from == amount) {
+            binding.tvDashboardRevenue.text = formatMoney(amount)
+            return
+        }
+        revenueAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 600
+            addUpdateListener {
+                val step = it.animatedValue as Float
+                val value = if (step == 1f) amount else Math.floor(from + (amount - from) * step)
+                _binding?.tvDashboardRevenue?.text = formatMoney(value)
+            }
+            start()
+        }
+    }
+
     private fun plural(n: Int) = if (n > 1) "s" else ""
 
     override fun onDestroyView() {
         super.onDestroyView()
+        revenueAnimator?.cancel()
         _binding = null
     }
 }

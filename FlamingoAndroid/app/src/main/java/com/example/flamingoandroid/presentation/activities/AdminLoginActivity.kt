@@ -112,7 +112,7 @@ class AdminLoginActivity : AppCompatActivity() {
 
     private fun checkExistingAdminSession() {
         val currentUser = firebaseService.getCurrentUser() ?: run {
-            setStatus(getString(R.string.admin_login_ready), false)
+            setStatus("", false)
             return
         }
 

@@ -305,9 +305,9 @@
                     android:maxLines="1"
                     android:paddingHorizontal="4dp"
                     android:text="Avance"
-                    android:textColor="@color/secondary"
+                    android:textColor="?attr/accentInk"
                     android:textSize="13sp"
-                    app:backgroundTint="@color/secondaryContainer"
+                    app:backgroundTint="?attr/accentSoft"
                     app:cornerRadius="12dp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -335,7 +335,7 @@
                     android:text="Paiement"
                     android:textColor="@color/white"
                     android:textSize="13sp"
-                    app:backgroundTint="@color/success"
+                    app:backgroundTint="@color/success_fill"
                     app:cornerRadius="12dp" />
         </LinearLayout>
     </LinearLayout>

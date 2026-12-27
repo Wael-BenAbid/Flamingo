@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import com.example.flamingoandroid.presentation.theme.FlamingoColors
 import com.example.flamingoandroid.presentation.viewmodels.DessertEntry
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,23 +68,23 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 // ── Flamingo design tokens ───────────────────────────────────────────────
-private val Ocean   = Color(0xFFF7F4EF)
-private val Surface = Color(0xFFFFFFFF)
-private val Raised  = Color(0xFFF1EDE6)
-private val Outline = Color(0xFFDDD5C8)
-private val Amber   = Color(0xFF9A6A12)
-private val Coral   = Color(0xFF2D4262)
-private val Teal    = Color(0xFF1E7A60)
-private val Pearl   = Color(0xFF192F4D)
-private val Mist    = Color(0xFF5E6E82)
-private val Crimson = Color(0xFFB4413A)
-private val Jade    = Color(0xFF1E7A60)
+private val Ocean get() = FlamingoColors.Background
+private val Surface get() = FlamingoColors.Card
+private val Raised get() = FlamingoColors.Muted
+private val Outline get() = FlamingoColors.Line
+private val Amber get() = FlamingoColors.Warning
+private val Coral get() = FlamingoColors.Info
+private val Teal get() = FlamingoColors.Success
+private val Pearl get() = FlamingoColors.Ink
+private val Mist get() = FlamingoColors.InkSoft
+private val Crimson get() = FlamingoColors.Error
+private val Jade get() = FlamingoColors.Success
 
 private data class TabDef(val status: String, val label: String, val color: Color)
-private val tabs = listOf(
-    TabDef("pending",   "En attente",     Color(0xFF9A6A12)), // Amber
-    TabDef("preparing", "En préparation", Color(0xFF2D4262)), // Coral
-    TabDef("ready",     "Prêtes",         Color(0xFF1E7A60)), // Teal
+private val tabs get() = listOf(
+    TabDef("pending",   "En attente",     Amber),
+    TabDef("preparing", "En préparation", Coral),
+    TabDef("ready",     "Prêtes",         Teal),
 )
 
 private fun computeTotals(orders: List<TableOrder>): List<Pair<String, Int>> {
@@ -222,7 +223,7 @@ fun KitchenDashboardScreen(
                     tabs.forEach { tab ->
                         val count = tabOrders[tab.status]?.size ?: 0
                         val isActive = activeTab == tab.status
-                        val darkOnActive = Color(0xFFFFFFFF)
+                        val darkOnActive = Surface
                         KitchenTabChip(
                             label    = tab.label,
                             count    = count,
@@ -241,7 +242,7 @@ fun KitchenDashboardScreen(
                             count    = remainingDesserts,
                             color    = if (remainingDesserts > 0) Amber else Jade,
                             isActive = isActive,
-                            darkText = Color(0xFFFFFFFF),
+                            darkText = Surface,
                             onClick  = { activeTab = "desserts" },
                         )
                     }
@@ -561,7 +562,7 @@ private fun KitchenTicketCard(
                         ) {
                             Text(
                                 text = "${item.quantity}",
-                                color = Color(0xFFFFFFFF),
+                                color = Surface,
                                 fontWeight = FontWeight.Black,
                                 style = MaterialTheme.typography.headlineMedium,
                             )
@@ -620,7 +621,7 @@ private fun KitchenTicketCard(
                         onClick = { onSetStatus("preparing") },
                         modifier = Modifier.weight(1f).height(44.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Color(0xFFFFFFFF)),
+                        colors = ButtonDefaults.buttonColors(containerColor = FlamingoColors.WarningFill, contentColor = Color.White),
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -630,7 +631,7 @@ private fun KitchenTicketCard(
                         onClick = { onSetStatus("ready") },
                         modifier = Modifier.weight(1f).height(44.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color(0xFFFFFFFF)),
+                        colors = ButtonDefaults.buttonColors(containerColor = FlamingoColors.SuccessFill, contentColor = Color.White),
                     ) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -729,12 +730,12 @@ private fun DessertCard(
                         onClick = onSortir,
                         modifier = Modifier.height(36.dp),
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Jade),
+                        colors = ButtonDefaults.buttonColors(containerColor = FlamingoColors.SuccessFill, contentColor = Color.White),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                     ) {
                         Text(
                             text = "Sorti ✓",
-                            color = Color(0xFFFFFFFF),
+                            color = Surface,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelMedium,
                         )
@@ -772,7 +773,7 @@ private fun TotalChip(name: String, quantity: Int, accentColor: Color = Amber) {
             Text(
                 text = "$quantity",
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFFFFFFF),
+                color = Surface,
                 fontWeight = FontWeight.Black,
             )
         }

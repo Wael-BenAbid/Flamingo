@@ -1,53 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <group android:id="@+id/group_main">
+    <group android:id="@+id/group_main" android:checkableBehavior="single">
         <item
             android:id="@+id/nav_dashboard"
-            android:icon="@android:drawable/ic_menu_view"
+            android:icon="@drawable/ic_dashboard"
             android:title="Tableau de bord" />
         <item
             android:id="@+id/nav_reservations"
-            android:icon="@android:drawable/ic_menu_agenda"
+            android:icon="@drawable/ic_reservations"
             android:title="Réservations" />
         <item
             android:id="@+id/nav_daily_check"
-            android:icon="@android:drawable/ic_menu_today"
+            android:icon="@drawable/ic_arrivals"
             android:title="Arrivées" />
         <item
             android:id="@+id/nav_workers"
-            android:icon="@android:drawable/ic_menu_manage"
+            android:icon="@drawable/ic_workers"
             android:title="Travailleurs" />
         <item
             android:id="@+id/nav_inventory"
-            android:icon="@android:drawable/ic_menu_gallery"
+            android:icon="@drawable/ic_stock"
             android:title="Stock" />
         <item
             android:id="@+id/nav_kitchen_orders"
-            android:icon="@android:drawable/ic_menu_agenda"
+            android:icon="@drawable/ic_kitchen"
             android:title="Cuisine" />
         <item
             android:id="@+id/nav_menu_orders"
-            android:icon="@android:drawable/ic_menu_edit"
+            android:icon="@drawable/ic_order"
             android:title="Prise de commande" />
         <item
             android:id="@+id/nav_payment"
-            android:icon="@android:drawable/ic_menu_send"
+            android:icon="@drawable/ic_payment"
             android:title="Paiement" />
         <item
             android:id="@+id/nav_settings"
-            android:icon="@android:drawable/ic_menu_preferences"
-            android:title="Menus &amp; tables" />
+            android:icon="@drawable/ic_settings"
+            android:title="Paramètres" />
         <item
             android:id="@+id/nav_daily_orders"
-            android:icon="@android:drawable/ic_menu_sort_by_size"
+            android:icon="@drawable/ic_orders"
             android:title="Commandes du jour" />
         <item
             android:id="@+id/nav_reports"
-            android:icon="@android:drawable/ic_menu_info_details"
+            android:icon="@drawable/ic_reports"
             android:title="Bilan journalier" />
     </group>
     <item
         android:id="@+id/nav_logout"
-        android:icon="@android:drawable/ic_menu_close_clear_cancel"
+        android:icon="@drawable/ic_logout"
         android:title="Déconnexion" />
 </menu>

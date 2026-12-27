@@ -24,6 +24,7 @@ import com.example.flamingoandroid.data.models.Position
 import com.example.flamingoandroid.data.models.Reservation
 import com.example.flamingoandroid.databinding.FragmentReservationsBinding
 import com.example.flamingoandroid.presentation.util.bindReservationStatus
+import com.example.flamingoandroid.presentation.util.reservationStatusLabel
 import com.example.flamingoandroid.presentation.util.initials
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -50,7 +51,7 @@ class ReservationsFragment : Fragment() {
     private var selectedDateIso: String = ""
     private var selectedDateLabel: String = ""
     private val isoFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-    private val displayFormatter = SimpleDateFormat("EEEE d MMMM yyyy", Locale.FRANCE)
+    private val displayFormatter = SimpleDateFormat("EEE d MMM yyyy", Locale.FRANCE)
     private val defaultPositionTypes = listOf(
         "Terrasse",
         "Parasol",
@@ -75,7 +76,6 @@ class ReservationsFragment : Fragment() {
         val today = java.util.Date()
         selectedDateIso = isoFormatter.format(today)
         selectedDateLabel = displayFormatter.format(today)
-        binding.tvReservationsDate.text = selectedDateLabel
         binding.btnSelectReservationDate.text = selectedDateLabel
 
         binding.btnAddReservation.setOnClickListener {
@@ -143,8 +143,7 @@ class ReservationsFragment : Fragment() {
                 val pickedDate = calendar.time
                 selectedDateIso = isoFormatter.format(pickedDate)
                 selectedDateLabel = displayFormatter.format(pickedDate)
-                binding.tvReservationsDate.text = selectedDateLabel
-                binding.btnSelectReservationDate.text = selectedDateLabel
+                        binding.btnSelectReservationDate.text = selectedDateLabel
                 applyDateFilter()
                 renderReservations()
             },
@@ -164,7 +163,7 @@ class ReservationsFragment : Fragment() {
         val totalAdults   = filtered.sumOf { it.adults }
         val totalChildren = filtered.sumOf { it.children }
         binding.tvReservationsStats.text =
-            "${filtered.size} réservations • ${filtered.count { it.status == "confirmed" }} confirmées • ${filtered.count { it.status == "pending" }} en attente • ${totalAdults}A ${totalChildren}ENF"
+            "${filtered.size} réservations • ${filtered.count { it.status == "confirmed" }} arrivées • ${filtered.count { it.status == "pending" }} en attente • ${totalAdults}A ${totalChildren}ENF"
 
         binding.tvReservationsEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
         binding.reservationsContainer.removeAllViews()
@@ -191,9 +190,8 @@ class ReservationsFragment : Fragment() {
         // Cadre rouge si pas de N° de position
         val missingPosition = reservation.positionNumber.isNullOrBlank()
         (root as? com.google.android.material.card.MaterialCardView)?.apply {
-            strokeWidth = if (missingPosition) 4 else 0
-            strokeColor = if (missingPosition)
-                android.graphics.Color.parseColor("#E63946") else android.graphics.Color.TRANSPARENT
+            strokeWidth = (if (missingPosition) 2 else 1).dp(context)
+            strokeColor = context.getColor(if (missingPosition) R.color.error else R.color.outlineVariant)
         }
 
         avatar.text = initials(name, "R")
@@ -236,7 +234,7 @@ class ReservationsFragment : Fragment() {
         val statuses = arrayOf("confirmed", "pending", "cancelled", "absent")
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("Changer le statut")
-            .setItems(statuses) { _, which ->
+            .setItems(statuses.map(::reservationStatusLabel).toTypedArray()) { _, which ->
                 viewLifecycleOwner.lifecycleScope.launch {
                     viewModel.updateReservationStatus(reservation.id, statuses[which])
                 }

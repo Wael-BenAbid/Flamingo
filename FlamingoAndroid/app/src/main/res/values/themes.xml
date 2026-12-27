@@ -1,53 +1,145 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme — Flamingo Light -->
+    <!-- Light and dark share this file: every colour below has a values-night twin. -->
     <style name="Base.Theme.FlamingoAndroid" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Primary: Flamingo Rose -->
-        <item name="colorPrimary">@color/primary</item>
-        <item name="colorOnPrimary">@color/onPrimary</item>
-        <item name="colorPrimaryContainer">@color/primaryContainer</item>
-        <item name="colorOnPrimaryContainer">@color/onPrimaryContainer</item>
+        <item name="accentFill">@color/corail_fill</item>
+        <item name="accentEnd">@color/corail_end</item>
+        <item name="accentInk">@color/corail_ink</item>
+        <item name="accentSoft">@color/corail_soft</item>
+        <item name="accentBright">@color/corail_bright</item>
+        <item name="colorPrimary">@color/corail_fill</item>
+        <item name="colorPrimaryContainer">@color/corail_soft</item>
+        <item name="colorOnPrimaryContainer">@color/corail_ink</item>
+        <item name="colorSecondary">@color/corail_ink</item>
+        <item name="colorSecondaryContainer">@color/corail_soft</item>
+        <item name="colorOnSecondaryContainer">@color/corail_ink</item>
+        <item name="colorControlHighlight">@color/corail_soft</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorOnSecondary">@color/surface</item>
+        <item name="colorTertiary">@color/success</item>
+        <item name="colorOnTertiary">@color/surface</item>
+        <item name="colorTertiaryContainer">@color/success_soft</item>
+        <item name="colorOnTertiaryContainer">@color/success</item>
+        <item name="colorError">@color/error</item>
+        <item name="colorOnError">@color/surface</item>
+        <item name="colorErrorContainer">@color/error_soft</item>
+        <item name="colorOnErrorContainer">@color/error</item>
 
-        <!-- Secondary: Bleu Marine -->
-        <item name="colorSecondary">@color/secondary</item>
-        <item name="colorOnSecondary">@color/onSecondary</item>
-        <item name="colorSecondaryContainer">@color/secondaryContainer</item>
-        <item name="colorOnSecondaryContainer">@color/onSecondaryContainer</item>
-
-        <!-- Tertiary: Or Soleil -->
-        <item name="colorTertiary">@color/tertiary</item>
-        <item name="colorOnTertiary">@color/onTertiary</item>
-        <item name="colorTertiaryContainer">@color/tertiaryContainer</item>
-        <item name="colorOnTertiaryContainer">@color/onTertiaryContainer</item>
-
-        <!-- Surfaces -->
         <item name="android:colorBackground">@color/background</item>
+        <item name="colorOnBackground">@color/onBackground</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/onSurface</item>
         <item name="colorSurfaceVariant">@color/surfaceVariant</item>
         <item name="colorOnSurfaceVariant">@color/onSurfaceVariant</item>
+        <item name="colorSurfaceContainer">@color/surface</item>
+        <item name="colorSurfaceContainerLow">@color/surface</item>
+        <item name="colorSurfaceContainerHigh">@color/surfaceElevated</item>
+        <item name="colorSurfaceContainerHighest">@color/surfaceVariant</item>
         <item name="colorOutline">@color/outline</item>
-
-        <!-- Status bar: blanc (light mode) avec icônes sombres -->
-        <item name="android:statusBarColor">@color/statusBar</item>
-        <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
-        <item name="android:navigationBarColor">@color/background</item>
-        <item name="android:windowBackground">@color/background</item>
-
-        <!-- App chrome -->
-        <item name="colorSurfaceContainer">@color/surfaceVariant</item>
-        <item name="colorSurfaceContainerHigh">@color/surface</item>
         <item name="colorOutlineVariant">@color/outlineVariant</item>
-        <item name="colorControlHighlight">@color/flamingo_light</item>
+        <item name="elevationOverlayEnabled">false</item>
 
+        <item name="android:statusBarColor">@color/statusBar</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">@bool/light_bars</item>
+        <item name="android:navigationBarColor">@color/navigation_bar</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">@bool/light_bars</item>
+        <item name="android:windowBackground">@color/background</item>
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
 
-        <!-- Shapes arrondies Flamingo -->
+        <item name="android:fontFamily">@font/gabarito</item>
+        <item name="fontFamily">@font/gabarito</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Flamingo.Window</item>
+
+        <item name="borderlessButtonStyle">@style/Widget.Flamingo.TextButton</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.Flamingo.OutlinedButton</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Flamingo.Dialog</item>
         <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Flamingo.SmallComponent</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Flamingo.MediumComponent</item>
         <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Flamingo.LargeComponent</item>
     </style>
 
     <style name="Theme.FlamingoAndroid" parent="Base.Theme.FlamingoAndroid" />
+
+    <!-- Applied over the theme by Appearance.kt -->
+    <style name="ThemeOverlay.Flamingo.Corail" parent="">
+        <item name="accentFill">@color/corail_fill</item>
+        <item name="accentEnd">@color/corail_end</item>
+        <item name="accentInk">@color/corail_ink</item>
+        <item name="accentSoft">@color/corail_soft</item>
+        <item name="accentBright">@color/corail_bright</item>
+        <item name="colorPrimary">@color/corail_fill</item>
+        <item name="colorPrimaryContainer">@color/corail_soft</item>
+        <item name="colorOnPrimaryContainer">@color/corail_ink</item>
+        <item name="colorSecondary">@color/corail_ink</item>
+        <item name="colorSecondaryContainer">@color/corail_soft</item>
+        <item name="colorOnSecondaryContainer">@color/corail_ink</item>
+        <item name="colorControlHighlight">@color/corail_soft</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Lagon" parent="">
+        <item name="accentFill">@color/lagon_fill</item>
+        <item name="accentEnd">@color/lagon_end</item>
+        <item name="accentInk">@color/lagon_ink</item>
+        <item name="accentSoft">@color/lagon_soft</item>
+        <item name="accentBright">@color/lagon_bright</item>
+        <item name="colorPrimary">@color/lagon_fill</item>
+        <item name="colorPrimaryContainer">@color/lagon_soft</item>
+        <item name="colorOnPrimaryContainer">@color/lagon_ink</item>
+        <item name="colorSecondary">@color/lagon_ink</item>
+        <item name="colorSecondaryContainer">@color/lagon_soft</item>
+        <item name="colorOnSecondaryContainer">@color/lagon_ink</item>
+        <item name="colorControlHighlight">@color/lagon_soft</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Soleil" parent="">
+        <item name="accentFill">@color/soleil_fill</item>
+        <item name="accentEnd">@color/soleil_end</item>
+        <item name="accentInk">@color/soleil_ink</item>
+        <item name="accentSoft">@color/soleil_soft</item>
+        <item name="accentBright">@color/soleil_bright</item>
+        <item name="colorPrimary">@color/soleil_fill</item>
+        <item name="colorPrimaryContainer">@color/soleil_soft</item>
+        <item name="colorOnPrimaryContainer">@color/soleil_ink</item>
+        <item name="colorSecondary">@color/soleil_ink</item>
+        <item name="colorSecondaryContainer">@color/soleil_soft</item>
+        <item name="colorOnSecondaryContainer">@color/soleil_ink</item>
+        <item name="colorControlHighlight">@color/soleil_soft</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Palmier" parent="">
+        <item name="accentFill">@color/palmier_fill</item>
+        <item name="accentEnd">@color/palmier_end</item>
+        <item name="accentInk">@color/palmier_ink</item>
+        <item name="accentSoft">@color/palmier_soft</item>
+        <item name="accentBright">@color/palmier_bright</item>
+        <item name="colorPrimary">@color/palmier_fill</item>
+        <item name="colorPrimaryContainer">@color/palmier_soft</item>
+        <item name="colorOnPrimaryContainer">@color/palmier_ink</item>
+        <item name="colorSecondary">@color/palmier_ink</item>
+        <item name="colorSecondaryContainer">@color/palmier_soft</item>
+        <item name="colorOnSecondaryContainer">@color/palmier_ink</item>
+        <item name="colorControlHighlight">@color/palmier_soft</item>
+    </style>
+
+    <!-- Text on the accent must use its readable shade, also in the dark. -->
+    <style name="Widget.Flamingo.TextButton" parent="Widget.Material3.Button.TextButton">
+        <item name="android:textColor">?attr/accentInk</item>
+    </style>
+    <style name="Widget.Flamingo.OutlinedButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:textColor">?attr/accentInk</item>
+        <item name="strokeColor">?attr/colorOutline</item>
+    </style>
+    <style name="Widget.Flamingo.DialogButton" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">?attr/accentInk</item>
+    </style>
+    <style name="ThemeOverlay.Flamingo.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Flamingo.DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Flamingo.DialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.Flamingo.DialogButton</item>
+    </style>
+
+    <style name="Animation.Flamingo.Window" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/rise_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/fade_out</item>
+        <item name="android:activityCloseEnterAnimation">@anim/fade_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/sink_out</item>
+    </style>
 
     <!-- Shapes arrondies modernes -->
     <style name="ShapeAppearance.Flamingo.SmallComponent" parent="ShapeAppearance.Material3.SmallComponent">

@@ -2,7 +2,7 @@ package com.example.flamingoandroid.presentation.activities
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import com.example.flamingoandroid.MainActivity
@@ -11,7 +11,7 @@ import com.example.flamingoandroid.presentation.screens.kitchen.KitchenDashboard
 import com.example.flamingoandroid.presentation.theme.FlamingoTheme
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
-class KitchenDashboardActivity : ComponentActivity() {
+class KitchenDashboardActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this) { confirmExit() }

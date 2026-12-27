@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.flamingoandroid.presentation.theme.FlamingoColors
 import com.example.flamingoandroid.printing.KitchenStation
 import com.example.flamingoandroid.printing.NetworkPrinter
 import com.example.flamingoandroid.printing.PaperWidth
@@ -60,9 +61,9 @@ fun KitchenStationBar() {
     val problem = status.problem
     val waiting = if (status.waiting > 0) " · ${status.waiting} ticket${if (status.waiting > 1) "s" else ""} en attente" else ""
     val (text, color) = when {
-        !settings.enabled -> "Tickets automatiques : désactivés sur cet appareil" to Color(0xFF455A64)
-        problem != null -> "$problem$waiting" to Color(0xFFB3261E)
-        else -> "Tickets automatiques : ${settings.station.label}. Gardez cette page ouverte." to Color(0xFF1B6E43)
+        !settings.enabled -> "Tickets automatiques : désactivés sur cet appareil" to FlamingoColors.NeutralFill
+        problem != null -> "$problem$waiting" to FlamingoColors.ErrorFill
+        else -> "Tickets automatiques : ${settings.station.label}. Gardez cette page ouverte." to FlamingoColors.SuccessFill
     }
     Row(
         modifier = Modifier.fillMaxWidth().background(color).clickable { open = true }

@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import com.example.flamingoandroid.presentation.screens.arrivals.ArrivalsScreen
+import com.example.flamingoandroid.presentation.theme.FlamingoTheme
 import com.example.flamingoandroid.presentation.viewmodels.ArrivalsViewModel
 
 class DailyCheckFragment : Fragment() {
@@ -26,6 +27,6 @@ class DailyCheckFragment : Fragment() {
         savedInstanceState: Bundle?,
     ): View = ComposeView(requireContext()).apply {
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-        setContent { ArrivalsScreen(viewModel = viewModel) }
+        setContent { FlamingoTheme { ArrivalsScreen(viewModel = viewModel) } }
     }
 }

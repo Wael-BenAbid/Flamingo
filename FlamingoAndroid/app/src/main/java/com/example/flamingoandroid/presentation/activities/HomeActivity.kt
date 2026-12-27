@@ -34,10 +34,14 @@ class HomeActivity : AppCompatActivity() {
     private val firebaseService = FirebaseService()
     private lateinit var drawerToggle: ActionBarDrawerToggle
     private var currentRole: String = StaffAccess.ROLE_NONE
-    private var currentSection: AdminSection = AdminSection.DASHBOARD
+    private var currentSection: AdminSection? = null
+    /** First page of this role: "back" returns there. */
+    private var homeSection: AdminSection = AdminSection.DASHBOARD
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Changing the theme recreates the screen: stay on the same page.
+        val reopened = savedInstanceState?.getString(KEY_SECTION)?.let { AdminSection.valueOf(it) }
         onBackPressedDispatcher.addCallback(this) { handleBackPressed() }
         binding = ActivityHomeBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -57,7 +61,7 @@ class HomeActivity : AppCompatActivity() {
 
         setupDrawerHeader()
         setupNavigation()
-        applyRolePermissions()
+        applyRolePermissions(reopened)
 
         // Ne pas ouvrir de section avant que le rôle soit résolu (évite le flash Dashboard).
         // applyRolePermissions() ouvre la section correcte une fois le rôle connu.
@@ -102,7 +106,12 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
-    private fun applyRolePermissions() {
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        currentSection?.let { outState.putString(KEY_SECTION, it.name) }
+    }
+
+    private fun applyRolePermissions(reopened: AdminSection?) {
         lifecycleScope.launch {
             val role = withContext(Dispatchers.IO) {
                 firebaseService.getCurrentUserRole(firebaseService.getCurrentUser())
@@ -141,22 +150,22 @@ class HomeActivity : AppCompatActivity() {
             menu.findItem(R.id.nav_reports)?.isVisible = canViewReports
             menu.findItem(R.id.nav_settings)?.isVisible = canViewSettings
 
-            val defaultSection = StaffAccess.defaultSection(role)
-            openSection(defaultSection)
-            binding.navigationView.setCheckedItem(
-                when (defaultSection) {
-                    AdminSection.DASHBOARD -> R.id.nav_dashboard
-                    AdminSection.RESERVATIONS -> R.id.nav_reservations
-                    AdminSection.DAILY_CHECK -> R.id.nav_daily_check
-                    AdminSection.WORKERS -> R.id.nav_workers
-                    AdminSection.INVENTORY -> R.id.nav_inventory
-                    AdminSection.REPORTS -> R.id.nav_reports
-                    AdminSection.DAILY_ORDERS -> R.id.nav_daily_orders
-                    AdminSection.SETTINGS -> R.id.nav_settings
-                    AdminSection.KITCHEN_ORDERS -> R.id.nav_kitchen_orders
-                }
-            )
+            homeSection = StaffAccess.defaultSection(role)
+            val allowed = reopened?.takeIf { menu.findItem(menuItemOf(it))?.isVisible == true }
+            openSection(allowed ?: homeSection)
         }
+    }
+
+    private fun menuItemOf(section: AdminSection) = when (section) {
+        AdminSection.DASHBOARD -> R.id.nav_dashboard
+        AdminSection.RESERVATIONS -> R.id.nav_reservations
+        AdminSection.DAILY_CHECK -> R.id.nav_daily_check
+        AdminSection.WORKERS -> R.id.nav_workers
+        AdminSection.INVENTORY -> R.id.nav_inventory
+        AdminSection.REPORTS -> R.id.nav_reports
+        AdminSection.DAILY_ORDERS -> R.id.nav_daily_orders
+        AdminSection.SETTINGS -> R.id.nav_settings
+        AdminSection.KITCHEN_ORDERS -> R.id.nav_kitchen_orders
     }
 
     private fun String.normalizeStaffRole(): String {
@@ -182,18 +191,13 @@ class HomeActivity : AppCompatActivity() {
             AdminSection.KITCHEN_ORDERS -> KitchenOrdersFragment()
         }
 
-        if (section == AdminSection.DASHBOARD) {
-            supportFragmentManager.popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)
-        }
-
-        val transaction = supportFragmentManager.beginTransaction()
+        supportFragmentManager.beginTransaction()
+            .setCustomAnimations(R.anim.rise_in, R.anim.fade_out)
             .replace(R.id.fragmentContainer, fragment)
-        if (section != AdminSection.DASHBOARD) {
-            transaction.addToBackStack(section.name)
-        }
-        transaction.commit()
+            .commit()
 
         currentSection = section
+        binding.navigationView.setCheckedItem(menuItemOf(section))
 
         supportActionBar?.title = when (section) {
             AdminSection.DASHBOARD -> "Tableau de bord"
@@ -203,7 +207,7 @@ class HomeActivity : AppCompatActivity() {
             AdminSection.INVENTORY -> "Stock"
             AdminSection.REPORTS -> "Bilan journalier"
             AdminSection.DAILY_ORDERS -> "Commandes du jour"
-            AdminSection.SETTINGS -> "Menus & tables"
+            AdminSection.SETTINGS -> "Paramètres"
             AdminSection.KITCHEN_ORDERS -> "Cuisine"
         }
     }
@@ -222,10 +226,8 @@ class HomeActivity : AppCompatActivity() {
     private fun handleBackPressed() {
         if (binding.drawerLayout.isDrawerOpen(GravityCompat.START)) {
             binding.drawerLayout.closeDrawer(GravityCompat.START)
-        } else if (supportFragmentManager.backStackEntryCount > 0) {
-            supportFragmentManager.popBackStack()
-        } else if (currentSection != AdminSection.DASHBOARD) {
-            openSection(AdminSection.DASHBOARD)
+        } else if (currentSection != null && currentSection != homeSection) {
+            openSection(homeSection)
         } else {
             MaterialAlertDialogBuilder(this)
                 .setTitle("Quitter l'application ?")
@@ -236,5 +238,9 @@ class HomeActivity : AppCompatActivity() {
                 .setNegativeButton("Rester", null)
                 .show()
         }
+    }
+
+    private companion object {
+        const val KEY_SECTION = "section"
     }
 }

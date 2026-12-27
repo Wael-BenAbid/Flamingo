@@ -215,10 +215,10 @@ fun FloorPlanEditor(
                 },
                 enabled = armed,
                 shape = RoundedCornerShape(8.dp),
-                color = if (armed) FlamingoColors.FlamingoRoseLight else Color.Transparent,
+                color = if (armed) FlamingoColors.AccentSoft else Color.Transparent,
                 border = BorderStroke(
                     1.dp,
-                    if (armed) FlamingoColors.FlamingoRose else MaterialTheme.colorScheme.outlineVariant,
+                    if (armed) FlamingoColors.AccentBright else MaterialTheme.colorScheme.outlineVariant,
                 ),
                 modifier = Modifier
                     .offset(cellWidth * col, CellHeight * row)
@@ -296,9 +296,9 @@ fun FloorPlanEditor(
                 ) {
                     PlanTable(
                         number,
-                        container = if (active) FlamingoColors.CoralStrong else MaterialTheme.colorScheme.surface,
+                        container = if (active) FlamingoColors.AccentFill else MaterialTheme.colorScheme.surface,
                         content = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
-                        chair = if (active) FlamingoColors.FlamingoRose else FlamingoColors.Navy.copy(alpha = 0.22f),
+                        chair = if (active) FlamingoColors.AccentBright else FlamingoColors.Ink.copy(alpha = 0.22f),
                     )
                 }
             }

@@ -143,6 +143,14 @@ object Money {
     
     fun millimesEqual(a: Long, b: Long, tolerance: Long): Boolean = abs(a - b) <= tolerance
 
+    /** A price typed by hand: "12,5" and "12.5" both work. Null when it is not a price. */
+    fun parseTyped(text: String): Double? =
+        text.trim().replace(',', '.').takeIf { it.matches(Regex("\\d+(\\.\\d{0,3})?")) }?.toDouble()
+
+    /** The same price, written the way parseTyped reads it back. */
+    fun toTyped(price: Double): String =
+        BigDecimal.valueOf(price).stripTrailingZeros().toPlainString().replace('.', ',')
+
     /**
      * Parse un string DT (ex: "12.345") en millimes
      */

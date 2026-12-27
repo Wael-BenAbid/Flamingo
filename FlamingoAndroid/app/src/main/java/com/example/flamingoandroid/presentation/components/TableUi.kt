@@ -31,12 +31,31 @@ import androidx.compose.ui.unit.dp
 import com.example.flamingoandroid.presentation.theme.FlamingoColors
 
 /** What staff see for a table; colours always come with the label. */
-enum class TableUiStatus(val label: String, val container: Color, val content: Color) {
-    Free("Libre", FlamingoColors.SuccessLight, FlamingoColors.Success),
-    Reserved("Réservée", FlamingoColors.FlamingoRoseLight, FlamingoColors.FlamingoRoseDark),
-    Pending("En attente", FlamingoColors.WarningLight, FlamingoColors.Warning),
-    Preparing("En cuisine", Color(0xFFE4E9F0), FlamingoColors.Navy),
-    Ready("Prête", FlamingoColors.Success, Color.White);
+enum class TableUiStatus(val label: String) {
+    Free("Libre"),
+    Reserved("Réservée"),
+    Pending("En attente"),
+    Preparing("En cuisine"),
+    Ready("Prête");
+
+    // Read when drawn, so the tiles follow the theme.
+    val container: Color
+        get() = when (this) {
+            Free -> FlamingoColors.SuccessSoft
+            Reserved -> FlamingoColors.AccentSoft
+            Pending -> FlamingoColors.WarningSoft
+            Preparing -> FlamingoColors.InfoSoft
+            Ready -> FlamingoColors.SuccessFill
+        }
+
+    val content: Color
+        get() = when (this) {
+            Free -> FlamingoColors.Success
+            Reserved -> FlamingoColors.AccentInk
+            Pending -> FlamingoColors.Warning
+            Preparing -> FlamingoColors.Info
+            Ready -> Color.White
+        }
 
     companion object {
         fun of(orderStatus: String?, reserved: Boolean) = when {
@@ -65,7 +84,7 @@ fun <T> PillTabs(
             val active = value == selected
             Surface(
                 shape = CircleShape,
-                color = if (active) FlamingoColors.CoralStrong else MaterialTheme.colorScheme.surface,
+                color = if (active) FlamingoColors.AccentFill else MaterialTheme.colorScheme.surface,
                 contentColor = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
                 border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
@@ -124,7 +143,7 @@ fun TableTile(
                 number.toString(),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = if (ready) Color.White else FlamingoColors.Navy,
+                color = if (ready) Color.White else FlamingoColors.Ink,
             )
             Text(
                 status.label,
@@ -137,7 +156,7 @@ fun TableTile(
                 Text(
                     "$adults ad." + if (children > 0) " $children enf." else "",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (ready) Color.White else FlamingoColors.SlateText,
+                    color = if (ready) Color.White else FlamingoColors.InkSoft,
                     maxLines = 1,
                 )
             }

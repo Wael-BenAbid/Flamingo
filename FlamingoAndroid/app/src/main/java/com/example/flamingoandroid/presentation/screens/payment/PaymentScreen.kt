@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.flamingoandroid.presentation.theme.FlamingoColors
 import com.example.flamingoandroid.data.models.MenuCategory
 import com.example.flamingoandroid.data.models.MenuItem
 import com.example.flamingoandroid.data.models.Position
@@ -49,16 +50,16 @@ import com.example.flamingoandroid.util.Money
 import java.util.Locale
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
-private val Ocean   = Color(0xFFF7F4EF)
-private val Surface = Color(0xFFFFFFFF)
-private val Raised  = Color(0xFFF1EDE6)
-private val Outline = Color(0xFFDDD5C8)
-private val Amber   = Color(0xFFCC4753)
-private val Teal    = Color(0xFF1E7A60)
-private val Pearl   = Color(0xFF192F4D)
-private val Mist    = Color(0xFF5E6E82)
-private val Jade    = Color(0xFF1E7A60)
-private val Crimson = Color(0xFFB4413A)
+private val Ocean get() = FlamingoColors.Background
+private val Surface get() = FlamingoColors.Card
+private val Raised get() = FlamingoColors.Muted
+private val Outline get() = FlamingoColors.Line
+private val Amber get() = FlamingoColors.AccentInk
+private val Teal get() = FlamingoColors.Success
+private val Pearl get() = FlamingoColors.Ink
+private val Mist get() = FlamingoColors.InkSoft
+private val Jade get() = FlamingoColors.Success
+private val Crimson get() = FlamingoColors.Error
 
 private val DISCOUNT_OPTIONS = listOf(5, 10, 15, 20)
 private fun fmtDt(d: Double) = String.format(Locale.FRANCE, "%.2f DT", d)
@@ -102,10 +103,10 @@ fun PaymentScreen(
                     viewModel.loadMenuForWalkIn()
                     showWalkIn = true
                 },
-                icon = { Icon(Icons.Default.Person, contentDescription = null, tint = Ocean) },
-                text = { Text("Sans réservation", color = Ocean, fontWeight = FontWeight.Bold,
+                icon = { Icon(Icons.Default.Person, contentDescription = null, tint = Color.White) },
+                text = { Text("Sans réservation", color = Color.White, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelMedium) },
-                containerColor = Amber,
+                containerColor = FlamingoColors.AccentFill,
             )
         },
         topBar = {
@@ -816,7 +817,7 @@ private fun InvoiceDialog(
                         modifier = Modifier.weight(1f).height(52.dp),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isPaid) Jade.copy(alpha = 0.3f) else Jade,
+                            containerColor = if (isPaid) Jade.copy(alpha = 0.3f) else FlamingoColors.SuccessFill,
                             disabledContainerColor = Jade.copy(alpha = 0.3f),
                         ),
                     ) {
@@ -1146,9 +1147,9 @@ private fun WalkInDialog(
                             enabled = availPos.isNotEmpty(),
                             modifier = Modifier.weight(2f).height(50.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Amber),
+                            colors = ButtonDefaults.buttonColors(containerColor = FlamingoColors.AccentFill, contentColor = Color.White),
                         ) {
-                            Text("Consommation →", color = Ocean, fontWeight = FontWeight.Bold,
+                            Text("Consommation →", color = Color.White, fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.labelLarge)
                         }
                     }
@@ -1314,7 +1315,7 @@ private fun WalkInDialog(
                             modifier = Modifier.weight(1f).height(50.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (paid) Jade.copy(alpha = 0.3f) else Jade,
+                                containerColor = if (paid) Jade.copy(alpha = 0.3f) else FlamingoColors.SuccessFill,
                                 disabledContainerColor = Jade.copy(alpha = 0.3f),
                             ),
                         ) {

@@ -4,9 +4,9 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="12dp"
-    app:cardBackgroundColor="@android:color/white"
-    app:cardCornerRadius="22dp"
-    app:cardElevation="3dp"
+    app:cardBackgroundColor="?attr/colorSurface"
+    app:cardCornerRadius="20dp"
+    app:cardElevation="0dp"
     app:strokeColor="@color/divider"
     app:strokeWidth="1dp">
 
@@ -14,7 +14,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="18dp">
+        android:padding="16dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -100,9 +100,9 @@
                 android:text="+"
                 android:textAllCaps="false"
                 android:textSize="16sp"
-                app:backgroundTint="@color/primaryContainer"
+                app:backgroundTint="?attr/accentSoft"
                 app:cornerRadius="14dp"
-                android:textColor="@color/navy"
+                android:textColor="?attr/accentInk"
                 android:contentDescription="Ajouter une unité" />
 
             <com.google.android.material.button.MaterialButton
@@ -117,9 +117,9 @@
                 android:text="−"
                 android:textAllCaps="false"
                 android:textSize="16sp"
-                app:backgroundTint="@color/primaryContainer"
+                app:backgroundTint="?attr/accentSoft"
                 app:cornerRadius="14dp"
-                android:textColor="@color/navy"
+                android:textColor="?attr/accentInk"
                 android:contentDescription="Retirer une unité" />
 
             <com.google.android.material.button.MaterialButton
@@ -133,8 +133,8 @@
                 android:maxLines="1"
                 android:text="Vente"
                 android:textAllCaps="false"
-                android:textSize="12sp"
-                app:backgroundTint="@color/success"
+                android:textSize="14sp"
+                app:backgroundTint="@color/success_fill"
                 app:cornerRadius="14dp"
                 android:textColor="@android:color/white" />
 
@@ -149,8 +149,8 @@
                 android:maxLines="1"
                 android:text="Supprimer"
                 android:textAllCaps="false"
-                android:textSize="12sp"
-                app:backgroundTint="@color/errorContainer"
+                android:textSize="14sp"
+                app:backgroundTint="@color/error_soft"
                 app:cornerRadius="14dp"
                 android:textColor="@color/error" />
         </LinearLayout>

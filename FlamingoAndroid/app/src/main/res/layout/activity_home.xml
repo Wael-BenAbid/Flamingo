@@ -23,13 +23,12 @@
                 android:id="@+id/toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
-                android:background="?attr/colorSurface"
-                app:title="Océan Flamingo"
-                app:titleCentered="true"
-                app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge"
+                android:background="?android:attr/colorBackground"
+                app:title=""
+                app:titleTextAppearance="@style/TextAppearance.Flamingo.PageTitle"
                 app:titleTextColor="?attr/colorOnSurface"
                 app:navigationIconTint="?attr/colorOnSurface"
-                app:elevation="2dp" />
+                app:elevation="0dp" />
         </com.google.android.material.appbar.AppBarLayout>
 
         <FrameLayout
@@ -49,9 +48,9 @@
         app:itemVerticalPadding="12dp"
         app:headerLayout="@layout/view_admin_drawer_header"
         app:menu="@menu/admin_drawer_menu"
-        app:itemIconTint="?attr/colorPrimary"
-        app:itemTextColor="?attr/colorOnSurface"
-        app:itemShapeFillColor="?attr/colorPrimaryContainer"
+        app:itemIconTint="@color/drawer_item_icon"
+        app:itemTextColor="@color/drawer_item_text"
+        app:itemShapeFillColor="@color/drawer_item_fill"
         app:itemRippleColor="?attr/colorPrimaryContainer"
         app:itemShapeAppearanceOverlay="@style/ShapeAppearance.Flamingo.MediumComponent" />
 

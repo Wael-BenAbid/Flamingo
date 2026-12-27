@@ -1,150 +1,117 @@
 package com.example.flamingoandroid.presentation.theme
 
+import android.content.Context
+import android.util.TypedValue
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.core.content.ContextCompat
+import com.example.flamingoandroid.R
 import androidx.compose.material3.Shapes
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // FLAMINGO UI DESIGN TOKENS — Centralized Design System
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// ── Color Tokens ──────────────────────────────────────────────────────────────
+// ── Colours ───────────────────────────────────────────────────────────────────
+/**
+ * One source for XML and Compose screens: res/values(-night)/colors.xml plus the
+ * accent of the current activity. Read inside a composable, a colour follows the
+ * theme. "Fill" colours carry white text; the others are for text and icons.
+ */
 object FlamingoColors {
-    // Brand Colors
-    val FlamingoRose        = Color(0xFFE98C91)
-    val FlamingoRoseDark    = Color(0xFFB4505A)
-    val FlamingoRoseLight   = Color(0xFFFBE9EA)
-    /** The only coral that carries white text (4.57:1). */
-    val CoralStrong         = Color(0xFFCC4753)
-    val Navy                = Color(0xFF192F4D)
-    val NavyLight           = Color(0xFF2D4262)
-    val GoldSun             = Color(0xFFE0A33A)
-    val GoldLight           = Color(0xFFFBF1DC)
-    val SandWarm            = Color(0xFFF7F4EF)
-    val SandDark            = Color(0xFFF1EDE6)
+    private var values by mutableStateOf<Map<Int, Color>>(emptyMap())
 
-    // Semantic - Light
-    val Success             = Color(0xFF1E7A60)
-    val SuccessLight        = Color(0xFFDDF3EC)
-    val SuccessDark         = Color(0xFF0F4536)
-    val Warning             = Color(0xFF9A6A12)
-    val WarningLight        = Color(0xFFFBF1DC)
-    val WarningDark         = Color(0xFF5C3E08)
-    val ErrorRed            = Color(0xFFB4413A)
-    val ErrorLight          = Color(0xFFF8E1DF)
-    val ErrorDark           = Color(0xFF5E1F1A)
+    private val resources = listOf(
+        R.color.background, R.color.surface, R.color.surfaceVariant, R.color.surfaceElevated,
+        R.color.text_primary, R.color.text_secondary, R.color.outline, R.color.outlineVariant,
+        R.color.success, R.color.success_soft, R.color.success_fill,
+        R.color.warning, R.color.warning_soft, R.color.warning_fill,
+        R.color.error, R.color.error_soft, R.color.error_fill,
+        R.color.info, R.color.info_soft, R.color.neutral_fill,
+    )
+    private val attributes = listOf(R.attr.accentFill, R.attr.accentInk, R.attr.accentSoft, R.attr.accentBright)
 
-    val SurfaceWhite        = Color(0xFFFFFFFF)
-    val SurfaceTinted       = Color(0xFFF1EDE6)
-    val NavyText            = Color(0xFF192F4D)
-    val SlateText           = Color(0xFF5E6E82)
-    val RoseBorder          = Color(0xFFE6E0D6)
+    fun load(context: Context) {
+        val typed = TypedValue()
+        values = resources.associateWith { Color(ContextCompat.getColor(context, it)) } +
+            attributes.associateWith {
+                context.theme.resolveAttribute(it, typed, true)
+                Color(ContextCompat.getColor(context, typed.resourceId))
+            }
+    }
 
-    // Semantic - Dark
-    val DarkBackground      = Color(0xFF10213A)
-    val DarkSurface         = Color(0xFF192F4D)
-    val DarkSurfaceVariant  = Color(0xFF243A5A)
-    val DarkOutline         = Color(0xFF34507A)
-    val PearlWhite          = Color(0xFFF7F4EF)
-    val MistGray            = Color(0xFFA9B6C6)
-    val NavyMedium          = Color(0xFF3C5A85)
+    private fun of(id: Int) = values[id] ?: Color.Unspecified
+
+    val Background get() = of(R.color.background)
+    val Card get() = of(R.color.surface)
+    val Muted get() = of(R.color.surfaceVariant)
+    val Raised get() = of(R.color.surfaceElevated)
+    val Ink get() = of(R.color.text_primary)
+    val InkSoft get() = of(R.color.text_secondary)
+    val Line get() = of(R.color.outlineVariant)
+    val LineStrong get() = of(R.color.outline)
+
+    val AccentFill get() = of(R.attr.accentFill)
+    val AccentInk get() = of(R.attr.accentInk)
+    val AccentSoft get() = of(R.attr.accentSoft)
+    val AccentBright get() = of(R.attr.accentBright)
+
+    val Success get() = of(R.color.success)
+    val SuccessSoft get() = of(R.color.success_soft)
+    val SuccessFill get() = of(R.color.success_fill)
+    val Warning get() = of(R.color.warning)
+    val WarningSoft get() = of(R.color.warning_soft)
+    val WarningFill get() = of(R.color.warning_fill)
+    val Error get() = of(R.color.error)
+    val ErrorSoft get() = of(R.color.error_soft)
+    val ErrorFill get() = of(R.color.error_fill)
+    val Info get() = of(R.color.info)
+    val InfoSoft get() = of(R.color.info_soft)
+    val NeutralFill get() = of(R.color.neutral_fill)
 }
 
-// ── Light Color Scheme ────────────────────────────────────────────────────────
-private val FlamingoLightColors: ColorScheme = lightColorScheme(
-    // Navy carries actions and emphasis; coral is the accent; green is success.
-    primary                 = FlamingoColors.Navy,
-    onPrimary               = Color.White,
-    primaryContainer        = Color(0xFFE4E9F0),
-    onPrimaryContainer      = Color(0xFF10213A),
-
-    secondary               = FlamingoColors.FlamingoRoseDark,
-    onSecondary             = Color.White,
-    secondaryContainer      = FlamingoColors.FlamingoRoseLight,
-    onSecondaryContainer    = Color(0xFF5C1F26),
-
-    tertiary                = FlamingoColors.Success,
-    onTertiary              = Color.White,
-    tertiaryContainer       = FlamingoColors.SuccessLight,
-    onTertiaryContainer     = FlamingoColors.SuccessDark,
-
-    error                   = FlamingoColors.ErrorRed,
-    onError                 = Color.White,
-    errorContainer          = FlamingoColors.ErrorLight,
-    onErrorContainer        = FlamingoColors.ErrorDark,
-
-    background              = FlamingoColors.SandWarm,
-    onBackground            = FlamingoColors.NavyText,
-
-    surface                 = FlamingoColors.SurfaceWhite,
-    // No tonal tint: raised surfaces stay white instead of turning grey.
-    surfaceTint             = FlamingoColors.SurfaceWhite,
-    onSurface               = FlamingoColors.NavyText,
-    surfaceVariant          = FlamingoColors.SurfaceTinted,
-    onSurfaceVariant        = FlamingoColors.SlateText,
-
-    outline                 = Color(0xFFCFC6B8),
-    outlineVariant          = FlamingoColors.RoseBorder,
-
-    inverseSurface          = FlamingoColors.Navy,
-    inverseOnSurface        = Color.White,
-    inversePrimary          = FlamingoColors.FlamingoRose,
-)
-
-// ── Dark Color Scheme ─────────────────────────────────────────────────────────
-private val FlamingoDarkColors: ColorScheme = darkColorScheme(
-    primary                 = FlamingoColors.FlamingoRose,
-    onPrimary               = FlamingoColors.Navy,
-    primaryContainer        = Color(0xFF5C1F26),
-    onPrimaryContainer      = FlamingoColors.FlamingoRoseLight,
-
-    secondary               = FlamingoColors.NavyMedium,
-    onSecondary             = Color.White,
-    secondaryContainer      = FlamingoColors.Navy,
-    onSecondaryContainer    = FlamingoColors.NavyLight,
-
-    tertiary                = FlamingoColors.GoldSun,
-    onTertiary              = Color(0xFF1A1000),
-    tertiaryContainer       = Color(0xFF3D2E00),
-    onTertiaryContainer     = FlamingoColors.GoldLight,
-
-    error                   = FlamingoColors.ErrorRed,
-    onError                 = Color.White,
-    errorContainer          = FlamingoColors.ErrorDark,
-    onErrorContainer        = FlamingoColors.ErrorRed,
-
-    background              = FlamingoColors.DarkBackground,
-    onBackground            = FlamingoColors.PearlWhite,
-
-    surface                 = FlamingoColors.DarkSurface,
-    onSurface               = FlamingoColors.PearlWhite,
-    surfaceVariant          = FlamingoColors.DarkSurfaceVariant,
-    onSurfaceVariant        = FlamingoColors.MistGray,
-
-    outline                 = FlamingoColors.DarkOutline,
-    outlineVariant          = Color(0xFF1E3A54),
-
-    inverseSurface          = FlamingoColors.PearlWhite,
-    inverseOnSurface        = FlamingoColors.DarkBackground,
-    inversePrimary          = FlamingoColors.FlamingoRoseDark,
-)
+private fun colorScheme(): ColorScheme = with(FlamingoColors) {
+    lightColorScheme(
+        primary = AccentFill, onPrimary = Color.White,
+        primaryContainer = AccentSoft, onPrimaryContainer = AccentInk,
+        secondary = AccentInk, onSecondary = Card,
+        secondaryContainer = AccentSoft, onSecondaryContainer = AccentInk,
+        tertiary = Success, onTertiary = Card,
+        tertiaryContainer = SuccessSoft, onTertiaryContainer = Success,
+        error = Error, onError = Card, errorContainer = ErrorSoft, onErrorContainer = Error,
+        background = Background, onBackground = Ink,
+        // No tonal tint: raised surfaces keep their colour instead of turning grey.
+        surface = Card, surfaceTint = Card, onSurface = Ink,
+        surfaceVariant = Muted, onSurfaceVariant = InkSoft,
+        surfaceBright = Card, surfaceDim = Muted,
+        surfaceContainerLowest = Card, surfaceContainerLow = Card, surfaceContainer = Card,
+        surfaceContainerHigh = Raised, surfaceContainerHighest = Muted,
+        outline = LineStrong, outlineVariant = Line,
+        inverseSurface = Ink, inverseOnSurface = Card, inversePrimary = AccentBright,
+    )
+}
 
 // ── Typography Tokens ─────────────────────────────────────────────────────────
-private val FlamingoFontFamily = FontFamily.Default
-private val FlamingoFontFamilyMono = FontFamily.Monospace
+private val FlamingoFontFamily = FontFamily(
+    Font(R.font.gabarito_regular, FontWeight.Normal),
+    Font(R.font.gabarito_medium, FontWeight.Medium),
+    Font(R.font.gabarito_semibold, FontWeight.SemiBold),
+    Font(R.font.gabarito_bold, FontWeight.Bold),
+)
 
 private val FlamingoTypography = Typography(
     displayLarge = TextStyle(
@@ -240,167 +207,19 @@ private val FlamingoTypography = Typography(
     ),
 )
 
-// ── Custom Text Styles for POS (Tabular Numbers) ──────────────────────────────
-object FlamingoTextStyles {
-    val PriceLarge = TextStyle(
-        fontFamily = FlamingoFontFamilyMono,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 32.sp,
-        lineHeight = 38.4.sp,
-        // Note: tabular-nums requires platform-specific implementation
-    )
-    val PriceMedium = TextStyle(
-        fontFamily = FlamingoFontFamilyMono,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp
-    )
-    val PriceSmall = TextStyle(
-        fontFamily = FlamingoFontFamilyMono,
-        fontWeight = FontWeight.Medium,
-        fontSize = 16.sp,
-        lineHeight = 22.4.sp
-    )
-    val TimerLarge = TextStyle(
-        fontFamily = FlamingoFontFamilyMono,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 48.sp,
-        lineHeight = 52.8.sp
-    )
-    val TimerMedium = TextStyle(
-        fontFamily = FlamingoFontFamilyMono,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 28.sp,
-        lineHeight = 33.6.sp
-    )
-}
-
 // ── Shape Tokens ──────────────────────────────────────────────────────────────
 private val FlamingoShapes = Shapes(
-    extraSmall = RoundedCornerShape(0.dp),
-    small = RoundedCornerShape(4.dp),
-    medium = RoundedCornerShape(8.dp),
-    large = RoundedCornerShape(12.dp),
-    extraLarge = RoundedCornerShape(16.dp),
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
-// ── Spacing Tokens ────────────────────────────────────────────────────────────
-object FlamingoSpacing {
-    val Space0  = 0.dp
-    val Space1  = 4.dp
-    val Space2  = 8.dp
-    val Space3  = 12.dp
-    val Space4  = 16.dp
-    val Space5  = 20.dp
-    val Space6  = 24.dp
-    val Space8  = 32.dp
-    val Space10 = 40.dp
-    val Space12 = 48.dp
-    val Space16 = 64.dp
-}
-
-// ── Elevation/Shadow Tokens ───────────────────────────────────────────────────
-object FlamingoElevation {
-    val Level0 = 0.dp
-    val Level1 = 1.dp
-    val Level2 = 3.dp
-    val Level3 = 6.dp
-    val Level4 = 8.dp
-    val Level5 = 12.dp
-}
-
-// ── Motion Tokens ─────────────────────────────────────────────────────────────
-object FlamingoMotion {
-    val DurationInstant  = 0
-    val DurationFast     = 100
-    val DurationNormal   = 150
-    val DurationSlow     = 250
-    val DurationSlower   = 350
-
-    val EasingStandard      = "cubic-bezier(0.16, 1, 0.3, 1)"
-    val EasingEmphasized    = "cubic-bezier(0.2, 0, 0, 1)"
-    val EasingDecelerated   = "cubic-bezier(0, 0, 0.2, 1)"
-    val EasingAccelerated   = "cubic-bezier(0.4, 0, 1, 1)"
-}
-
-// ── Touch Target Tokens ───────────────────────────────────────────────────────
-object FlamingoTouchTargets {
-    val Min = 48.dp
-    val Comfortable = 56.dp
-}
-
-// ── Status Color Tokens ───────────────────────────────────────────────────────
-object FlamingoStatusColors {
-    // Table Status
-    data class StatusPair(
-        val lightBg: Color, val lightText: Color,
-        val darkBg: Color, val darkText: Color
-    )
-    val TableFree       = StatusPair(FlamingoColors.SuccessLight, FlamingoColors.Success, FlamingoColors.SuccessDark, FlamingoColors.Success)
-    val TableOccupied   = StatusPair(FlamingoColors.FlamingoRoseLight, FlamingoColors.FlamingoRose, Color(0xFF5C0020), FlamingoColors.FlamingoRoseLight)
-    val TableToPay      = StatusPair(FlamingoColors.WarningLight, FlamingoColors.Warning, FlamingoColors.WarningDark, FlamingoColors.Warning)
-    val TableReserved   = StatusPair(FlamingoColors.NavyLight, FlamingoColors.Navy, FlamingoColors.Navy, FlamingoColors.NavyLight)
-    val TableCleaning   = StatusPair(FlamingoColors.SurfaceTinted, FlamingoColors.SlateText, FlamingoColors.DarkSurfaceVariant, FlamingoColors.MistGray)
-
-    // Kitchen Status
-    val KitchenPending    = StatusPair(FlamingoColors.WarningLight, FlamingoColors.Warning, FlamingoColors.WarningDark, FlamingoColors.Warning)
-    val KitchenPreparing  = StatusPair(FlamingoColors.FlamingoRoseLight, FlamingoColors.FlamingoRose, Color(0xFF5C0020), FlamingoColors.FlamingoRoseLight)
-    val KitchenReady      = StatusPair(FlamingoColors.SuccessLight, FlamingoColors.Success, FlamingoColors.SuccessDark, FlamingoColors.Success)
-    val KitchenServed     = StatusPair(FlamingoColors.NavyLight, FlamingoColors.Navy, FlamingoColors.Navy, FlamingoColors.NavyLight)
-    val KitchenCancelled  = StatusPair(FlamingoColors.ErrorLight, FlamingoColors.ErrorRed, FlamingoColors.ErrorDark, FlamingoColors.ErrorRed)
-
-    // Inventory Status
-    val InventoryOk       = StatusPair(FlamingoColors.SuccessLight, FlamingoColors.Success, FlamingoColors.SuccessDark, FlamingoColors.Success)
-    val InventoryLow      = StatusPair(FlamingoColors.WarningLight, FlamingoColors.Warning, FlamingoColors.WarningDark, FlamingoColors.Warning)
-    val InventoryCritical = StatusPair(FlamingoColors.ErrorLight, FlamingoColors.ErrorRed, FlamingoColors.ErrorDark, FlamingoColors.ErrorRed)
-}
-
-// ── Discount Chip Tokens ──────────────────────────────────────────────────────
-object FlamingoDiscountChips {
-    val Values = listOf(0, 5, 10, 15, 20)
-    val SelectedLightBg = FlamingoColors.GoldSun
-    val SelectedLightText = Color(0xFF1A1000)
-    val UnselectedLightBg = FlamingoColors.GoldLight
-    val UnselectedLightText = Color(0xFF2D2200)
-    val SelectedDarkBg = FlamingoColors.GoldSun
-    val SelectedDarkText = Color(0xFF1A1000)
-    val UnselectedDarkBg = Color(0xFF3D2E00)
-    val UnselectedDarkText = FlamingoColors.GoldLight
-}
-
-// ── Z-Index Tokens ────────────────────────────────────────────────────────────
-object FlamingoZIndex {
-    val Base = 0
-    val Dropdown = 1000
-    val Sticky = 1100
-    val Modal = 1300
-    val Popover = 1400
-    val Tooltip = 1500
-    val Toast = 1600
-}
-
-// ── Breakpoint Tokens ─────────────────────────────────────────────────────────
-object FlamingoBreakpoints {
-    val Sm = 640
-    val Md = 768
-    val Lg = 1024
-    val Xl = 1280
-    val Xxl = 1536
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// THEME COMPOSABLE
-// ═══════════════════════════════════════════════════════════════════════════════
-
 @Composable
-fun FlamingoTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
-    val colorScheme = if (darkTheme) FlamingoDarkColors else FlamingoLightColors
-
+fun FlamingoTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = colorScheme(),
         typography = FlamingoTypography,
         shapes = FlamingoShapes,
         content = content,

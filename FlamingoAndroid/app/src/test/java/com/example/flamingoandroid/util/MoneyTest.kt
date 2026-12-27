@@ -113,4 +113,13 @@ class MoneyTest {
         assertFalse(Money.isValidDiscountPercent(25))
         assertFalse(Money.isValidDiscountPercent(-5))
     }
+
+    @Test
+    fun `typed prices accept a comma or a point and refuse the rest`() {
+        assertEquals(50.0, Money.parseTyped("50,00")!!, 0.0)
+        assertEquals(12.5, Money.parseTyped(" 12.5 ")!!, 0.0)
+        listOf("", ",", "1,2,3", "-5", "abc", "1,2345").forEach { assertEquals(it, null, Money.parseTyped(it)) }
+        listOf(0.0, 50.0, 100.0, 12.5, 7.125).forEach { assertEquals(it, Money.parseTyped(Money.toTyped(it))!!, 0.0) }
+        assertEquals("100", Money.toTyped(100.0))
+    }
 }

@@ -2,7 +2,7 @@ package com.example.flamingoandroid.presentation.activities
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import com.example.flamingoandroid.MainActivity
@@ -11,7 +11,7 @@ import com.example.flamingoandroid.presentation.screens.menu.TableOrderingActivi
 import com.example.flamingoandroid.presentation.theme.FlamingoTheme
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
-class TableOrderingActivity : ComponentActivity() {
+class TableOrderingActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this) { confirmExit() }
@@ -20,7 +20,7 @@ class TableOrderingActivity : ComponentActivity() {
         val serverName = intent.getStringExtra(EXTRA_SERVER_NAME).orEmpty().ifBlank { "Serveur" }
 
         setContent {
-            FlamingoTheme(darkTheme = false) {
+            FlamingoTheme {
                 TableOrderingActivityContent(
                     serverId = serverId,
                     serverName = serverName,

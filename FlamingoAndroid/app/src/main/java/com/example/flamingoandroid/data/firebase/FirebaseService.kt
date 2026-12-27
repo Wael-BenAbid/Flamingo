@@ -620,6 +620,25 @@ class FirebaseService {
         emptyList()
     }
 
+    /** Areas as the server knows them; throws instead of passing "unreachable" off as "none". */
+    suspend fun loadPositions(): List<Position> {
+        val snapshot = db.collection("positions").get().await()
+        check(!(snapshot.isEmpty && snapshot.metadata.isFromCache)) { "offline" }
+        return snapshot.documents.map { doc -> doc.toObject(Position::class.java)?.copy(id = doc.id) ?: Position(id = doc.id) }
+    }
+
+    /** All prices change together, or none does. */
+    suspend fun savePositionPrices(positions: List<Position>) {
+        val batch = db.batch()
+        positions.forEach {
+            batch.update(
+                db.collection("positions").document(it.id),
+                mapOf("count" to it.count, "price" to it.price, "childPrice" to it.childPrice),
+            )
+        }
+        batch.commit().await()
+    }
+
     suspend fun addPosition(position: Position): Result<String> = try {
         val docRef = db.collection("positions").add(position).await()
         Result.success(docRef.id)

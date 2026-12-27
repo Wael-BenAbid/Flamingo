@@ -319,14 +319,14 @@ fun TableOrderScreen(
             }
             if (editingExisting) {
                 item(key = "editing") {
-                    Surface(shape = RoundedCornerShape(12.dp), color = FlamingoColors.WarningLight) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = FlamingoColors.WarningSoft) {
                         Text(
                             "Cette table a déjà une commande en cours. Vos changements la mettront à jour.",
                             Modifier
                                 .fillMaxWidth()
                                 .padding(14.dp),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = FlamingoColors.WarningDark,
+                            color = FlamingoColors.Warning,
                         )
                     }
                 }
@@ -358,7 +358,7 @@ fun TableOrderScreen(
                         Box(
                             Modifier
                                 .size(width = 3.dp, height = 20.dp)
-                                .background(FlamingoColors.CoralStrong),
+                                .background(FlamingoColors.AccentFill),
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(section.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -443,7 +443,7 @@ private fun MenuItemCard(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             if (quantity > 0) 1.5.dp else 1.dp,
-            if (quantity > 0) FlamingoColors.CoralStrong else MaterialTheme.colorScheme.outlineVariant,
+            if (quantity > 0) FlamingoColors.AccentFill else MaterialTheme.colorScheme.outlineVariant,
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -452,13 +452,13 @@ private fun MenuItemCard(
                 Modifier
                     .size(64.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (available) FlamingoColors.FlamingoRoseLight else MaterialTheme.colorScheme.surfaceVariant),
+                    .background(if (available) FlamingoColors.AccentSoft else MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     icon,
                     contentDescription = null,
-                    tint = if (available) FlamingoColors.FlamingoRoseDark else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (available) FlamingoColors.AccentInk else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(30.dp),
                 )
             }
@@ -514,10 +514,10 @@ private fun OrderBar(
                     Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(FlamingoColors.FlamingoRoseLight),
+                        .background(FlamingoColors.AccentSoft),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = FlamingoColors.FlamingoRoseDark)
+                    Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = FlamingoColors.AccentInk)
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
@@ -529,8 +529,8 @@ private fun OrderBar(
                     Text(formatDt(total), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
                 if (count > 0) {
-                    Text("Panier", style = MaterialTheme.typography.labelLarge, color = FlamingoColors.FlamingoRoseDark)
-                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, tint = FlamingoColors.FlamingoRoseDark)
+                    Text("Panier", style = MaterialTheme.typography.labelLarge, color = FlamingoColors.AccentInk)
+                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, tint = FlamingoColors.AccentInk)
                 }
             }
             Spacer(Modifier.width(10.dp))
@@ -539,7 +539,7 @@ private fun OrderBar(
                 enabled = canSend,
                 modifier = Modifier.size(56.dp),
                 colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = FlamingoColors.CoralStrong,
+                    containerColor = FlamingoColors.AccentFill,
                     contentColor = Color.White,
                 ),
             ) {
@@ -615,7 +615,7 @@ private fun CartSheet(
             onClick = onSendOrder,
             enabled = cart.isNotEmpty() && !isSubmitting,
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = FlamingoColors.CoralStrong, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = FlamingoColors.AccentFill, contentColor = Color.White),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 54.dp),

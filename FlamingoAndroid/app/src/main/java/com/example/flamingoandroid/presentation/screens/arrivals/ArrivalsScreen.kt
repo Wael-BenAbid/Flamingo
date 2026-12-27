@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.flamingoandroid.presentation.theme.FlamingoColors
 import com.example.flamingoandroid.data.models.Position
 import com.example.flamingoandroid.data.models.Reservation
 import com.example.flamingoandroid.presentation.viewmodels.ArrivalsViewModel
@@ -35,17 +36,17 @@ import java.util.Date
 import java.util.Locale
 
 // ── Flamingo design tokens ────────────────────────────────────────────────
-private val Ocean   = Color(0xFFF7F4EF)
-private val Surface = Color(0xFFFFFFFF)
-private val Raised  = Color(0xFFF1EDE6)
-private val Outline = Color(0xFFDDD5C8)
-private val Amber   = Color(0xFF9A6A12)
-private val Coral   = Color(0xFFB4505A)
-private val Teal    = Color(0xFF1E7A60)
-private val Pearl   = Color(0xFF192F4D)
-private val Mist    = Color(0xFF5E6E82)
-private val Crimson = Color(0xFFB4413A)
-private val Jade    = Color(0xFF1E7A60)
+private val Ocean get() = FlamingoColors.Background
+private val Surface get() = FlamingoColors.Card
+private val Raised get() = FlamingoColors.Muted
+private val Outline get() = FlamingoColors.Line
+private val Amber get() = FlamingoColors.Warning
+private val Coral get() = FlamingoColors.AccentInk
+private val Teal get() = FlamingoColors.Success
+private val Pearl get() = FlamingoColors.Ink
+private val Mist get() = FlamingoColors.InkSoft
+private val Crimson get() = FlamingoColors.Error
+private val Jade get() = FlamingoColors.Success
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -260,7 +261,7 @@ fun ArrivalsScreen(viewModel: ArrivalsViewModel) {
                         Text("OK", color = Amber)
                     }
                 },
-                containerColor = Crimson,
+                containerColor = FlamingoColors.ErrorFill,
             ) { Text(msg, color = Color.White) }
         }
     }
@@ -404,9 +405,9 @@ private fun PendingArrivalCard(
                     onClick = onConfirm,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Teal),
+                    colors = ButtonDefaults.buttonColors(containerColor = FlamingoColors.SuccessFill, contentColor = Color.White),
                 ) {
-                    Text("Arrivé", color = Ocean, fontWeight = FontWeight.Bold,
+                    Text("Arrivé", color = Color.White, fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelMedium)
                 }
                 OutlinedButton(
@@ -833,7 +834,7 @@ private fun ConfirmArrivalDialog(
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(
                                                 when {
-                                                    isOccupied -> Color(0xFFE6E0D6)
+                                                    isOccupied -> FlamingoColors.Muted
                                                     isSelected -> Amber
                                                     else       -> Raised
                                                 }
@@ -841,7 +842,7 @@ private fun ConfirmArrivalDialog(
                                             .border(
                                                 1.dp,
                                                 when {
-                                                    isOccupied -> Color(0xFFDDD5C8)
+                                                    isOccupied -> Outline
                                                     isSelected -> Amber
                                                     else       -> Outline
                                                 },
@@ -853,7 +854,7 @@ private fun ConfirmArrivalDialog(
                                         Text(
                                             text = num,
                                             color = when {
-                                                isOccupied -> Color(0xFF8A96A5)
+                                                isOccupied -> Mist
                                                 isSelected -> Ocean
                                                 else       -> Pearl
                                             },
@@ -895,9 +896,9 @@ private fun ConfirmArrivalDialog(
                         enabled = selectedPosition != null && !allOccupied
                             && selectedNumber !in occupiedNumbers
                             && selectedNumber != "COMPLET",
-                        colors = ButtonDefaults.buttonColors(containerColor = Teal),
+                        colors = ButtonDefaults.buttonColors(containerColor = FlamingoColors.SuccessFill, contentColor = Color.White),
                     ) {
-                        Text("Confirmer", color = Ocean, fontWeight = FontWeight.Bold)
+                        Text("Confirmer", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }
