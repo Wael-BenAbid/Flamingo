@@ -40,7 +40,7 @@ export function SeaBackdrop() {
     };
 
     const live = async () => {
-      const { openSea } = await import('./sea/sea');
+      const [{ openSea }, { sharpness }] = await Promise.all([import('./sea/sea'), import('./sea/sharpness')]);
       if (ended) return;
       const small = Math.min(window.innerWidth, window.innerHeight) < 700;
       const canvas = document.createElement('canvas');
@@ -48,11 +48,11 @@ export function SeaBackdrop() {
       const sea = await openSea(canvas, { small });
       if (ended) return sea.stop();
 
-      /* Sharp enough, then less sharp until this device keeps up. */
-      let scale = 1, slow = 0, counted = 0, first = true, last = 0, story = -1;
+      const quality = sharpness();
+      let paces: number[] = [], first = true, last = 0, story = -1;
       const size = () => {
         const { clientWidth: w, clientHeight: h } = box, most = small ? 620_000 : 1_250_000;
-        const ratio = Math.min(window.devicePixelRatio || 1, 1.75, Math.sqrt(most / (w * h))) * scale;
+        const ratio = Math.min(window.devicePixelRatio || 1, 1.75, Math.sqrt(most / (w * h))) * quality.scale;
         sea.resize(Math.max(2, Math.round(w * ratio)), Math.max(2, Math.round(h * ratio)));
       };
       const covers = [...root.querySelectorAll<HTMLElement>('[data-covers]')];
@@ -62,19 +62,20 @@ export function SeaBackdrop() {
         const passed = Math.min(200, now - last);
         last = now;
         const height = box.clientHeight;
-        if (covers.some((part) => { const { top, bottom } = part.getBoundingClientRect(); return top <= 0 && bottom >= height; })) { counted = 0; slow = 0; return; }
+        if (covers.some((part) => { const { top, bottom } = part.getBoundingClientRect(); return top <= 0 && bottom >= height; })) { paces = []; return; }
         const goal = storyAt(root, height);
         // After a jump (a link of the menu), the sea is already there.
         story = story < 0 || Math.abs(goal - story) > 0.3 ? goal : story + (goal - story) * (1 - Math.exp(-passed / 260));
         sea.draw(now / 1000 + 20, story);
         if (first) { first = false; setAlive(true); return; }
-        slow += passed;
-        if (++counted < 24) return;
-        const mean = slow / counted;
-        counted = 0;
-        slow = 0;
-        if (mean > 95 && scale < 0.5) { stop(); sea.stop(); still(); return; }
-        if (mean > 27 && scale > 0.42) { scale = Math.max(0.42, scale * (mean > 45 ? 0.7 : 0.86)); size(); }
+        if (document.hidden || paces.push(passed) < 24) return;
+        // The middle one: a single hiccup does not count.
+        const pace = paces.sort((a, b) => a - b)[12], before = quality.scale;
+        paces = [];
+        if (quality.next(pace)) { stop(); sea.stop(); still(); } else if (quality.scale !== before) {
+          size();
+          sea.draw(now / 1000 + 20, story); // a new size empties the canvas
+        }
       };
       box.append(canvas);
       size();
