@@ -8,12 +8,14 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
 import androidx.core.widget.doOnTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.example.flamingoandroid.R
 import com.example.flamingoandroid.data.firebase.FirebaseService
 import com.example.flamingoandroid.data.models.InventoryItem
+import com.example.flamingoandroid.data.repository.PhotoRepository
 import com.example.flamingoandroid.databinding.FragmentInventoryBinding
 import com.example.flamingoandroid.presentation.util.bindInventoryLevel
 import com.example.flamingoandroid.presentation.util.formatMoney
@@ -73,6 +75,10 @@ class InventoryFragment : Fragment() {
         }
 
         viewLifecycleOwner.lifecycleScope.launchWhenStarted {
+            PhotoRepository.photos.collectLatest { renderItems() }
+        }
+
+        viewLifecycleOwner.lifecycleScope.launchWhenStarted {
             viewModel.inventoryItems.collectLatest { items ->
                 currentItems = items
                 renderItems()
@@ -120,7 +126,9 @@ class InventoryFragment : Fragment() {
         val buyPrice = item.buyPrice.takeIf { it > 0 } ?: item.unitPrice
         val sellPrice = item.sellPrice.takeIf { it > 0 } ?: item.unitPrice
 
-        avatar.text = initials(item.name, "I")
+        val photo = PhotoRepository.photos.value[PhotoRepository.stockKey(item.id)]
+        avatar.text = if (photo == null) initials(item.name, "I") else ""
+        if (photo != null) avatar.background = RoundedBitmapDrawableFactory.create(resources, photo).apply { isCircular = true }
         nameView.text = item.name.ifBlank { "Produit" }
         categoryView.text = item.category.ifBlank { "Catégorie" }
         statusView.bindInventoryLevel(requireContext(), quantity, minStock)

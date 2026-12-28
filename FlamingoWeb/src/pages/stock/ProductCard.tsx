@@ -13,6 +13,7 @@ const TONES = { ok: 'bg-success', low: 'bg-warning', critical: 'bg-error' };
 
 interface ProductCardProps {
   product: Product;
+  photo?: string;
   /** Where several categories are mixed. */
   showCategory: boolean;
   onMove: (by: number) => void;
@@ -23,7 +24,7 @@ interface ProductCardProps {
 }
 
 export const ProductCard = forwardRef<HTMLLIElement, ProductCardProps>(function ProductCard(
-  { product, showCategory, onMove, onSell, onEdit, onDelete }, ref,
+  { product, photo, showCategory, onMove, onSell, onEdit, onDelete }, ref,
 ) {
   const { left, minimum } = stockLevel(product);
   const state = stockState(product);
@@ -41,7 +42,8 @@ export const ProductCard = forwardRef<HTMLLIElement, ProductCardProps>(function 
       className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-4"
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
+        {photo && <img src={photo} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />}
+        <div className="min-w-0 flex-1">
           <h3 className="break-words font-heading text-lg font-semibold leading-snug">{name}</h3>
           <p className="text-sm text-muted-foreground">
             {showCategory && `${categoryOf(product)}, `}{product.sellPrice ? dtText(product.sellPrice) : 'pas en vente'}

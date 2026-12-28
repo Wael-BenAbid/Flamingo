@@ -296,6 +296,26 @@ await no('serveur change les liens', commit(waiter.token, set('stock_links/menu'
 await no('liens sans date', commit(manager.token, set('stock_links/menu', { links: {}, rest: {} })));
 await no('autre document de liens', commit(manager.token, set('stock_links/x', linked)));
 
+// ── Menu: most items have no description ──
+await yes('admin crée un article', commit(admin.token, set('menu_items/m1', { name: 'Loup', category_id: 'c1', price: 48, is_available: true })));
+await yes('responsable change le prix', commit(manager.token, update('menu_items/m1', { price: 50, updatedAt: now })));
+await yes('responsable crée un article', commit(manager.token, set('menu_items/m2', { name: 'Thé', category_id: 'c1', price: 6, available: true, createdAt: now })));
+await no('prix négatif', commit(manager.token, update('menu_items/m1', { price: -1 })));
+await no('description qui n est pas un texte', commit(manager.token, update('menu_items/m1', { description: 5 })));
+await no('serveur change le prix', commit(waiter.token, update('menu_items/m1', { price: 1 })));
+await yes('responsable crée une catégorie', commit(manager.token, set('menu_categories/c1', { name: 'Plats', display_order: 1 })));
+await no('catégorie sans nom', commit(manager.token, set('menu_categories/c2', { name: '' })));
+
+// ── Photos ──
+const photo = { data: 'data:image/jpeg;base64,AAAA', updatedAt: NOW };
+await yes('responsable met une photo', commit(manager.token, set('photos/menu_m1', photo)));
+await yes('grande photo', commit(manager.token, set('photos/menu_m2', { ...photo, data: `data:image/jpeg;base64,${'A'.repeat(90_000)}` })));
+await yes('serveur voit les photos', get(waiter.token, 'photos/menu_m1'));
+await no('serveur met une photo', commit(waiter.token, set('photos/menu_m1', photo)));
+await no('photo trop lourde', commit(manager.token, set('photos/menu_m1', { ...photo, data: `data:image/jpeg;base64,${'A'.repeat(120_000)}` })));
+await no('autre chose qu une photo', commit(manager.token, set('photos/menu_m1', { ...photo, data: 'data:text/html,x' })));
+await yes('responsable retire une photo', commit(manager.token, remove('photos/menu_m1')));
+
 await wipe();
 console.log(`${checks - failures}/${checks} vérifications des règles conformes.`);
 process.exit(failures ? 1 : 0);

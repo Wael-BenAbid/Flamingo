@@ -6,6 +6,7 @@ import { FormDialog } from '@/components/ui/form-dialog';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { NumberField } from '@/components/ui/number-field';
+import { PhotoField } from '@/components/ui/photo-field';
 import { TextField } from '@/components/ui/text-field';
 import { useAuth } from '@/context/AuthContext';
 import { useFirestore } from '@/hooks/useFirestore';
@@ -14,6 +15,7 @@ import { parseAmount } from '@/lib/amount';
 import { logAudit } from '@/lib/auditLogger';
 import { normalizeKey } from '@/lib/menu';
 import { dtText } from '@/lib/money';
+import { savePhoto, usePhotos } from '@/lib/photos';
 import { categoryOf, moveStock, PRODUCT_CATEGORIES, productName, timesPrice, type Product } from '@/lib/stock';
 
 const typed = (value?: number) => (value ? String(value).replace('.', ',') : '');
@@ -34,6 +36,9 @@ export function ProductDialog({ product, products, startIn, onClose }: {
 }) {
   const { user, role } = useAuth();
   const { create, update } = useFirestore();
+  const saved = usePhotos()('stock', product?.id ?? '') ?? null;
+  /** undefined: left as it is. */
+  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
   // The quantity seen when the window opened: only the difference is written.
   const [before] = useState(product ? stockLevel(product) : { left: 0, minimum: 10 });
   const [name, setName] = useState(product?.name ?? '');
@@ -67,6 +72,7 @@ export function ProductDialog({ product, products, startIn, onClose }: {
     } else {
       id = await create('inventory', { ...values, stockQuantity: count ?? 0 });
     }
+    if (id && photo !== undefined) await savePhoto('stock', id, photo).catch(() => toast.warning("La photo n'a pas été enregistrée", 'Le produit, lui, est bien enregistré. Ouvrez-le pour réessayer.'));
     void logAudit(user, role, product ? 'update-product' : 'create-product', {
       collection: 'inventory', documentId: id, details: { name: values.name, ...(product ? {} : { category }) },
     });
@@ -84,6 +90,7 @@ export function ProductDialog({ product, products, startIn, onClose }: {
               {[...new Set([...PRODUCT_CATEGORIES, category])].map((option) => <option key={option} value={option}>{option}</option>)}
             </NativeSelect>
           </div>
+          <PhotoField value={photo === undefined ? saved : photo} onChange={setPhoto} />
           <div className="space-y-2">
             <div className="grid grid-cols-2 gap-3">
               <NumberField label="Quantité en stock" value={quantity} invalid={tried && count === null} onChange={setQuantity} />

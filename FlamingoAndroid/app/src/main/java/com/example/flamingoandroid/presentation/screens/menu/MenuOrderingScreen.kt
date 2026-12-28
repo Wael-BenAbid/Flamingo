@@ -2,7 +2,9 @@ package com.example.flamingoandroid.presentation.screens.menu
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +69,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,6 +81,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.flamingoandroid.data.models.MenuCategory
 import com.example.flamingoandroid.data.models.MenuItem
 import com.example.flamingoandroid.data.models.OrderCartLine
+import com.example.flamingoandroid.data.repository.PhotoRepository
 import com.example.flamingoandroid.presentation.components.PillTabs
 import com.example.flamingoandroid.presentation.screens.tables.TablesGridScreen
 import com.example.flamingoandroid.presentation.theme.FlamingoColors
@@ -307,6 +312,7 @@ fun TableOrderScreen(
             )
         },
     ) { padding ->
+        val photos by PhotoRepository.photos.collectAsState()
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -368,6 +374,7 @@ fun TableOrderScreen(
                     MenuItemCard(
                         item = item,
                         icon = categoryIcon(section.name),
+                        photo = photos[PhotoRepository.menuKey(item.id)],
                         quantity = cart.firstOrNull { it.item_id == item.id }?.quantity ?: 0,
                         onQuantityChange = { changeQuantity(item.id, it) },
                     )
@@ -434,6 +441,8 @@ private fun QuantityStepper(
 private fun MenuItemCard(
     item: MenuItem,
     icon: ImageVector,
+    /** Shown instead of the icon. */
+    photo: Bitmap?,
     quantity: Int,
     onQuantityChange: (Int) -> Unit,
 ) {
@@ -455,12 +464,22 @@ private fun MenuItemCard(
                     .background(if (available) FlamingoColors.AccentSoft else MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = if (available) FlamingoColors.AccentInk else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(30.dp),
-                )
+                if (photo != null) {
+                    Image(
+                        remember(photo) { photo.asImageBitmap() },
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alpha = if (available) 1f else 0.4f,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = if (available) FlamingoColors.AccentInk else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {

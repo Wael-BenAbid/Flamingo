@@ -129,24 +129,24 @@ service cloud.firestore {
 
     function isValidMenuCategory(data) {
       return data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
-             (data.description == null || data.description is string) &&
-             (data.display_order == null || data.display_order is number) &&
-             (data.order == null || data.order is number) &&
-             (data.available == null || data.available is bool) &&
-             (data.createdAt == null || data.createdAt is timestamp) &&
-             (data.updatedAt == null || data.updatedAt is timestamp);
+             (data.get('description', null) == null || data.description is string) &&
+             (data.get('display_order', null) == null || data.display_order is number) &&
+             (data.get('order', null) == null || data.order is number) &&
+             (data.get('available', null) == null || data.available is bool) &&
+             (data.get('createdAt', null) == null || data.createdAt is timestamp) &&
+             (data.get('updatedAt', null) == null || data.updatedAt is timestamp);
     }
 
     function isValidMenuItem(data) {
       return data.name is string && data.name.size() > 0 && data.name.size() <= 150 &&
-             (data.description == null || data.description is string) &&
+             (data.get('description', null) == null || data.description is string) &&
              (data.price is number && data.price >= 0) &&
-             (data.categoryId == null || isValidId(data.categoryId)) &&
-             (data.category_id == null || isValidId(data.category_id)) &&
-             (data.available == null || data.available is bool) &&
-             (data.is_available == null || data.is_available is bool) &&
-             (data.createdAt == null || data.createdAt is timestamp) &&
-             (data.updatedAt == null || data.updatedAt is timestamp);
+             (data.get('categoryId', null) == null || isValidId(data.categoryId)) &&
+             (data.get('category_id', null) == null || isValidId(data.category_id)) &&
+             (data.get('available', null) == null || data.available is bool) &&
+             (data.get('is_available', null) == null || data.is_available is bool) &&
+             (data.get('createdAt', null) == null || data.createdAt is timestamp) &&
+             (data.get('updatedAt', null) == null || data.updatedAt is timestamp);
     }
 
     // Validator for table_orders created by the Web POS (serveur flow).
@@ -437,6 +437,16 @@ service cloud.firestore {
       allow read: if isManager();
       allow create: if isAdmin() && incoming().amount is number && incoming().amount > 0 &&
                        incoming().createdAt == request.time && incoming().paidByUid == request.auth.uid;
+    }
+
+    // Small photos of the menu and of the stock (menu_{id}, stock_{id}).
+    match /photos/{photoId} {
+      allow read: if isStaff();
+      allow create, update: if isManager() && isValidId(photoId) &&
+                               incoming().keys().hasOnly(['data', 'updatedAt']) &&
+                               incoming().data is string && incoming().data.size() <= 100000 &&
+                               incoming().data.matches('^data:image/jpeg;base64,.*');
+      allow delete: if isManager();
     }
 
     // Which product each menu item takes out of the stock.
