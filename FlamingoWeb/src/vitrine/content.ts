@@ -2,7 +2,8 @@
  * The page clients see (/bienvenue). One document, `public_site/page`, written in
  * Paramètres > Page vitrine; its photos are in `public_photos`.
  */
-export interface Package { name: string; adult: number; child: number; detail: string }
+/** `photo`: one of the photos of the page, when the owner chose one. */
+export interface Package { name: string; adult: number; child: number; detail: string; photo?: string }
 export interface PageContent {
   published: boolean;
   title: string;
