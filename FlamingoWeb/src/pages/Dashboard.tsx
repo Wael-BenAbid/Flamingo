@@ -3,6 +3,7 @@ import { Timestamp, where } from 'firebase/firestore';
 import { AlertList } from '@/components/layout/HeaderMenus';
 import { useAuth } from '../context/AuthContext';
 import { useFirestore } from '../hooks/useFirestore';
+import { useStock } from '@/hooks/useStock';
 import { useToday } from '@/hooks/useToday';
 import { Link } from 'react-router-dom';
 import { buildAlerts, isCritical, type StockItem } from '@/lib/alerts';
@@ -58,17 +59,17 @@ export default function Dashboard() {
   const { user, role } = useAuth();
   const { subscribe } = useFirestore();
   const today = useToday();
-  const [loaded, setLoaded] = useState({ reservations: false, workers: false, inventory: false, orders: false });
+  const [loaded, setLoaded] = useState({ reservations: false, workers: false, orders: false });
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
-  const [inventory, setInventory] = useState<StockItem[]>([]);
+  const { stock } = useStock();
+  const inventory = useMemo<StockItem[]>(() => stock ?? [], [stock]);
   const [areas, setAreas] = useState<Area[]>([]);
   const [dayTableOrders, setDayTableOrders] = useState<DayTableOrder[]>([]);
 
   useEffect(() => {
     const unsubReservations = subscribe<Reservation>('reservations', (data) => { setReservations(data); setLoaded((l) => ({ ...l, reservations: true })); });
     const unsubWorkers = subscribe<Worker>('workers', (data) => { setWorkers(data); setLoaded((l) => ({ ...l, workers: true })); });
-    const unsubInventory = subscribe<StockItem>('inventory', (data) => { setInventory(data); setLoaded((l) => ({ ...l, inventory: true })); });
     const unsubPositions = subscribe<Area>('positions', setAreas);
     const unsubOrders = subscribe<DayTableOrder>(
       'table_orders',
@@ -78,7 +79,6 @@ export default function Dashboard() {
     return () => {
       unsubReservations();
       unsubWorkers();
-      unsubInventory();
       unsubPositions();
       unsubOrders();
     };
@@ -295,7 +295,7 @@ export default function Dashboard() {
           unit={stats.inventoryAlerts === 1 ? 'article' : 'articles'}
           icon={Package}
           tone={stats.inventoryAlerts > 0 ? 'danger' : 'success'}
-          loading={!loaded.inventory}
+          loading={!stock}
           hint={stats.inventoryAlerts > 0 ? 'Sous le seuil minimum' : 'Tout est au-dessus du seuil'}
         />
       </div>

@@ -1,6 +1,7 @@
 package com.example.flamingoandroid.data.models
 
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.Exclude
 
 data class CreatedStaffAccount(
     val uid: String,
@@ -87,6 +88,11 @@ data class InventoryItem(
     val location: String = "",
     val lastUpdated: Timestamp? = null,
     val lastRestocked: Timestamp? = null,
+    /**
+     * Linked to the menu: pieces ordered and still counted in Firestore. The quantities above are then
+     * what is left. Null when the product does not follow the orders. Never stored.
+     */
+    @get:Exclude val ordered: Int? = null,
 )
 
 data class Arrival(

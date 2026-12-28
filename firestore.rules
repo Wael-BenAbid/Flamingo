@@ -439,6 +439,13 @@ service cloud.firestore {
                        incoming().createdAt == request.time && incoming().paidByUid == request.auth.uid;
     }
 
+    // Which product each menu item takes out of the stock.
+    match /stock_links/menu {
+      allow read: if isStaff();
+      allow create, update: if isManager() && incoming().links is map && incoming().links.size() <= 500 &&
+                               incoming().rest is map && incoming().through is timestamp;
+    }
+
     // Sales
     match /sales/{saleId} {
       allow get, list: if isAdmin() || isResponsable();

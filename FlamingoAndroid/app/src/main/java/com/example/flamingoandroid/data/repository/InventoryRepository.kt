@@ -4,6 +4,9 @@ import com.example.flamingoandroid.data.models.InventoryItem
 import com.example.flamingoandroid.data.models.SaleRecord
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
+import com.example.flamingoandroid.util.StockLink
+import com.example.flamingoandroid.util.StockLinks
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -66,13 +69,39 @@ class InventoryRepository {
 
     // ── ONE-SHOT READS ─────────────────────────────────────────────────
 
-    suspend fun getInventoryItems(): List<InventoryItem> = try {
-        db.collection("inventory").get().await().documents
+    /** What is on the shelf: the recorded stock, less what was ordered since. Throws when it cannot be read. */
+    suspend fun getInventoryItems(): List<InventoryItem> {
+        val items = db.collection("inventory").get().await().documents
             .mapNotNull { doc -> doc.toObject(InventoryItem::class.java)?.copy(id = doc.id) }
-    } catch (e: Exception) { emptyList() }
+        val linked = db.document("stock_links/menu").get().await()
+        val links = StockLinks(
+            links = (linked.get("links") as? Map<*, *>).orEmpty().entries.mapNotNull { (item, link) ->
+                val product = (link as? Map<*, *>)?.get("productId") as? String ?: return@mapNotNull null
+                (item as String) to StockLink(product, (link["portions"] as? Number)?.toDouble() ?: 1.0)
+            }.toMap(),
+            rest = (linked.get("rest") as? Map<*, *>).orEmpty().entries.associate { (id, part) -> id as String to ((part as? Number)?.toDouble() ?: 0.0) },
+        )
+        val through = linked.getTimestamp("through")
+        if (through == null || links.links.isEmpty()) return items
+        val ordered = db.collection("table_orders").whereGreaterThanOrEqualTo("created_at", through).get().await().documents
+            .filter { it.getString("status") != "cancelled" }
+            .flatMap { (it.get("items") as? List<*>).orEmpty() }
+            .mapNotNull { it as? Map<*, *> }
+            .mapNotNull { line -> (line["item_id"] as? String)?.let { it to ((line["quantity"] as? Number)?.toInt() ?: 0) } }
+        val taken = links.taken(ordered)
+        return items.map { item ->
+            if (item.id !in links.followed) return@map item
+            val pieces = taken[item.id] ?: 0
+            val left = (stockQty(item) - pieces).coerceAtLeast(0)
+            item.copy(stockQuantity = left, quantity = left, ordered = pieces)
+        }
+    }
 
-    suspend fun getLowStockItems(): List<InventoryItem> =
+    suspend fun getLowStockItems(): List<InventoryItem> = try {
         getInventoryItems().filter { stockQty(it) <= minStk(it) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) { emptyList() }
 
     suspend fun getItemsByCategory(category: String): List<InventoryItem> = try {
         db.collection("inventory").whereEqualTo("category", category).get().await().documents

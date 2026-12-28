@@ -288,6 +288,14 @@ await no('responsable change un achat payé', commit(manager.token, update('purc
 await no('admin supprime un achat payé', commit(admin.token, remove('purchases/p1')));
 await no('admin efface un paiement', commit(admin.token, remove('purchase_payments/pp2')));
 
+// ── Menu linked to the stock ──
+const linked = { links: { 'm-1': { productId: 'x1', portions: 1 } }, rest: {}, through: now };
+await yes('responsable relie le menu au stock', commit(manager.token, set('stock_links/menu', linked)));
+await yes('serveur lit les liens', get(waiter.token, 'stock_links/menu'));
+await no('serveur change les liens', commit(waiter.token, set('stock_links/menu', linked)));
+await no('liens sans date', commit(manager.token, set('stock_links/menu', { links: {}, rest: {} })));
+await no('autre document de liens', commit(manager.token, set('stock_links/x', linked)));
+
 await wipe();
 console.log(`${checks - failures}/${checks} vérifications des règles conformes.`);
 process.exit(failures ? 1 : 0);

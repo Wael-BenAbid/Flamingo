@@ -28,6 +28,7 @@ const ACTIONS: Record<string, [AuditKind, string]> = {
   'update-product': ['update', 'Produit modifié'],
   'delete-product': ['delete', 'Produit supprimé'],
   'sale-stock': ['other', 'Vente enregistrée'],
+  'link-stock': ['update', 'Stock relié au menu'],
   'create-ingredient': ['create', 'Ingrédient ajouté'],
   'update-ingredient': ['update', 'Ingrédient modifié'],
   'delete-ingredient': ['delete', 'Ingrédient supprimé'],
