@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ImagePlus, Loader2, Trash2 } from 'lucide-react';
-import { PhotoError, shrinkPhoto } from '@/lib/photos';
+import { shrinkPhoto } from '@/lib/photos';
+import { PictureError } from '@/lib/picture';
 import { Button } from './button';
 
 /** Choose, replace or take away a photo. It is only sent when the form is saved. */
@@ -16,7 +17,7 @@ export function PhotoField({ value, onChange }: { value: string | null; onChange
     try {
       onChange(await shrinkPhoto(file));
     } catch (error) {
-      setProblem(error instanceof PhotoError ? error.message : "La photo n'a pas pu être préparée.");
+      setProblem(error instanceof PictureError ? error.message : "La photo n'a pas pu être préparée.");
     } finally {
       setReading(false);
     }

@@ -26,7 +26,7 @@ const shadow = (offsets, alpha) => `${offsets} rgb(var(--shadow) / ${alpha})`;
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: 'class',
-  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}', './shared/**/*.{js,ts,jsx,tsx}'],
+  content: ['./index.html', './bienvenue.html', './src/**/*.{js,ts,jsx,tsx}', './shared/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {

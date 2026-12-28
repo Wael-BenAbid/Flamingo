@@ -449,6 +449,24 @@ service cloud.firestore {
       allow delete: if isManager();
     }
 
+    // The page for clients. Anyone reads it once the administrator publishes it.
+    match /public_site/page {
+      allow read: if resource.data.published == true || isAdmin();
+      allow create, update: if isAdmin() && incoming().published is bool &&
+                               incoming().title is string && incoming().title.size() <= 100 &&
+                               incoming().packages is list && incoming().packages.size() <= 12 &&
+                               incoming().photos is list && incoming().photos.size() <= 9;
+    }
+    match /public_photos/{photoId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(photoId) &&
+                               incoming().keys().hasOnly(['data', 'updatedAt']) &&
+                               incoming().data is string && incoming().data.size() <= 300000 &&
+                               incoming().data.matches('^data:image/jpeg;base64,.*');
+      allow delete: if isAdmin();
+    }
+
     // Which product each menu item takes out of the stock.
     match /stock_links/menu {
       allow read: if isStaff();

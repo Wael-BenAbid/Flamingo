@@ -36,6 +36,7 @@ const ACTIONS: Record<string, [AuditKind, string]> = {
   'create-purchase': ['create', 'Achat enregistré'],
   'update-purchase': ['update', 'Achat modifié'],
   'pay-purchases': ['other', 'Achats payés'],
+  'update-showcase': ['update', 'Page vitrine modifiée'],
   'create-worker': ['create', 'Travailleur ajouté'],
   'update-worker': ['update', 'Travailleur modifié'],
   'delete-worker': ['delete', 'Travailleur supprimé'],
@@ -61,6 +62,7 @@ const SECTIONS: Record<string, string> = {
   penalties: 'Salaires',
   payments: 'Salaires',
   daily_charges: 'Charges',
+  public_site: 'Page vitrine',
   access_requests: 'Accès',
   blocked_users: 'Accès',
 };

@@ -14,6 +14,8 @@ export default defineConfig({
     target: ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14'],
     cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari14'],
     rollupOptions: {
+      // The staff's site, and the page for clients, which loads none of it.
+      input: ['index.html', 'bienvenue.html'].map((page) => fileURLToPath(new URL(page, import.meta.url))),
       output: {
         // Long-lived vendor chunks: a new deploy of the app code doesn't make
         // staff re-download React or Firebase.
