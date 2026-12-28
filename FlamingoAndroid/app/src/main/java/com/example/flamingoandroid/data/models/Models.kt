@@ -132,6 +132,8 @@ data class DailyReport(
     val netProfit: Double = 0.0,
     val totalDailyCharges: Double = 0.0,
     val dayCharges: List<DailyCharge> = emptyList(),
+    /** Shopping of the day; counted in [totalExpenses]. */
+    val shopping: List<com.example.flamingoandroid.util.ShopTotal> = emptyList(),
     val notes: String = "",
     val createdBy: String = "",
     val createdAt: Timestamp? = null,

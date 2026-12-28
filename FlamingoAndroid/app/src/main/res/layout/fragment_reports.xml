@@ -180,7 +180,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Achats produits"
+                            android:text="Coût des produits vendus"
                             android:textColor="@color/text_primary"
                             android:textSize="15sp" />
 
@@ -193,6 +193,12 @@
                             android:textSize="15sp"
                             android:textStyle="bold" />
                     </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/llReportShopping"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
 
                     <LinearLayout
                         android:layout_width="match_parent"

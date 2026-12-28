@@ -3,7 +3,9 @@ package com.example.flamingoandroid.data.firebase
 import com.example.flamingoandroid.util.Attendance
 import com.example.flamingoandroid.util.MonthFinance
 import com.example.flamingoandroid.util.SalaryMovement
+import com.example.flamingoandroid.data.repository.PantryRepository
 import com.example.flamingoandroid.util.DailyRevenue
+import com.example.flamingoandroid.util.Pantry
 import com.example.flamingoandroid.data.models.*
 import com.example.flamingoandroid.data.repository.Access
 import com.example.flamingoandroid.data.repository.AccessRepository
@@ -885,7 +887,9 @@ class FirebaseService {
         val totalWorkerAdvances = advances.sumOf { it.amount }
         val totalWorkerPayments = payments.sumOf { it.amount }
         val totalDailyCharges   = dailyCharges.sumOf { it.montant }
-        val totalExpenses       = totalProductCost + totalWorkerAdvances + totalWorkerPayments
+        // Counted on the day of the shopping; paying the account later is not a second expense.
+        val purchases           = PantryRepository(this).purchasesOf(date)
+        val totalExpenses       = totalProductCost + totalWorkerAdvances + totalWorkerPayments + Pantry.sum(purchases.map { it.paid })
         val netProfit           = totalRevenue - totalExpenses - totalDailyCharges
         val totalClients        = confirmedReservations.sumOf { it.adults + it.children }
         val totalProductUnitsSold = sales.sumOf { it.quantity }
@@ -904,6 +908,7 @@ class FirebaseService {
             totalWorkerAdvances   = totalWorkerAdvances,
             totalWorkerPayments   = totalWorkerPayments,
             totalProductCost      = totalProductCost,
+            shopping              = Pantry.byShop(purchases),
             activeWorkers         = workers.count { it.isActive },
             totalDepartures       = 0,
             totalOccupiedRooms    = confirmedReservations.size,

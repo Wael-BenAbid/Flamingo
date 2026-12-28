@@ -3,6 +3,8 @@ package com.example.flamingoandroid.printing
 import com.example.flamingoandroid.data.models.DailyReport
 import com.example.flamingoandroid.data.models.TableOrder
 import com.example.flamingoandroid.data.models.TableOrderItem
+import com.example.flamingoandroid.util.Shop
+import com.example.flamingoandroid.util.ShopTotal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -68,9 +70,12 @@ class TicketTest {
         val ticket = text(Tickets.dailyReport(DailyReport(
             totalRevenue = 254.0, totalProductCost = 40.0, totalWorkerAdvances = 30.0,
             totalWorkerPayments = 20.0, totalDailyCharges = 14.0, netProfit = 150.0,
+            shopping = listOf(ShopTotal(Shop.HOUT, 62.5, emptyList())),
         ), "Mercredi 16 décembre 2026"), PaperWidth.MM80)
         assertTrue(ticket.contains("254,00 DT"))
         assertTrue(ticket.contains("150,00 DT"))
+        assertTrue(ticket.contains("Achats Hout"))
+        assertTrue(ticket.contains("62,50 DT"))
     }
 
     @Test
