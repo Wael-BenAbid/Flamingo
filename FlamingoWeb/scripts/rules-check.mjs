@@ -316,6 +316,22 @@ await no('photo trop lourde', commit(manager.token, set('photos/menu_m1', { ...p
 await no('autre chose qu une photo', commit(manager.token, set('photos/menu_m1', { ...photo, data: 'data:text/html,x' })));
 await yes('responsable retire une photo', commit(manager.token, remove('photos/menu_m1')));
 
+// ── Page for clients ──
+const showcase = { published: false, title: 'Flamingo', packages: [], photos: [] };
+await yes('admin lit la page avant sa création', get(admin.token, 'public_site/page'));
+await yes('admin prépare la page', commit(admin.token, set('public_site/page', showcase)));
+await no('un client lit la page cachée', get(null, 'public_site/page'));
+await yes('admin relit la page cachée', get(admin.token, 'public_site/page'));
+await no('responsable change la page', commit(manager.token, set('public_site/page', { ...showcase, published: true })));
+await no('un client change la page', commit(null, set('public_site/page', { ...showcase, published: true })));
+await yes('admin publie la page', commit(admin.token, set('public_site/page', { ...showcase, published: true })));
+await yes('un client lit la page publiée', get(null, 'public_site/page'));
+await yes('admin ajoute une photo du club', commit(admin.token, set('public_photos/a', photo)));
+await yes('un client voit la photo', get(null, 'public_photos/a'));
+await no('un client ajoute une photo', commit(null, set('public_photos/b', photo)));
+await no('un client lit le menu interne', get(null, 'menu_items'));
+await no('un client lit les réservations', get(null, 'reservations'));
+
 await wipe();
 console.log(`${checks - failures}/${checks} vérifications des règles conformes.`);
 process.exit(failures ? 1 : 0);

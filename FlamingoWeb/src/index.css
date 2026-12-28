@@ -144,6 +144,13 @@
   .glint { background: linear-gradient(90deg, transparent, rgb(255 236 190 / 0.9), transparent); }
   .sky-night .glint { background: linear-gradient(90deg, transparent, rgb(214 228 247 / 0.6), transparent); }
 
+  /* The boat of the page for clients. Still, it waits near the beach. */
+  .crossing { left: 62%; }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-motion='on'] .crossing { animation: crossing 46s linear infinite; animation-delay: -14s; }
+  }
+  @keyframes crossing { from { left: -14%; } to { left: 104%; } }
+
   .wave { position: absolute; bottom: 0; left: 0; width: 200%; animation: drift linear infinite; will-change: transform; }
 
   .stars {
