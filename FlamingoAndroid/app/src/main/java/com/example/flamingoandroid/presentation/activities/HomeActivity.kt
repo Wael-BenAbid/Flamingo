@@ -15,12 +15,12 @@ import com.example.flamingoandroid.data.firebase.FirebaseService
 import com.example.flamingoandroid.databinding.ActivityHomeBinding
 import com.example.flamingoandroid.presentation.fragments.DashboardFragment
 import com.example.flamingoandroid.presentation.fragments.DailyCheckFragment
-import com.example.flamingoandroid.presentation.fragments.InventoryFragment
 import com.example.flamingoandroid.presentation.fragments.DailyOrdersFragment
 import com.example.flamingoandroid.presentation.fragments.KitchenOrdersFragment
 import com.example.flamingoandroid.presentation.fragments.ReportsFragment
 import com.example.flamingoandroid.presentation.fragments.ReservationsFragment
 import com.example.flamingoandroid.presentation.fragments.SettingsFragment
+import com.example.flamingoandroid.presentation.fragments.StockFragment
 import com.example.flamingoandroid.presentation.fragments.WorkersFragment
 import com.example.flamingoandroid.presentation.activities.TableOrderingActivity
 import com.example.flamingoandroid.presentation.access.StaffAccess
@@ -184,7 +184,7 @@ class HomeActivity : AppCompatActivity() {
             AdminSection.RESERVATIONS -> ReservationsFragment()
             AdminSection.DAILY_CHECK -> DailyCheckFragment()
             AdminSection.WORKERS -> WorkersFragment()
-            AdminSection.INVENTORY -> InventoryFragment()
+            AdminSection.INVENTORY -> StockFragment()
             AdminSection.REPORTS -> ReportsFragment()
             AdminSection.DAILY_ORDERS -> DailyOrdersFragment()
             AdminSection.SETTINGS -> SettingsFragment()

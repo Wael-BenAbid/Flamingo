@@ -25,6 +25,8 @@ import com.example.flamingoandroid.presentation.access.StaffAccess
 import com.example.flamingoandroid.presentation.util.formatMoney
 import com.example.flamingoandroid.printing.TicketPrinter
 import com.example.flamingoandroid.printing.Tickets
+import com.example.flamingoandroid.util.Pantry
+import com.example.flamingoandroid.util.ShopTotal
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -480,6 +482,7 @@ ${row("Clients", summary.totalClients.toString())}
 <div class="section-header">RÉSUMÉ FINANCIER</div>
 ${row("Revenus tables payées", dt(summary.totalRevenue))}
 ${row("Coût produits vendus", dt(summary.totalProductCost), rColor="#c83232")}
+${summary.shopping.joinToString("") { row("Achats ${it.shop.label} (${it.items.joinToString { i -> "${i.name} ${Pantry.quantityText(i.quantity, i.unit)}" }})", dt(it.paid), rColor="#c83232") }}
 ${row("Avances travailleurs", dt(summary.totalWorkerAdvances), rColor="#c83232")}
 ${row("Paiements travailleurs", dt(summary.totalWorkerPayments), rColor="#c83232")}
 ${if (summary.totalDailyCharges > 0) row("Charges du jour", "− ${dt(summary.totalDailyCharges)}", rColor="#b91c1c") else ""}
@@ -597,6 +600,7 @@ $detailHtml
 
         binding.tvReportRevenue.text = formatMoney(report.totalRevenue)
         binding.tvReportProductCost.text = minus(report.totalProductCost)
+        showShopping(report.shopping)
         binding.tvReportAdvances.text = minus(report.totalWorkerAdvances)
         binding.tvReportPayments.text = minus(report.totalWorkerPayments)
         binding.tvReportCharges.text = minus(report.totalDailyCharges)
@@ -609,6 +613,39 @@ $detailHtml
 
         binding.tvNoCharges.visibility = if (report.dayCharges.isEmpty()) View.VISIBLE else View.GONE
         populateChargesList(report.dayCharges)
+    }
+
+    /** One line for each shop, with what was bought there. */
+    private fun showShopping(shopping: List<ShopTotal>) {
+        val ctx = requireContext()
+        val gap = (8 * resources.displayMetrics.density).toInt()
+        binding.llReportShopping.removeAllViews()
+        shopping.forEach { (shop, paid, items) ->
+            val label = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                addView(TextView(ctx).apply {
+                    text = "Achats ${shop.label}"
+                    setTextColor(ctx.getColor(R.color.text_primary))
+                    textSize = 15f
+                })
+                addView(TextView(ctx).apply {
+                    text = items.joinToString { "${it.name} ${Pantry.quantityText(it.quantity, it.unit)}" }
+                    setTextColor(ctx.getColor(R.color.text_secondary))
+                    textSize = 13f
+                })
+            }
+            binding.llReportShopping.addView(LinearLayout(ctx).apply {
+                setPadding(0, gap, 0, gap)
+                addView(label)
+                addView(TextView(ctx).apply {
+                    text = "− ${formatMoney(paid)}"
+                    setTextColor(ctx.getColor(R.color.text_primary))
+                    textSize = 15f
+                    setTypeface(typeface, Typeface.BOLD)
+                })
+            })
+        }
     }
 
     private fun populateChargesList(charges: List<DailyCharge>) {

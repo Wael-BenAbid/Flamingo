@@ -159,6 +159,7 @@ object Tickets {
         add(TicketLine.Separator)
         add(TicketLine.Row("Revenus", dt(report.totalRevenue), bold = true))
         add(TicketLine.Row("Achats produits", "- ${dt(report.totalProductCost)}"))
+        report.shopping.forEach { add(TicketLine.Row("Achats ${it.shop.label}", "- ${dt(it.paid)}")) }
         add(TicketLine.Row("Avances", "- ${dt(report.totalWorkerAdvances)}"))
         add(TicketLine.Row("Salaires payes", "- ${dt(report.totalWorkerPayments)}"))
         add(TicketLine.Row("Charges du jour", "- ${dt(report.totalDailyCharges)}"))
