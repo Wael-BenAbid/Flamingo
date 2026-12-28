@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, onSnapshot, query, where, type DocumentData } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { useFirestore } from '@/hooks/useFirestore';
+import { useStock } from '@/hooks/useStock';
 import { useToday } from '@/hooks/useToday';
 import { watchRequests, type AccessRequest } from '@/lib/access';
 import { buildAlerts, isCritical, type AlertSources, type StaffAlert } from '@/lib/alerts';
@@ -19,12 +20,14 @@ export function useAlerts(enabled: boolean): StaffAlert[] {
   const { subscribe } = useFirestore();
   const [sources, setSources] = useState<AlertSources>({});
   const today = useToday();
+  const { stock } = useStock(enabled);
+
+  useEffect(() => { if (stock) setSources((all) => ({ ...all, inventory: stock })); }, [stock]);
 
   useEffect(() => {
     if (!enabled) return;
     const keep = <K extends keyof AlertSources>(key: K) => (value: AlertSources[K]) => setSources((all) => ({ ...all, [key]: value }));
     const stops = [
-      subscribe<NonNullable<AlertSources['inventory']>[number]>('inventory', keep('inventory')),
       subscribe<NonNullable<AlertSources['workers']>[number]>('workers', keep('workers')),
       subscribe<NonNullable<AlertSources['reservations']>[number]>('reservations', keep('reservations'), [where('date', '==', today)]),
     ];

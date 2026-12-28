@@ -1,6 +1,6 @@
 import { increment } from 'firebase/firestore';
 import { describe, expect, it, vi } from 'vitest';
-import { moveStock, stockState, stockValue, timesPrice } from './stock';
+import { moveStock, stockState, stockValue, timesPrice, withOrders } from './stock';
 
 vi.unmock('firebase/firestore');
 
@@ -21,6 +21,18 @@ describe('stock', () => {
   it('keeps the older field of the phones in step', () => {
     expect(moveStock({ id: 'a', stockQuantity: 2, quantity: 20 }, -2)).toMatchObject({ quantity: 0 });
     expect(moveStock({ id: 'a', quantity: 5 }, 1)).toEqual({ stockQuantity: 6, quantity: 6 });
+  });
+
+  it('deducts the orders, and still writes the quantity the person sees', () => {
+    const by = (n: number, change: ReturnType<typeof moveStock>) => increment(n).isEqual(change.stockQuantity as ReturnType<typeof increment>);
+    const coke = withOrders({ id: 'a', stockQuantity: 10, quantity: 10 }, 3);
+    expect(coke.stockQuantity).toBe(7);
+    expect(by(24, moveStock(coke, 24))).toBe(true);
+    expect(moveStock(coke, 24).quantity).toBe(34);
+    // 5 ordered while only 2 were recorded: 24 arrive, 24 must be shown.
+    const short = withOrders({ id: 'a', stockQuantity: 2 }, 5);
+    expect(short.stockQuantity).toBe(0);
+    expect(by(27, moveStock(short, 24))).toBe(true);
   });
 
   it('adds up money without rounding noise', () => {

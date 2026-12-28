@@ -136,6 +136,7 @@ async function seed() {
     ['m-citronnade', 'Citronnade', 'c-boissons', 7],
     ['m-the', 'Thé aux pignons', 'c-boissons', 6],
     ['m-eau', 'Eau minérale 1L', 'c-boissons', 3],
+    ['m-glace', 'Glace vanille', 'c-desserts', 6],
   ];
   for (const [id, name, category_id, price] of menu) {
     await db.doc(`menu_items/${id}`).set({ name, category_id, price, is_available: id !== 'm-dorade' });

@@ -7,7 +7,18 @@ export interface Product extends StockItem {
   category?: string;
   buyPrice?: number;
   sellPrice?: number;
+  /** Linked to the menu: pieces ordered and not yet out of `stored`. `stockQuantity` is then what is left. */
+  ordered?: number;
+  stored?: Pick<StockItem, 'stockQuantity' | 'quantity'>;
 }
+
+/** The product as it is on the shelf, orders deducted. */
+export const withOrders = <T extends Product>(product: T, ordered: number): T => ({
+  ...product,
+  ordered,
+  stored: { stockQuantity: product.stockQuantity, quantity: product.quantity },
+  stockQuantity: Math.max(0, stockLevel(product).left - ordered),
+});
 
 /** The same list as on the phones. */
 export const PRODUCT_CATEGORIES = ['Boissons', 'Nourriture', 'Glaces', 'Produits nettoyage', 'Autres'];
@@ -26,11 +37,14 @@ export function stockState(product: StockItem): 'ok' | 'low' | 'critical' {
  * difference is written, not the result. A phone reads the older field `quantity` when the
  * stock is at 0: where it exists it follows, or the phone would show a product that is gone.
  */
-export function moveStock(product: StockItem, by: number) {
-  const next = Math.max(0, stockLevel(product).left + by);
+export function moveStock(product: Product, by: number) {
+  const stored = product.stored ?? product;
+  const before = stockLevel({ id: product.id, ...stored }).left;
+  // More was ordered than recorded: the new quantity must be the one the person sees.
+  const next = Math.max(0, stockLevel(product).left + by) + (product.ordered ?? 0);
   return {
-    stockQuantity: product.stockQuantity === undefined ? next : increment(by),
-    ...(product.quantity === undefined ? {} : { quantity: next }),
+    stockQuantity: stored.stockQuantity === undefined ? next : increment(product.ordered === undefined ? by : next - before),
+    ...(stored.quantity === undefined ? {} : { quantity: next }),
   };
 }
 

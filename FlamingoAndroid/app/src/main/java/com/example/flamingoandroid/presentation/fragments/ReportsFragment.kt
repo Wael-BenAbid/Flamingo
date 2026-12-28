@@ -20,6 +20,7 @@ import com.example.flamingoandroid.R
 import com.example.flamingoandroid.data.firebase.FirebaseService
 import com.example.flamingoandroid.data.models.DailyCharge
 import com.example.flamingoandroid.data.models.DailyReport
+import com.example.flamingoandroid.data.repository.InventoryRepository
 import com.example.flamingoandroid.databinding.FragmentReportsBinding
 import com.example.flamingoandroid.presentation.access.StaffAccess
 import com.example.flamingoandroid.presentation.util.formatMoney
@@ -516,8 +517,10 @@ $chargesHtml
 
         val inventory = db.collection("inventory").get().await().documents
         val sales     = db.collection("sales").whereEqualTo("date", dateIso).get().await().documents
+        val left      = InventoryRepository().getInventoryItems().associateBy { it.id } // orders deducted
         val getQty = { doc: com.google.firebase.firestore.DocumentSnapshot ->
-            (doc.getLong("stockQuantity") ?: doc.getLong("quantity") ?: 0L).toInt()
+            left[doc.id]?.ordered?.let { left.getValue(doc.id).stockQuantity }
+                ?: (doc.getLong("stockQuantity") ?: doc.getLong("quantity") ?: 0L).toInt()
         }
         val getMin = { doc: com.google.firebase.firestore.DocumentSnapshot ->
             (doc.getLong("minStock") ?: doc.getLong("minimumStock") ?: 0L).toInt()

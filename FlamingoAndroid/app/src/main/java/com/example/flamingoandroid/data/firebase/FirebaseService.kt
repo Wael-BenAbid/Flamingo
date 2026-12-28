@@ -761,10 +761,14 @@ class FirebaseService {
             updatedAt = Timestamp.now()
         )
 
-        val docRef = db.collection("sales").add(record).await()
-        db.collection("inventory").document(product.id)
-            .update("stockQuantity", (product.stockQuantity - qty).coerceAtLeast(0))
-            .await()
+        // The sale and the stock go together. Both quantity fields: at 0, this app reads the older one.
+        val shown = if (product.stockQuantity > 0) product.stockQuantity else product.quantity
+        val stored = (shown - qty).coerceAtLeast(0) + (product.ordered ?: 0)
+        val docRef = db.collection("sales").document()
+        db.batch()
+            .set(docRef, record)
+            .update(db.collection("inventory").document(product.id), mapOf("stockQuantity" to stored, "quantity" to stored))
+            .commit().await()
         Result.success(docRef.id)
     } catch (e: Exception) {
         Result.failure(e)

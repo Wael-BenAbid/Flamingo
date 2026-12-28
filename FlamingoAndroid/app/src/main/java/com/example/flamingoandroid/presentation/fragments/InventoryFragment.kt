@@ -124,18 +124,19 @@ class InventoryFragment : Fragment() {
         nameView.text = item.name.ifBlank { "Produit" }
         categoryView.text = item.category.ifBlank { "Catégorie" }
         statusView.bindInventoryLevel(requireContext(), quantity, minStock)
-        pricesView.text = "Achat ${formatMoney(buyPrice)} • Vente ${formatMoney(sellPrice)}"
+        val follows = item.ordered?.let { if (it > 0) "\nSuit les commandes : $it en moins aujourd'hui" else "\nSuit les commandes" }.orEmpty()
+        pricesView.text = "Achat ${formatMoney(buyPrice)} • Vente ${formatMoney(sellPrice)}$follows"
 
         plusButton.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
-                firebaseService.updateInventoryQuantity(item.id, quantity + 1)
+                firebaseService.updateInventoryQuantity(item.id, quantity + 1 + (item.ordered ?: 0))
                 viewModel.loadInventory()
             }
         }
 
         minusButton.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
-                firebaseService.updateInventoryQuantity(item.id, (quantity - 1).coerceAtLeast(0))
+                firebaseService.updateInventoryQuantity(item.id, (quantity - 1).coerceAtLeast(0) + (item.ordered ?: 0))
                 viewModel.loadInventory()
             }
         }

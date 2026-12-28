@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { collection, doc, Timestamp, writeBatch } from 'firebase/firestore';
 import { AnimatePresence } from 'motion/react';
 import {
-  Boxes, CloudOff, CupSoda, IceCream, Package, PackageCheck, Plus, Search, ShoppingBasket, SprayCan, UtensilsCrossed, Wallet,
+  Boxes, CloudOff, CupSoda, IceCream, Link2, Package, PackageCheck, Plus, Search, ShoppingBasket, SprayCan, UtensilsCrossed, Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import { SectionNav } from '@/components/ui/section-nav';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/AuthContext';
 import { useFirestore } from '@/hooks/useFirestore';
+import { useStock } from '@/hooks/useStock';
 import { isCritical } from '@/lib/alerts';
 import { logAudit } from '@/lib/auditLogger';
 import { db } from '@/lib/firebase';
@@ -22,6 +23,7 @@ import { dtText } from '@/lib/money';
 import { categoryOf, moveStock, PRODUCT_CATEGORIES, productName, stockValue, timesPrice, type Product } from '@/lib/stock';
 import { plural } from '@/lib/utils';
 import { USER_ROLES } from '../../shared/constants';
+import { LinksDialog } from './stock/LinksDialog';
 import { ProductCard } from './stock/ProductCard';
 import { ProductDialog, SaleDialog } from './stock/StockDialogs';
 
@@ -37,18 +39,17 @@ const wholeDt = (value: number) => Math.round(value).toLocaleString('fr-FR');
 
 /** What is left, and what has to be bought. Open to the administrator and the manager; deleting is for the administrator. */
 export default function Inventory({ tabs }: { tabs?: ReactNode }) {
-  const { update, subscribe, remove } = useFirestore();
+  const { update, remove } = useFirestore();
   const { role, user } = useAuth();
-  const [products, setProducts] = useState<Product[] | null>(null);
-  const [unreadable, setUnreadable] = useState(false);
+  const { stock, links, unreadable, saveLinks } = useStock();
+  const products = useMemo(() => (stock ? [...stock].sort(inOrder) : null), [stock]);
+  const [linking, setLinking] = useState(false);
   const [view, setView] = useState<string>(ALL);
   // A product bought again keeps its place in « À racheter » until the view changes: the next tap must not reach its neighbour.
   const [kept, setKept] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
   const [selling, setSelling] = useState<string | null>(null);
-
-  useEffect(() => subscribe<Product>('inventory', (data) => setProducts(data.sort(inOrder)), [], () => setUnreadable(true)), [subscribe]);
 
   const groups = useMemo(() => {
     const found = new Map<string, Product[]>(PRODUCT_CATEGORIES.map((name) => [name, []]));
@@ -166,7 +167,18 @@ export default function Inventory({ tabs }: { tabs?: ReactNode }) {
       ) : (
         <div className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8">
           <SectionNav label="Catégories du stock" items={nav} value={current.id} onChange={open} />
-          <Panel title={current.label} description={plural(shown.length, 'produit')} bodyClassName="space-y-4">
+          <Panel
+            title={current.label}
+            description={plural(shown.length, 'produit')}
+            actions={all.length > 0 && <Button variant="outline" onClick={() => setLinking(true)}><Link2 aria-hidden="true" />Relier au menu</Button>}
+            bodyClassName="space-y-4"
+          >
+            {all.length > 0 && Object.keys(links).length === 0 && (
+              <p className="flex items-start gap-3 rounded-2xl bg-info-soft p-4 text-sm text-info-ink">
+                <Link2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Le stock peut baisser tout seul à chaque commande : reliez les boissons et les glaces du menu à leurs produits.</span>
+              </p>
+            )}
             {all.length > 0 && (
               <div className="relative max-w-sm">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -206,6 +218,7 @@ export default function Inventory({ tabs }: { tabs?: ReactNode }) {
           onClose={() => setEditing(null)}
         />
       )}
+      {linking && <LinksDialog products={all} links={links} onSave={saveLinks} onClose={() => setLinking(false)} />}
       {sold && <SaleDialog product={sold} onSell={(quantity) => sell(sold, quantity)} onClose={() => setSelling(null)} />}
     </div>
   );

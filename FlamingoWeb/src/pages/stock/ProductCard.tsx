@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { PencilLine, ShoppingCart, Trash2 } from 'lucide-react';
+import { Link2, PencilLine, ShoppingCart, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { Counter } from '@/components/ui/counter';
@@ -60,6 +60,12 @@ export const ProductCard = forwardRef<HTMLLIElement, ProductCardProps>(function 
           <StatusBadge status={state} size="sm" />
           <span>Seuil d'alerte : {minimum}</span>
         </div>
+        {product.ordered !== undefined && (
+          <p className="flex items-center gap-1.5 text-xs font-medium text-info-ink">
+            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+            {product.ordered > 0 ? `Suit les commandes : ${product.ordered} en moins aujourd'hui` : 'Suit les commandes'}
+          </p>
+        )}
         <Meter share={left / full} mark={minimum / full} tone={TONES[state]} className="h-2" />
       </div>
 
