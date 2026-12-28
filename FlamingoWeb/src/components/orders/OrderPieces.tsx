@@ -65,6 +65,7 @@ export function MenuItemCard({
   available,
   quantity,
   note,
+  photo,
   onChange,
 }: {
   name: string;
@@ -73,6 +74,8 @@ export function MenuItemCard({
   available: boolean;
   quantity: number;
   note?: string;
+  /** Shown instead of the icon of the category. */
+  photo?: string;
   onChange: (delta: number) => void;
 }) {
   const Icon = categoryIcon(category);
@@ -86,12 +89,14 @@ export function MenuItemCard({
     >
       <div
         className={cn(
-          'grid w-[76px] shrink-0 place-items-center rounded-xl',
+          'relative grid w-[76px] shrink-0 place-items-center overflow-hidden rounded-xl',
           available ? 'bg-primary-soft text-primary-ink' : 'bg-muted text-muted-foreground',
         )}
         aria-hidden="true"
       >
-        <Icon className="h-8 w-8" strokeWidth={1.5} />
+        {photo
+          ? <img src={photo} alt="" className={cn('absolute inset-0 h-full w-full object-cover', !available && 'opacity-50 grayscale')} />
+          : <Icon className="h-8 w-8" strokeWidth={1.5} />}
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
         <div className="min-w-0">

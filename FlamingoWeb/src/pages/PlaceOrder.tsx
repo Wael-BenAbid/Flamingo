@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import { useServiceDay } from '@/hooks/useToday';
 import { startOf } from '@/lib/local-day';
 import { categoryResolver, isAvailable, normalizeKey, sortCategories, type MenuCategory, type RawMenuItem } from '@/lib/menu';
+import { usePhotos } from '@/lib/photos';
 import { useAuth } from '../context/AuthContext';
 import { useFirestore } from '../hooks/useFirestore';
 import { db } from '../lib/firebase';
@@ -97,6 +98,7 @@ const sortPositions = (left: PositionCategory, right: PositionCategory) => {
 export default function PlaceOrder() {
   const { subscribe } = useFirestore();
   const { user } = useAuth();
+  const photoOf = usePhotos();
   const day = useServiceDay();
   const [positions, setPositions] = useState<PositionCategory[]>([]);
   const [categories, setCategories] = useState<MenuCategory[]>([]);
@@ -714,6 +716,7 @@ const getTableStatus = (tableLabel: string): "free" | "occupied" | "to-pay" | "r
                           category={section.id === '__uncategorized__' ? item.sourceCategoryLabel : section.name}
                           note={section.id === '__uncategorized__' && item.sourceCategoryLabel ? `Catégorie d'origine : ${item.sourceCategoryLabel}` : undefined}
                           available={item.isAvailable}
+                          photo={photoOf('menu', item.id)}
                           quantity={normalizeNumber(cart[item.id])}
                           onChange={(delta) => updateQuantity(item.id, delta)}
                         />

@@ -10,12 +10,14 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { NumberField } from '@/components/ui/number-field';
 import { EmptyState, Panel, Segmented } from '@/components/ui/page';
 import { SectionNav } from '@/components/ui/section-nav';
+import { PhotoField } from '@/components/ui/photo-field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/context/AuthContext';
 import { useFirestore } from '@/hooks/useFirestore';
 import { parseAmount } from '@/lib/amount';
 import { availability, categoryResolver, isAvailable, normalizeKey, sortCategories, type MenuCategory, type RawMenuItem } from '@/lib/menu';
+import { savePhoto, usePhotos } from '@/lib/photos';
 import { cn, plural } from '@/lib/utils';
 import { USER_ROLES } from '../../../shared/constants';
 
@@ -80,6 +82,9 @@ function ItemDialog({ item, items, categories, startIn, categoryOf, onClose }: {
   onClose: () => void;
 }) {
   const { create, update } = useFirestore();
+  const saved = usePhotos()('menu', item?.id ?? '') ?? null;
+  /** undefined: left as it is. */
+  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
   const [name, setName] = useState(item?.name ?? '');
   const [categoryId, setCategoryId] = useState(item ? categoryOf(item) ?? '' : startIn);
   const [price, setPrice] = useState(item ? String(item.price ?? 0) : '');
@@ -93,8 +98,10 @@ function ItemDialog({ item, items, categories, startIn, categoryOf, onClose }: {
 
   const save = async () => {
     const data = { name: name.trim(), category_id: categoryId, price: amount ?? 0, ...availability(available, item ?? undefined) };
-    if (item) await update<RawMenuItem>('menu_items', item.id, data);
-    else await create('menu_items', data);
+    let id = item?.id;
+    if (id) await update<RawMenuItem>('menu_items', id, data);
+    else id = await create('menu_items', data);
+    if (id && photo !== undefined) await savePhoto('menu', id, photo).catch(() => toast.warning("La photo n'a pas été enregistrée", "L'article, lui, est bien enregistré. Ouvrez-le pour réessayer."));
     toast.success(item ? 'Article enregistré' : 'Article ajouté', data.name);
   };
 
@@ -116,6 +123,7 @@ function ItemDialog({ item, items, categories, startIn, categoryOf, onClose }: {
             </div>
             <NumberField label="Prix" unit="DT" value={price} invalid={tried && amount === null} onChange={setPrice} />
           </div>
+          <PhotoField value={photo === undefined ? saved : photo} onChange={setPhoto} />
           <div className="flex items-center justify-between gap-4 rounded-2xl bg-muted px-4 py-3">
             <Label htmlFor="item-available" className="text-sm font-semibold">Proposé à la commande</Label>
             <Switch id="item-available" checked={available} onCheckedChange={setAvailable} />
@@ -128,6 +136,7 @@ function ItemDialog({ item, items, categories, startIn, categoryOf, onClose }: {
 
 interface ItemCardProps {
   item: RawMenuItem;
+  photo?: string;
   category?: string;
   canEdit: boolean;
   onToggle: (on: boolean) => void;
@@ -135,7 +144,7 @@ interface ItemCardProps {
   onDelete?: () => void;
 }
 
-const ItemCard = forwardRef<HTMLLIElement, ItemCardProps>(function ItemCard({ item, category, canEdit, onToggle, onEdit, onDelete }, ref) {
+const ItemCard = forwardRef<HTMLLIElement, ItemCardProps>(function ItemCard({ item, photo, category, canEdit, onToggle, onEdit, onDelete }, ref) {
   const on = isAvailable(item);
   return (
     <motion.li
@@ -148,7 +157,8 @@ const ItemCard = forwardRef<HTMLLIElement, ItemCardProps>(function ItemCard({ it
       className={cn('flex flex-col justify-between gap-4 rounded-2xl border p-4 transition-colors duration-300', on ? 'border-border bg-card' : 'border-dashed border-border bg-muted/60')}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        {photo && <img src={photo} alt="" className={cn('h-14 w-14 shrink-0 rounded-xl object-cover', !on && 'opacity-50 grayscale')} />}
+        <div className="min-w-0 flex-1">
           <p className={cn('font-heading text-lg font-semibold leading-snug', !on && 'text-muted-foreground')}>{item.name}</p>
           {category && <p className="text-xs text-muted-foreground">{category}</p>}
         </div>
@@ -185,6 +195,7 @@ export function MenuEditor() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<MenuCategory | 'new' | null>(null);
   const [item, setItem] = useState<RawMenuItem | 'new' | null>(null);
+  const photoOf = usePhotos();
   const canDelete = role === USER_ROLES.ADMIN;
   const canEdit = canDelete || role === USER_ROLES.RESPONSABLE;
 
@@ -247,6 +258,7 @@ export function MenuEditor() {
     if (!ok) return;
     try {
       await remove(collection, id);
+      if (collection === 'menu_items' && photoOf('menu', id)) void savePhoto('menu', id, null).catch(() => undefined);
       toast.success(collection === 'menu_items' ? 'Article supprimé' : 'Catégorie supprimée', name);
     } catch {
       notSaved();
@@ -303,6 +315,7 @@ export function MenuEditor() {
                 <ItemCard
                   key={i.id}
                   item={i}
+                  photo={photoOf('menu', i.id)}
                   category={current.id === ALL ? categories.find((c) => c.id === categoryOf(i))?.name ?? 'Sans catégorie' : undefined}
                   canEdit={canEdit}
                   onToggle={(on) => void toggle(i, on)}

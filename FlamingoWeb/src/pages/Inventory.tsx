@@ -20,6 +20,7 @@ import { db } from '@/lib/firebase';
 import { localDay } from '@/lib/local-day';
 import { normalizeKey } from '@/lib/menu';
 import { dtText } from '@/lib/money';
+import { savePhoto, usePhotos } from '@/lib/photos';
 import { categoryOf, moveStock, PRODUCT_CATEGORIES, productName, stockValue, timesPrice, type Product } from '@/lib/stock';
 import { plural } from '@/lib/utils';
 import { USER_ROLES } from '../../shared/constants';
@@ -43,6 +44,7 @@ export default function Inventory({ tabs }: { tabs?: ReactNode }) {
   const { role, user } = useAuth();
   const { stock, links, unreadable, saveLinks } = useStock();
   const products = useMemo(() => (stock ? [...stock].sort(inOrder) : null), [stock]);
+  const photoOf = usePhotos();
   const [linking, setLinking] = useState(false);
   const [view, setView] = useState<string>(ALL);
   // A product bought again keeps its place in « À racheter » until the view changes: the next tap must not reach its neighbour.
@@ -121,6 +123,7 @@ export default function Inventory({ tabs }: { tabs?: ReactNode }) {
     if (!sure) return;
     try {
       await remove('inventory', product.id);
+      if (photoOf('stock', product.id)) void savePhoto('stock', product.id, null).catch(() => undefined);
       void logAudit(user, role, 'delete-product', { collection: 'inventory', documentId: product.id, details: { name } });
       toast.success('Produit supprimé', name);
     } catch {
@@ -196,6 +199,7 @@ export default function Inventory({ tabs }: { tabs?: ReactNode }) {
                     <ProductCard
                       key={product.id}
                       product={product}
+                      photo={photoOf('stock', product.id)}
                       showCategory={!groups.has(current.id)}
                       onMove={(by) => void move(product, by)}
                       onSell={() => setSelling(product.id)}
