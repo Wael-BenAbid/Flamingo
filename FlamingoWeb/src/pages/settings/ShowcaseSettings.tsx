@@ -22,7 +22,7 @@ const PAGE = () => doc(db, 'public_site', 'page');
 const MAX_PHOTOS = 9;
 type Lines = 'steps' | 'included' | 'lunch' | 'extras';
 interface Form extends Omit<PageContent, 'packages' | Lines>, Record<Lines, string> {
-  packages: { key: string; name: string; adult: string; child: string; detail: string }[];
+  packages: { key: string; name: string; adult: string; child: string; detail: string; photo: string }[];
 }
 
 const LISTS: { field: Lines; label: string; hint: string }[] = [
@@ -38,12 +38,12 @@ const amount = (text: string) => (text.trim() ? parseAmount(text) : 0);
 const toForm = (page: PageContent): Form => ({
   ...page,
   ...(Object.fromEntries(LISTS.map(({ field }) => [field, page[field].join('\n')])) as Record<Lines, string>),
-  packages: page.packages.map((p) => ({ key: crypto.randomUUID(), name: p.name, adult: typed(p.adult), child: typed(p.child), detail: p.detail })),
+  packages: page.packages.map((p) => ({ key: crypto.randomUUID(), name: p.name, adult: typed(p.adult), child: typed(p.child), detail: p.detail, photo: p.photo ?? '' })),
 });
 const toPage = (form: Form): PageContent => ({
   ...form,
   ...(Object.fromEntries(LISTS.map(({ field }) => [field, lines(form[field])])) as Record<Lines, string[]>),
-  packages: form.packages.map((p) => ({ name: p.name.trim(), adult: amount(p.adult) ?? 0, child: amount(p.child) ?? 0, detail: p.detail.trim() })),
+  packages: form.packages.map((p) => ({ name: p.name.trim(), adult: amount(p.adult) ?? 0, child: amount(p.child) ?? 0, detail: p.detail.trim(), photo: form.photos.some(({ id }) => id === p.photo) ? p.photo : '' })),
   photos: form.photos.map(({ id, caption }) => ({ id, caption: caption.trim() })),
 });
 
@@ -77,7 +77,8 @@ export function ShowcaseSettings({ onUnsaved }: { onUnsaved: (unsaved: boolean) 
   const [pictures, setPictures] = useState<Record<string, string>>({});
   const [fresh, setFresh] = useState<string[]>([]);
   const [tried, setTried] = useState(false);
-  const [saving, setSaving] = useState(false);
+  /** null: at rest. Otherwise what is being sent. */
+  const [saving, setSaving] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
 
   useEffect(() => {
@@ -136,10 +137,12 @@ export function ShowcaseSettings({ onUnsaved }: { onUnsaved: (unsaved: boolean) 
       description: 'Relisez les prix, les horaires et le téléphone : toute personne qui a le lien les verra.',
       confirmLabel: 'Oui, publier',
     }))) return;
-    setSaving(true);
+    setSaving('Enregistrement…');
     try {
       // The photos first: the page must never name one that is not there.
-      for (const id of fresh.filter((one) => form.photos.some((photo) => photo.id === one))) {
+      const toSend = fresh.filter((one) => form.photos.some((photo) => photo.id === one));
+      for (const [i, id] of toSend.entries()) {
+        setSaving(`Envoi de la photo ${i + 1} sur ${toSend.length}…`);
         await setDoc(doc(db, 'public_photos', id), { data: pictures[id], updatedAt: serverTimestamp() });
       }
       await setDoc(PAGE(), { ...page, updatedAt: serverTimestamp() });
@@ -153,7 +156,7 @@ export function ShowcaseSettings({ onUnsaved }: { onUnsaved: (unsaved: boolean) 
     } catch {
       notSaved();
     } finally {
-      setSaving(false);
+      setSaving(null);
     }
   };
 
@@ -200,10 +203,22 @@ export function ShowcaseSettings({ onUnsaved }: { onUnsaved: (unsaved: boolean) 
                     <NumberField label="Enfant" unit="DT" value={item.child} invalid={tried && amount(item.child) === null} onChange={(child) => setPackage(item.key, { child })} />
                     <TextField label="Précision (facultatif)" maxLength={120} placeholder="Avec hamac, jusqu'à 6 personnes…" value={item.detail} onChange={(e) => setPackage(item.key, { detail: e.target.value })} />
                   </div>
+                  {form.photos.length > 0 && (
+                    <fieldset>
+                      <legend className="mb-2 text-sm font-medium">Photo de ce forfait</legend>
+                      <div className="flex flex-wrap gap-2">
+                        {form.photos.map((photo, n) => (
+                          <button key={photo.id} type="button" aria-pressed={item.photo === photo.id} aria-label={`${photo.caption || `Photo ${n + 1}`} pour ${item.name || 'ce forfait'}`} onClick={() => setPackage(item.key, { photo: item.photo === photo.id ? '' : photo.id })} className="h-14 w-20 overflow-hidden rounded-lg border-2 border-border bg-muted aria-pressed:border-primary aria-pressed:ring-2 aria-pressed:ring-primary/40">
+                            {pictures[photo.id] && <img src={pictures[photo.id]} alt="" className="h-full w-full object-cover" />}
+                          </button>
+                        ))}
+                      </div>
+                    </fieldset>
+                  )}
                 </li>
               ))}
             </ul>
-            <Button type="button" variant="outline" disabled={form.packages.length >= 12} onClick={() => set({ packages: [...form.packages, { key: crypto.randomUUID(), name: '', adult: '', child: '', detail: '' }] })}><Plus aria-hidden="true" />Ajouter un forfait</Button>
+            <Button type="button" variant="outline" disabled={form.packages.length >= 12} onClick={() => set({ packages: [...form.packages, { key: crypto.randomUUID(), name: '', adult: '', child: '', detail: '', photo: '' }] })}><Plus aria-hidden="true" />Ajouter un forfait</Button>
             <p className="text-xs text-muted-foreground">Ces prix sont seulement affichés. Ceux qui servent à la caisse restent dans « Positions et tarifs ».</p>
             <TextField label="Règle pour les enfants" maxLength={120} value={form.childNote} onChange={(e) => set({ childNote: e.target.value })} />
           </Part>
@@ -234,7 +249,7 @@ export function ShowcaseSettings({ onUnsaved }: { onUnsaved: (unsaved: boolean) 
           </Part>
 
           <Part title="Photos">
-            <p className="text-sm text-muted-foreground">Vos propres photos du club. La première est la plus grande.</p>
+            <p className="text-sm text-muted-foreground">Vos propres photos du club. La première se place à côté de la présentation du club. Vous pouvez aussi en choisir une pour chaque forfait, plus haut.</p>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {form.photos.map((photo, i) => (
                 <li key={photo.id} className="space-y-2 rounded-2xl border border-border p-2.5">
@@ -256,8 +271,11 @@ export function ShowcaseSettings({ onUnsaved }: { onUnsaved: (unsaved: boolean) 
           </Part>
 
           <div className="sticky bottom-20 z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-border bg-card p-3 shadow-level-3 md:bottom-4">
-            {tried && problem && <p role="alert" className="mr-auto text-sm font-medium text-error-ink">{problem}</p>}
-            <Button type="submit" size="lg" disabled={saving || !changed}><Save aria-hidden="true" />{saving ? 'Enregistrement…' : 'Enregistrer'}</Button>
+            {tried && problem ? <p role="alert" className="mr-auto text-sm font-semibold text-error-ink">{problem}</p>
+              : saving ? <p role="status" className="mr-auto text-sm font-semibold text-foreground">{saving} Gardez cette page ouverte.</p>
+              : changed && saved ? <p role="status" className="mr-auto text-sm font-semibold text-warning-ink">Pas encore enregistré : les clients ne voient pas ces changements.</p>
+              : null}
+            <Button type="submit" size="lg" disabled={!!saving || !changed}><Save aria-hidden="true" />Enregistrer</Button>
           </div>
         </form>
       </Panel>
@@ -265,7 +283,7 @@ export function ShowcaseSettings({ onUnsaved }: { onUnsaved: (unsaved: boolean) 
       {preview && (
         <div role="dialog" aria-modal="true" aria-label="Aperçu de la page vitrine" className="fixed inset-0 z-50 overflow-y-auto bg-background">
           <Button type="button" autoFocus className="fixed right-4 top-4 z-10" onClick={() => setPreview(false)} onKeyDown={(e) => { if (e.key === 'Escape') setPreview(false); }}><X aria-hidden="true" />Fermer l'aperçu</Button>
-          <Showcase page={page} local={pictures} />
+          <Showcase page={page} local={pictures} inPreview />
         </div>
       )}
     </>
