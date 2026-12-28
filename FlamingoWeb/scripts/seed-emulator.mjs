@@ -35,7 +35,8 @@ initializeApp({ projectId: PROJECT_ID });
 const db = getFirestore();
 const auth = getAuth();
 
-const iso = (d) => d.toISOString().slice(0, 10);
+// The day on this PC, as the site and the phones write it. toISOString() is still yesterday after midnight.
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = new Date();
 const dayOffset = (n) => {
   const d = new Date(today);
@@ -183,6 +184,32 @@ async function seed() {
   ];
   for (const [name, category, stockQuantity, minStock, buyPrice, sellPrice] of inventory) {
     await db.collection('inventory').add({ name, category, stockQuantity, minStock, buyPrice, sellPrice });
+  }
+
+  // ── Ingredients and shopping ────────────────────────────────────────────
+  const ingredients = [
+    ['felfel', 'Felfel', 'kg', 3, 0.4, 4, 2, 3], ['batata', 'Batata', 'kg', 2, 1, 4, 5, 6],
+    ['3neb', '3neb', 'kg', 6, 0.5, 4, 2, 1], ['dela3', 'Dela3', 'kg', 1, 1.5, 4, 5, 8], ['maadnous', 'Maadnous', 'botte', 0.5, 0, 4, 2, 6],
+    ['zit', 'Zit', 'L', 5, 0.1, 4, 3, 10, 'hanout'], ['dorade', 'Dorade', 'kg', 24, 0.6, 4, 2, 12, 'hout'],
+  ];
+  const morning = new Date(today); morning.setHours(0, 5, 0, 0);
+  const daysAgo = (n) => { const d = new Date(morning); d.setDate(d.getDate() - n); return d; };
+  for (const [id, name, unit, price, portion, portionGuests, minimum, counted, section = 'khodhar'] of ingredients) {
+    await db.collection('ingredients').doc(id).set({
+      name, section, unit, price, portion, portionGuests, minimum, counted, countedDay: TODAY, countedAt: Timestamp.fromDate(daysAgo(0)),
+    });
+  }
+  const line = (id, quantity) => { const i = ingredients.find(([key]) => key === id); const [, name, unit, price] = i; return { ingredientId: id, name, section: i[8] ?? 'khodhar', unit, quantity, price }; };
+  for (const [ago, lines, paidBy, note] of [
+    [3, [line('felfel', 4), line('batata', 10), line('dela3', 15)], { khodhar: 47 }, ''],
+    [2, [line('batata', 8), line('3neb', 3)], { khodhar: 37.5 }, 'Raisin plus cher'],
+    [1, [line('felfel', 5), line('dela3', 20), line('maadnous', 6), line('zit', 5)], { khodhar: 36, hanout: 26 }, ''],
+    [0, [line('batata', 10), line('zit', 2), line('dorade', 5)], { khodhar: 20, hanout: 10, hout: 125 }, 'Poisson plus cher'],
+  ]) {
+    await db.collection('purchases').add({
+      date: iso(daysAgo(ago)), lines, paidBy, paid: Object.values(paidBy).reduce((a, b) => a + b), note, expected: lines.reduce((sum, l) => sum + l.quantity * l.price, 0),
+      addedBy: 'Nadia Ben Salah', addedByUid: 'seed', createdAt: Timestamp.fromDate(daysAgo(ago)), updatedAt: Timestamp.fromDate(daysAgo(ago)),
+    });
   }
 
   // ── Table orders (today) ────────────────────────────────────────────────

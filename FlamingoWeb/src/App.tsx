@@ -19,7 +19,7 @@ const KitchenOrders = lazy(pageLoaders['/kitchen']);
 const PlaceOrder = lazy(pageLoaders['/place-order']);
 const Payment = lazy(pageLoaders['/payment']);
 const Workers = lazy(pageLoaders['/workers']);
-const Inventory = lazy(pageLoaders['/stock']);
+const Stock = lazy(pageLoaders['/stock']);
 const MenuAndTablesManagement = lazy(pageLoaders['/menu-tables']);
 const Reports = lazy(pageLoaders['/reports']);
 const AuditLog = lazy(pageLoaders['/audit']);
@@ -92,7 +92,7 @@ export default function App() {
             <Route path="/reservations" element={<FeatureGate feature="reservations"><Reservations /></FeatureGate>} />
             <Route path="/arrivals" element={<FeatureGate feature="arrivals"><DailyCheck /></FeatureGate>} />
             <Route path="/workers" element={<FeatureGate feature="workers"><Workers /></FeatureGate>} />
-            <Route path="/stock" element={<FeatureGate feature="stock"><Inventory /></FeatureGate>} />
+            <Route path="/stock" element={<FeatureGate feature="stock"><Stock /></FeatureGate>} />
             <Route path="/reports" element={<FeatureGate feature="reports"><Reports /></FeatureGate>} />
             <Route path="/settings" element={<FeatureGate feature="settings"><Settings /></FeatureGate>} />
             <Route path="/menu-tables" element={<FeatureGate feature="menuTables"><MenuAndTablesManagement /></FeatureGate>} />

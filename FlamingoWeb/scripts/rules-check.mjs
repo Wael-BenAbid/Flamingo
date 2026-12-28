@@ -256,6 +256,38 @@ await no('responsable verse une avance', commit(manager.token, set('advances/a2'
 await no('admin voit les appareils', get(admin.token, 'devices'));
 await yes('propriétaire voit les appareils', get(owner.token, 'devices'));
 
+// ── Ingredients and shopping: managers note, administrators pay ──
+const day = '2026-07-01';
+const ingredient = { name: 'Felfel', section: 'khodhar', unit: 'kg', price: 3, portion: 0.5, portionGuests: 4, minimum: 1, counted: 0, countedDay: day, countedAt: now };
+const shopping = (who, more = {}) => ({
+  date: day, lines: [{ ingredientId: 'i1', name: 'Felfel', section: 'khodhar', unit: 'kg', quantity: 5, price: 3 }],
+  expected: 15, paid: 16, paidBy: { khodhar: 16 }, note: '', addedBy: 'x', addedByUid: who.uid, createdAt: NOW, ...more,
+});
+const later = new Date(Date.now() + 60_000);
+const settle = (who, id) => [
+  set(`purchase_payments/${id}`, { amount: 16, purchases: 1, from: day, to: day, through: later, paidBy: 'x', paidByUid: who.uid, createdAt: NOW }),
+  set('settings/purchases', { paidThrough: later }),
+];
+await yes('responsable ajoute un ingrédient', commit(manager.token, set('ingredients/i1', ingredient)));
+await no('ingrédient avec un prix négatif', commit(manager.token, set('ingredients/i2', { ...ingredient, price: -1 })));
+await no('ingrédient sans catégorie connue', commit(manager.token, set('ingredients/i2', { ...ingredient, section: 'x' })));
+await no('serveur ajoute un ingrédient', commit(waiter.token, set('ingredients/i3', ingredient)));
+await no('serveur lit les achats', get(waiter.token, 'purchases'));
+await no('responsable supprime un ingrédient', commit(manager.token, remove('ingredients/i1')));
+await yes('responsable note un achat', commit(manager.token, set('purchases/p1', shopping(manager))));
+await no("achat au nom d'une autre personne", commit(manager.token, set('purchases/p2', shopping(admin))));
+await no('achat antidaté', commit(manager.token, set('purchases/p3', shopping(manager, { createdAt: now }))));
+await no('achat sans montant', commit(manager.token, set('purchases/p4', shopping(manager, { paid: 0 }))));
+await no('serveur note un achat', commit(waiter.token, set('purchases/p5', shopping(waiter))));
+await yes('responsable corrige un achat pas encore payé', commit(manager.token, update('purchases/p1', { paid: 17 })));
+await no("responsable change la date d'enregistrement", commit(manager.token, update('purchases/p1', { createdAt: later })));
+await no('responsable supprime un achat', commit(manager.token, remove('purchases/p1')));
+await no('responsable paie les achats', commit(manager.token, ...settle(manager, 'pp1')));
+await yes('admin paie les achats', commit(admin.token, ...settle(admin, 'pp2')));
+await no('responsable change un achat payé', commit(manager.token, update('purchases/p1', { paid: 5 })));
+await no('admin supprime un achat payé', commit(admin.token, remove('purchases/p1')));
+await no('admin efface un paiement', commit(admin.token, remove('purchase_payments/pp2')));
+
 await wipe();
 console.log(`${checks - failures}/${checks} vérifications des règles conformes.`);
 process.exit(failures ? 1 : 0);
