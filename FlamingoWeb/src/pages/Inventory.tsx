@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { collection, doc, Timestamp, writeBatch } from 'firebase/firestore';
 import { AnimatePresence } from 'motion/react';
 import {
@@ -36,7 +36,7 @@ const inOrder = (a: Product, b: Product) => productName(a).localeCompare(product
 const wholeDt = (value: number) => Math.round(value).toLocaleString('fr-FR');
 
 /** What is left, and what has to be bought. Open to the administrator and the manager; deleting is for the administrator. */
-export default function Inventory() {
+export default function Inventory({ tabs }: { tabs?: ReactNode }) {
   const { update, subscribe, remove } = useFirestore();
   const { role, user } = useAuth();
   const [products, setProducts] = useState<Product[] | null>(null);
@@ -140,6 +140,8 @@ export default function Inventory() {
           </Button>
         )}
       />
+
+      {tabs}
 
       {/* On a phone the products come first. */}
       <div className="grid grid-cols-2 gap-3 max-sm:order-last sm:grid-cols-3 sm:gap-4">

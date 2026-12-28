@@ -53,7 +53,7 @@ export function FormDialog({ title, description, problem, saveLabel, className, 
             <DialogTitle>{title}</DialogTitle>
             {description && <DialogDescription>{description}</DialogDescription>}
           </DialogHeader>
-          <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto overscroll-contain px-6 pb-6 pt-1">{children(tried)}</div>
+          <div className="grid min-h-0 flex-1 auto-rows-max gap-5 overflow-y-auto overscroll-contain px-6 pb-6 pt-1">{children(tried)}</div>
           <DialogFooter className="mx-0 mb-0 mt-0">
             {message && <p role="alert" className="text-sm font-medium text-error-ink sm:mr-auto sm:self-center">{message}</p>}
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Annuler</Button>

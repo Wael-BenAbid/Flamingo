@@ -191,6 +191,32 @@ service cloud.firestore {
     }
 
     // Only the correction lines written by a payment (discount, rounding) may be negative.
+    function isValidIngredient(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 60 &&
+             data.section in ['khodhar', 'hanout', 'hout', 'autres'] &&
+             data.unit is string && data.unit.size() <= 20 &&
+             data.price is number && data.price >= 0 &&
+             data.portion is number && data.portion >= 0 &&
+             data.portionGuests is number && data.portionGuests > 0 &&
+             data.minimum is number && data.minimum >= 0 &&
+             data.counted is number && data.counted >= 0 &&
+             data.countedDay is string && data.countedDay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.countedAt is timestamp;
+    }
+
+    function isValidPurchase(data) {
+      return data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.lines is list && data.lines.size() > 0 && data.lines.size() <= 200 &&
+             data.expected is number && data.expected >= 0 &&
+             data.paid is number && data.paid > 0 && data.paid <= 100000 &&
+             data.paidBy is map && data.paidBy.keys().hasOnly(['khodhar', 'hanout', 'hout', 'autres']);
+    }
+
+    function isUnpaid(purchase) {
+      let account = /databases/$(database)/documents/settings/purchases;
+      return !exists(account) || purchase.createdAt > get(account).data.paidThrough;
+    }
+
     function isValidSale(data) {
       return data.totalPrice is number &&
              (data.totalPrice >= 0 ||
@@ -385,6 +411,32 @@ service cloud.firestore {
       allow create: if isAdmin() || isResponsable();
       allow update: if isAdmin() || isResponsable() || isCuisinier() || isBarman();
       allow delete: if isAdmin();
+    }
+
+    // Ingredients bought by the kitchen, with their usual price.
+    match /ingredients/{ingredientId} {
+      allow read: if isManager();
+      allow create, update: if isManager() && isValidIngredient(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Shopping. Its creation time is the server's: it decides which payment includes it.
+    match /purchases/{purchaseId} {
+      allow read: if isManager();
+      allow create: if isManager() && isValidPurchase(incoming()) &&
+                       incoming().createdAt == request.time &&
+                       incoming().addedByUid == request.auth.uid;
+      // Once paid, a purchase no longer changes.
+      allow update: if isManager() && isValidPurchase(incoming()) && isUnpaid(existing()) &&
+                       !incoming().diff(existing()).affectedKeys().hasAny(['createdAt', 'addedBy', 'addedByUid']);
+      allow delete: if isAdmin() && isUnpaid(existing());
+    }
+
+    // Payments of the shopping account. settings/purchases keeps up to when it is paid.
+    match /purchase_payments/{paymentId} {
+      allow read: if isManager();
+      allow create: if isAdmin() && incoming().amount is number && incoming().amount > 0 &&
+                       incoming().createdAt == request.time && incoming().paidByUid == request.auth.uid;
     }
 
     // Sales

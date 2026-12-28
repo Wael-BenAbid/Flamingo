@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { DayStepper } from '@/components/ui/date-stepper';
 import { EmptyState, KpiCard, PageHeader, Panel } from '@/components/ui/page';
 import { capitalize, plural } from '@/lib/utils';
+import { paidTotal, quantityText, shoppingBySection, type Purchase } from '@/lib/ingredients';
 import { dailyRevenue } from '../lib/daily-revenue';
 import { ChargeDialog } from './reports/ChargeDialog';
 import { DayResult, dt, Fold } from './reports/ReportPieces';
@@ -189,6 +190,7 @@ export default function Reports() {
   const [workers, setWorkers]           = useState<Worker[]>([]);
   const [auditLogs, setAuditLogs]       = useState<AuditEntry[]>([]);
   const [dailyCharges, setDailyCharges] = useState<DailyCharge[]>([]);
+  const [purchases, setPurchases]       = useState<Purchase[]>([]);
 
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [loadingReservations, setLoadingReservations] = useState(true);
@@ -251,7 +253,8 @@ export default function Reports() {
       })),
       [where('timestamp', '>=', ts(start)), where('timestamp', '<=', ts(end))],
     );
-    return () => { uOrders(); uAudit(); };
+    const uPurchases = subscribe<Purchase>('purchases', setPurchases, [where('date', '==', format(date, 'yyyy-MM-dd'))]);
+    return () => { uOrders(); uAudit(); uPurchases(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
 
@@ -320,7 +323,11 @@ export default function Reports() {
     const confirmedCount         = dayConfirmedReservations.length;
 
     const totalRevenue  = revenue.total;
-    const totalExpenses = workerAdvancesTotal + workerPaymentsTotal + productCost;
+    // Counted on the day of the shopping; paying the account later is not a second expense.
+    const dayPurchases = purchases.filter((p) => p.date === selectedDate);
+    const purchasesTotal = paidTotal(dayPurchases);
+    const shopping = shoppingBySection(dayPurchases);
+    const totalExpenses = workerAdvancesTotal + workerPaymentsTotal + productCost + purchasesTotal;
     const netProfit     = totalRevenue - totalExpenses - totalDailyCharges;
 
     // Comptage des poissons — tous les articles dont le nom contient "poisson"
@@ -342,7 +349,7 @@ export default function Reports() {
       dayCharges, totalDailyCharges,
       paidOrderByTable,
       totalClients, paidTablesRevenue, walkInEntryRevenue,
-      productCost,
+      productCost, purchasesTotal, shopping,
       totalReservationsCount, cancelledCount, confirmedCount,
       workerAdvancesTotal, workerPaymentsTotal, workerPenalties,
       totalRevenue, totalExpenses, netProfit,
@@ -351,7 +358,7 @@ export default function Reports() {
       totalFishSold,
       fishBreakdown,
     };
-  }, [reservations, positions, inventory, sales, payments, advances, penalties, tableOrders, dailyCharges, selectedDate]);
+  }, [reservations, positions, inventory, sales, payments, advances, penalties, tableOrders, dailyCharges, purchases, selectedDate]);
 
   /** Entry price of a reservation: what was paid, else what was agreed, else the price list. Null when unknown. */
   const reservationAmount = (r: Reservation): number | null => {
@@ -462,6 +469,7 @@ export default function Reports() {
     if (report.walkInEntryRevenue > 0)
       row('Entrées walk-in',             fmtDt(report.walkInEntryRevenue));
     row('Coût produits vendus',           fmtDt(report.productCost), false, [200,50,50]);
+    report.shopping.forEach(({ name, about, paid }) => row(`Achats ${name} (${about.replace('…', '')})`, fmtDt(paid), false, [200,50,50]));
     row('Avances travailleurs',     fmtDt(report.workerAdvancesTotal), false, [200,50,50]);
     row('Paiements travailleurs',   fmtDt(report.workerPaymentsTotal), false, [200,50,50]);
     if (report.totalDailyCharges > 0)
@@ -1016,6 +1024,8 @@ export default function Reports() {
       ['── DÉPENSES ──'],
       ['Dépenses totales (DT)', report.totalExpenses],
       ['  Coût produits vendus (DT)', report.productCost],
+      ["  Achats d'ingrédients (DT)", report.purchasesTotal],
+      ...report.shopping.map(({ name, paid }) => [`    ${name} (DT)`, paid]),
       ['  Avances travailleurs (DT)', report.workerAdvancesTotal],
       ['  Paiements travailleurs (DT)', report.workerPaymentsTotal],
       [],
@@ -1178,6 +1188,7 @@ export default function Reports() {
             label: 'Dépenses', sign: '−', total: report.totalExpenses,
             lines: [
               { label: "Prix d'achat des produits vendus", amount: report.productCost },
+              ...report.shopping.map(({ name, paid }) => ({ label: `Achats ${name}`, amount: paid })),
               { label: 'Avances aux travailleurs', amount: report.workerAdvancesTotal },
               { label: 'Salaires payés', amount: report.workerPaymentsTotal },
             ],
@@ -1201,6 +1212,20 @@ export default function Reports() {
         />
         <KpiCard label="Poissons sortis" icon={Fish} loading={loading} value={report.totalFishSold} hint={report.totalFishSold > 1 ? 'portions' : 'portion'} />
       </div>
+
+      {report.shopping.length > 0 && (
+        <Panel title="Achats du jour" description={`${dt(report.purchasesTotal)} en tout`} bodyClassName="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {report.shopping.map(({ id, name, about, paid, items }) => (
+            <section key={id} aria-label={`Achats ${name}`} className="rounded-2xl bg-muted/60 p-4">
+              <h3 className="font-heading text-base font-bold text-foreground">{name} <span className="font-sans text-xs font-medium text-muted-foreground">{about}</span></h3>
+              <p className="mt-1 font-heading text-2xl font-bold tabular-nums text-foreground">{dt(paid)}</p>
+              <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+                {items.map((item) => <li key={item.name} className="flex justify-between gap-3"><span className="min-w-0 truncate">{item.name}</span><span className="shrink-0 font-medium tabular-nums">{quantityText(item.quantity, item.unit)}</span></li>)}
+              </ul>
+            </section>
+          ))}
+        </Panel>
+      )}
 
       <Panel title="Télécharger" bodyClassName="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {downloads.map(({ icon: Icon, name, about, run }) => (
